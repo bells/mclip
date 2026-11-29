@@ -18,7 +18,7 @@ type HistoryListProps = {
   translations: AppTranslations["history"];
   onOpenItemPreview: (
     item: HistoryListItem,
-    anchorTop: number,
+    anchorRow: HTMLButtonElement,
     targetId: string,
     source: "focus" | "pointer",
   ) => void;
@@ -85,7 +85,7 @@ export function HistoryList({
                 onFocus={(event) => {
                   onOpenItemPreview(
                     item,
-                    event.currentTarget.getBoundingClientRect().top,
+                    event.currentTarget,
                     targetId,
                     "focus",
                   );
@@ -93,7 +93,7 @@ export function HistoryList({
                 onPointerMove={(event) => {
                   onOpenItemPreview(
                     item,
-                    event.currentTarget.getBoundingClientRect().top,
+                    event.currentTarget,
                     targetId,
                     "pointer",
                   );

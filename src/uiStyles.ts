@@ -203,8 +203,6 @@ export const ui = {
     "mt-2 border-t border-[var(--mclip-line)] pt-2 text-[10px] font-medium leading-4 text-[var(--mclip-ink-dim)]",
   quickActionError:
     "m-0 text-[10px] font-semibold leading-4 text-[var(--mclip-danger)]",
-  historyGroupPreviewWindow:
-    "flex h-screen w-screen overflow-hidden rounded-[var(--mclip-radius-lg)] [clip-path:inset(0_round_var(--mclip-radius-lg))]",
   historyGroupPreview:
     "flex h-full max-h-screen min-h-0 w-full flex-col",
   historyGroupPreviewBody: "min-h-0 flex-1 overflow-hidden",
@@ -213,8 +211,6 @@ export const ui = {
   historyPreviewIndex:
     "min-w-[14px] shrink-0 text-left text-[11px] font-semibold tabular-nums text-[var(--mclip-index)]",
   historyPreviewText: listText,
-  historyPreviewDetailWindow:
-    "flex h-screen w-screen items-start overflow-hidden rounded-[var(--mclip-radius-lg)] [clip-path:inset(0_round_var(--mclip-radius-lg))]",
 
   imageViewerWindowFrame: "rounded-none [clip-path:none]",
   imageViewerDetail:

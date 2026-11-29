@@ -36,15 +36,18 @@ test("history detail content does not create empty filler below short values", a
 });
 
 test("independent history detail keeps metadata visible near the screen bottom", async () => {
-  const [stylesSource, detailWindowSource] = await Promise.all([
+  const [stylesSource, detailWindowSource, frameSource] = await Promise.all([
     readSource("src/uiStyles.ts"),
     readSource("src/components/HistoryPreviewDetailWindow.tsx"),
+    readSource("src/components/HistoryPreviewFrame.tsx"),
   ]);
 
-  assert.match(stylesSource, /historyPreviewDetailWindow:[\s\S]*h-screen/);
+  assert.match(stylesSource, /previewWindow:[\s\S]*h-screen/);
+  assert.match(frameSource, /ui\.previewWindow/);
   assert.match(stylesSource, /historyDetailBody:[\s\S]*flex min-h-0 flex-1 flex-col/);
   assert.match(stylesSource, /historyDetailContentRegion:[\s\S]*overflow-y-auto/);
   assert.match(stylesSource, /historyDetailMeta:[\s\S]*shrink-0/);
   assert.match(detailWindowSource, /<HistoryDetailPanel/);
+  assert.match(detailWindowSource, /<HistoryPreviewFrame/);
   assert.doesNotMatch(stylesSource, /historyGroupDetailPane/);
 });

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { usePinHistory } from "../hooks/usePinHistory";
 import { useApplyAppTheme } from "../hooks/useApplyAppTheme";
+import { useHistoryPreviewConnector } from "../hooks/useHistoryPreviewConnector";
 import { getTranslations } from "../i18n";
 import {
   deleteHistoryItem,
@@ -17,7 +18,6 @@ import {
   type PreviewWindowSide,
 } from "../lib/tauri";
 import type { HistoryItemPreviewPayload } from "../types";
-import { ui } from "../uiStyles";
 import { recordFrontendPerformanceAfterPaint } from "../services/performance";
 import { reportAuxiliaryListenerReady } from "../services/auxiliaryWindows";
 import { maskSensitiveHistoryEntry } from "../utils/sensitiveContent";
@@ -25,6 +25,7 @@ import { HistoryDetailPanel } from "./HistoryDetailPanel";
 import { HistoryDetailDeleteButton } from "./HistoryDetailDeleteButton";
 import { HistoryDetailFullscreenButton } from "./HistoryDetailFullscreenButton";
 import { HistoryPinButton } from "./HistoryPinButton";
+import { HistoryPreviewFrame } from "./HistoryPreviewFrame";
 
 export function HistoryPreviewDetailWindow() {
   const [preview, setPreview] = useState<HistoryItemPreviewPayload | null>(null);
@@ -32,6 +33,7 @@ export function HistoryPreviewDetailWindow() {
   const [isDeleting, setIsDeleting] = useState(false);
   const lastPointerNotifyAtRef = useRef(0);
   const { isPinPending, togglePin } = usePinHistory(preview);
+  const connector = useHistoryPreviewConnector(preview?.performanceInteractionId ?? null);
   useApplyAppTheme(preview?.appearanceTheme ?? "system");
 
   useEffect(() => {
@@ -137,8 +139,9 @@ export function HistoryPreviewDetailWindow() {
   };
 
   return (
-    <div
-      className={ui.historyPreviewDetailWindow}
+    <HistoryPreviewFrame
+      className="items-start"
+      connector={connector}
       data-preview-side={previewSide}
       onMouseEnter={notifyPointerInside}
       onMouseMove={notifyPointerInside}
@@ -192,6 +195,6 @@ export function HistoryPreviewDetailWindow() {
         role="region"
         translations={translations}
       />
-    </div>
+    </HistoryPreviewFrame>
   );
 }

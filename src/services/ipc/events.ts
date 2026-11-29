@@ -33,6 +33,7 @@ const HISTORY_PREVIEW_DETAIL_UPDATED_EVENT =
   "history-preview-detail-updated";
 const HISTORY_PREVIEW_PLACEMENT_UPDATED_EVENT =
   "history-preview-placement-updated";
+const HISTORY_PREVIEW_CONNECTOR_UPDATED_EVENT = "history-preview-connector-updated";
 const HISTORY_PREVIEW_KEYBOARD_NAVIGATION_EVENT =
   "history-preview-keyboard-navigation";
 const HISTORY_PREVIEW_GROUP_ITEM_ACTIVATED_EVENT =
@@ -56,6 +57,16 @@ const PREVIEW_WINDOW_LABEL = "preview";
 const PREVIEW_DETAIL_WINDOW_LABEL = "preview-detail";
 const IMAGE_VIEWER_WINDOW_LABEL = "image-viewer";
 const QUICK_ACTION_WINDOW_LABEL = "quick-action";
+
+export type PreviewConnectorFrame = {
+  edge: "left" | "right";
+  sourceOffsetY: number;
+  height: number;
+};
+
+export type PreviewConnectorUpdate =
+  | { kind: "frame"; frame: PreviewConnectorFrame | null }
+  | { kind: "row"; interactionId: string; centerY: number | null };
 
 type RuntimeUnlistenFn = () => void | Promise<void>;
 
@@ -156,6 +167,26 @@ export function reportHistoryPreviewMeasured(
   payload: HistoryPreviewMeasuredPayload,
 ) {
   return emitTo(MAIN_WINDOW_LABEL, HISTORY_PREVIEW_MEASURED_EVENT, payload);
+}
+
+export function updateHistoryPreviewConnectorRow(
+  windowLabel: typeof PREVIEW_WINDOW_LABEL | typeof PREVIEW_DETAIL_WINDOW_LABEL,
+  interactionId: string,
+  centerY: number | null,
+) {
+  return emitTo<PreviewConnectorUpdate>(windowLabel, HISTORY_PREVIEW_CONNECTOR_UPDATED_EVENT, {
+    kind: "row",
+    interactionId,
+    centerY,
+  });
+}
+
+export function listenToHistoryPreviewConnectorUpdated(
+  handler: (update: PreviewConnectorUpdate) => void,
+) {
+  return listen<PreviewConnectorUpdate>(HISTORY_PREVIEW_CONNECTOR_UPDATED_EVENT, ({ payload }) => {
+    handler(payload);
+  });
 }
 
 export function notifyHistoryPreviewPlacementUpdated(

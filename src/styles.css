@@ -150,13 +150,16 @@ textarea {
   box-sizing: border-box;
 }
 
-.mclip-scrollbar {
-  scrollbar-color: var(--mclip-scroll-thumb) rgba(255, 255, 255, 0.04);
-  scrollbar-width: thin;
+@supports not selector(::-webkit-scrollbar) {
+  .mclip-scrollbar {
+    scrollbar-color: var(--mclip-scroll-thumb) rgba(255, 255, 255, 0.04);
+    scrollbar-width: thin;
+  }
 }
 
 .mclip-scrollbar::-webkit-scrollbar {
-  width: 6px;
+  width: 8px;
+  height: 8px;
 }
 
 .mclip-scrollbar::-webkit-scrollbar-track {
@@ -165,8 +168,59 @@ textarea {
 }
 
 .mclip-scrollbar::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
   border-radius: 999px;
-  background: var(--mclip-scroll-thumb);
+  background: var(--mclip-scroll-thumb) padding-box;
+}
+
+.mclip-scrollbar::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.mclip-preview-frame {
+  --mclip-preview-tip-depth: 6px;
+  position: relative;
+}
+
+.mclip-preview-frame[data-connector-edge="left"] {
+  padding-left: var(--mclip-preview-tip-depth);
+}
+
+.mclip-preview-frame[data-connector-edge="right"] {
+  padding-right: var(--mclip-preview-tip-depth);
+}
+
+.mclip-preview-tip {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  width: calc(var(--mclip-preview-tip-depth) + 1px);
+  height: 12px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.mclip-preview-frame[data-connector-edge="right"] > .mclip-preview-tip {
+  left: auto;
+  right: 0;
+  transform: translateY(-50%) scaleX(-1);
+}
+
+.mclip-preview-tip::before,
+.mclip-preview-tip::after {
+  content: "";
+  position: absolute;
+  clip-path: polygon(0 50%, 100% 0, 100% 100%);
+}
+
+.mclip-preview-tip::before {
+  inset: 0;
+  background: var(--mclip-line);
+}
+
+.mclip-preview-tip::after {
+  inset: 1px 0 1px 1px;
+  background: var(--mclip-surface);
 }
 
 @media (prefers-reduced-motion: reduce) {

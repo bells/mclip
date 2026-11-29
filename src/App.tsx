@@ -668,7 +668,7 @@ function App() {
 
   const openHistoryItemPreviewFromTarget = (
     item: (typeof visibleHistory)[number],
-    anchorTop: number,
+    anchorRow: HTMLButtonElement,
     targetId: string,
     source: "focus" | "pointer",
   ) => {
@@ -679,12 +679,12 @@ function App() {
     }
 
     clearKeyboardPreviewGroup(keyboardPreviewGroupIndex);
-    openHistoryItemPreview(item, anchorTop);
+    openHistoryItemPreview(item, anchorRow);
   };
 
   const openHistoryGroupPreviewFromTarget = (
     groupIndex: number,
-    anchorTop: number,
+    anchorRow: HTMLButtonElement,
     targetId: string,
     source: "focus" | "pointer",
   ) => {
@@ -695,7 +695,7 @@ function App() {
     }
 
     clearKeyboardPreviewGroup(keyboardPreviewGroupIndex);
-    openHistoryGroupPreview(groupIndex, anchorTop);
+    openHistoryGroupPreview(groupIndex, anchorRow);
   };
 
   const handleFooterTargetActivate = (
@@ -731,7 +731,7 @@ function App() {
           />
         </div>
 
-        <div className={ui.mainScrollRegion(isMainScrollConstrained)}>
+        <div className={ui.mainScrollRegion(isMainScrollConstrained)} data-preview-source-scroll>
           <div className={ui.mainScrollContent} ref={contentMeasureRef}>
             {sensitiveRevealNotice ? (
               <div className={ui.historyStatusNotice} role="status">

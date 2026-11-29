@@ -29,12 +29,30 @@ async function importTypeScriptModule(sourcePath) {
 const {
   getGroupPreviewNaturalHeight,
   getGroupPreviewHeight,
+  getGroupPreviewAnchorTop,
   getItemPreviewAnchorTop,
   getItemPreviewHeight,
   getItemPreviewNaturalHeight,
   normalizeMeasuredPreviewHeight,
+  getPreviewConnectorY,
+  getVisibleRowCenter,
   shouldApplyMeasuredPreviewHeight,
 } = await importTypeScriptModule("src/utils/preview.ts");
+
+test("the group preview leaves room for a tip aligned to the group row", () => {
+  assert.equal(getGroupPreviewAnchorTop(100), 86);
+  assert.equal(getPreviewConnectorY(114, -86, 200), 28);
+});
+
+test("the preview tip uses the row center and hides at clipped edges", () => {
+  assert.equal(getVisibleRowCenter({ top: 50, height: 64 }, 40, 180), 82);
+  assert.equal(getVisibleRowCenter({ top: 32, height: 28 }, 50, 180), null);
+  assert.equal(getVisibleRowCenter({ top: 163, height: 64 }, 40, 180), null);
+  assert.equal(getPreviewConnectorY(82, -30, 120), 52);
+  assert.equal(getPreviewConnectorY(82, -60, 120), null);
+  assert.equal(getPreviewConnectorY(82, 18, 120), null);
+  assert.equal(getPreviewConnectorY(null, 10, 120), null);
+});
 
 test("history group preview uses the same text and image row heights as the main list", () => {
   assert.equal(

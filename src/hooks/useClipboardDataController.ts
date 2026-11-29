@@ -21,7 +21,6 @@ import {
   filterHistoryItems,
   getVisibleHistoryItems,
   getHistoryGroups,
-  splitPinnedHistoryItems,
 } from "../utils/history";
 import { getSearchQueryAfterHistorySelection } from "../utils/searchInteraction";
 import { normalizeSettings, requiresHistoryPresentationRefresh } from "../utils/settings";
@@ -83,17 +82,23 @@ export function useClipboardDataController({
       ),
     [unmaskedFilteredHistory, settings.maskSensitiveContent],
   );
+  const unpinnedHistoryCount = useMemo(
+    () =>
+      unmaskedFilteredHistory.reduce(
+        (count, item) => (item.isPinned ? count : count + 1),
+        0,
+      ),
+    [unmaskedFilteredHistory],
+  );
   const historyGroups = useMemo(
-    () => {
-      const { unpinned } = splitPinnedHistoryItems(filteredHistory);
-      return getHistoryGroups(
-        unpinned.length,
+    () =>
+      getHistoryGroups(
+        unpinnedHistoryCount,
         settings.mainWindowItemCount,
         settings.historyGroupItemCount,
-      );
-    },
+      ),
     [
-      filteredHistory.length,
+      unpinnedHistoryCount,
       settings.historyGroupItemCount,
       settings.mainWindowItemCount,
     ],

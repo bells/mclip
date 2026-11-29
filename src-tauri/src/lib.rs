@@ -15,6 +15,7 @@ mod ignored_apps;
 mod image_cache;
 pub mod performance;
 mod performance_pages;
+mod preview_connector;
 pub mod sensitive_content;
 mod settings;
 mod source_app;
@@ -26,6 +27,8 @@ use std::io;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+#[cfg(target_os = "macos")]
+use tauri::tray::TrayIcon;
 use tauri::{
     image::Image,
     menu::{Menu, MenuItem, PredefinedMenuItem},
@@ -294,7 +297,7 @@ fn build_tray(
         .tooltip(tray_tooltip(&startup_settings.language))
         .show_menu_on_left_click(false);
     // An attached NSStatusItem menu can consume left clicks before tray-icon sees them.
-    // macOS presents this retained menu explicitly; Windows/Linux keep their native menu.
+    // macOS attaches the retained menu only while handling a right click.
     #[cfg(not(target_os = "macos"))]
     let builder = builder.menu(&menu);
     #[cfg(target_os = "linux")]
@@ -307,10 +310,8 @@ fn build_tray(
             let action = tray_click_action(&event, current_tray_icon_platform());
             if action == TrayClickAction::ShowContextMenu {
                 #[cfg(target_os = "macos")]
-                if let Some(main_window) = tray.app_handle().get_webview_window("main") {
-                    if main_window.popup_menu(&menu).is_err() {
-                        log_error(tray.app_handle(), "tray", "context_menu_open_failed");
-                    }
+                if show_macos_tray_menu(tray, &menu).is_err() {
+                    log_error(tray.app_handle(), "tray", "context_menu_open_failed");
                 }
                 return;
             }
@@ -479,6 +480,29 @@ fn configure_tray_position_persistence(app_handle: &AppHandle) {
             &format!("failed to configure tray position persistence: {error}"),
         );
     }
+}
+
+#[cfg(target_os = "macos")]
+fn show_macos_tray_menu(tray: &TrayIcon, menu: &Menu<tauri::Wry>) -> Result<(), String> {
+    tray.set_menu(Some(menu.clone()))
+        .map_err(|error| error.to_string())?;
+    let presentation = tray.with_inner_tray_icon(|tray_icon| {
+        let button = objc2::MainThreadMarker::new().and_then(|main_thread| {
+            tray_icon
+                .ns_status_item()
+                .and_then(|status_item| status_item.button(main_thread))
+        });
+        let Some(button) = button else {
+            return Err("macOS status item button is unavailable".to_string());
+        };
+
+        // AppKit anchors the menu to the status item and tracks it until dismissal.
+        unsafe { button.performClick(None) };
+        Ok(())
+    });
+    let detach = tray.set_menu(None::<Menu<tauri::Wry>>);
+    detach.map_err(|error| error.to_string())?;
+    presentation.map_err(|error| error.to_string())?
 }
 
 #[cfg(target_os = "macos")]
@@ -719,6 +743,14 @@ pub fn run() {
             let show_guard_until = Arc::clone(&show_guard_until);
 
             move |window, event| {
+                if matches!(
+                    event,
+                    WindowEvent::Moved(_)
+                        | WindowEvent::Resized(_)
+                        | WindowEvent::ScaleFactorChanged { .. }
+                ) {
+                    preview_connector::publish_changed_frames(window.app_handle(), window.label());
+                }
                 if matches!(event, WindowEvent::Destroyed) {
                     window
                         .state::<AuxiliaryWindowRegistry>()

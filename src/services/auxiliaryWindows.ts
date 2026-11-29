@@ -3,6 +3,7 @@ import { ensureAuxiliaryWindow, markAuxiliaryWindowReady } from "./ipc/commands"
 import { getCurrentWindowLabel } from "./ipc/windows";
 
 export type AuxiliaryListenerToken =
+  | "connectorUpdated"
   | "historyPreviewUpdated"
   | "historyPreviewInvalidated"
   | "imageViewerUpdated"
@@ -22,12 +23,13 @@ const expectedListenerTokens: Record<
   preferences: new Set(["settingsUpdated"]),
   "quick-action": new Set(["quickActionUpdated"]),
   preview: new Set([
+    "connectorUpdated",
     "historyPreviewUpdated",
     "historyPreviewInvalidated",
     "keyboardNavigation",
     "performanceAutomation",
   ]),
-  "preview-detail": new Set(["placementUpdated", "previewDetailUpdated"]),
+  "preview-detail": new Set(["connectorUpdated", "placementUpdated", "previewDetailUpdated"]),
 };
 
 const readyListenerTokens = new Set<AuxiliaryListenerToken>();

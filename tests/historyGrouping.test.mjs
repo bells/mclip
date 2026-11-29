@@ -60,6 +60,22 @@ test("history groups split main window count from archive group count", () => {
   ]);
 });
 
+test("the last archive group ends at the actual history count", () => {
+  const items = makeItems(500);
+  const lastGroup = getHistoryGroups(items.length, 10, 50).at(-1);
+
+  assert.equal(lastGroup.startPosition, 461);
+  assert.equal(lastGroup.endPosition, 500);
+  assert.equal(getHistoryGroupItems(items, lastGroup).length, 40);
+});
+
+test("a partially filled main group ends at the actual history count", () => {
+  const groups = getHistoryGroups(3, 10, 50);
+
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].endPosition, 3);
+});
+
 test("archive group items are sliced from absolute group positions", () => {
   const items = makeItems(32);
   const groups = getHistoryGroups(items.length, 8, 12);

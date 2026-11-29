@@ -14,7 +14,7 @@ type HistoryGroupNavProps = {
   translations: AppTranslations["history"];
   onOpenPreview: (
     groupIndex: number,
-    anchorTop: number,
+    anchorRow: HTMLButtonElement,
     targetId: string,
     source: "focus" | "pointer",
   ) => void;
@@ -43,8 +43,7 @@ export function HistoryGroupNav({
     targetId: string,
     source: "focus" | "pointer",
   ) => {
-    // anchorTop 是当前分组按钮在主窗口内的顶部位置，Rust 用它对齐 preview 窗口。
-    onOpenPreview(groupIndex, element.getBoundingClientRect().top, targetId, source);
+    onOpenPreview(groupIndex, element, targetId, source);
   };
 
   return (

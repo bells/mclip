@@ -22,6 +22,7 @@ import {
   listenToHistoryPreviewSelectionStarted,
   listenToMainWindowShown,
   listenToPreferencesOpening,
+  updateHistoryPreviewConnectorRow,
   updateHistoryPreviewWindow,
 } from "../services/ipc/events";
 import type { AppSettings, HistoryGroupInfo, HistoryListItem } from "../types";
@@ -29,9 +30,11 @@ import { getHistoryGroupItems } from "../utils/history";
 import { createPerformanceInteractionId } from "../services/performance";
 import { ensureAuxiliaryWindowReady } from "../services/auxiliaryWindows";
 import {
+  getGroupPreviewAnchorTop,
   getGroupPreviewHeight,
   getItemPreviewAnchorTop,
   getItemPreviewHeight,
+  observePreviewRowCenter,
   shouldApplyMeasuredPreviewHeight,
 } from "../utils/preview";
 import {
@@ -59,8 +62,8 @@ type UseHistoryPreviewControllerResult = {
   clearPreviewState: () => void;
   closeHistoryGroupPreview: () => void;
   hidePreviewWindow: () => Promise<void>;
-  openHistoryGroupPreview: (groupIndex: number, anchorTop: number) => void;
-  openHistoryItemPreview: (item: HistoryListItem, anchorTop: number) => void;
+  openHistoryGroupPreview: (groupIndex: number, anchorRow: HTMLElement) => void;
+  openHistoryItemPreview: (item: HistoryListItem, anchorRow: HTMLElement) => void;
   previewHistory: HistoryListItem[];
   previewHistoryGroupIndex: number | null;
   previewWindowSide: PreviewWindowSide | null;
@@ -78,7 +81,7 @@ export function useHistoryPreviewController({
   const [previewHistoryGroupIndex, setPreviewHistoryGroupIndex] =
     useState<number | null>(null);
   const [previewHistoryItemId, setPreviewHistoryItemId] = useState<string | null>(null);
-  const [previewAnchorTop, setPreviewAnchorTop] = useState<number | null>(null);
+  const [previewAnchorRow, setPreviewAnchorRow] = useState<HTMLElement | null>(null);
   const [previewWindowSide, setPreviewWindowSide] =
     useState<PreviewWindowSide | null>(null);
   const [measuredGroupPreview, setMeasuredGroupPreview] = useState<{
@@ -133,7 +136,7 @@ export function useHistoryPreviewController({
     activePreviewTargetRef.current = null;
     setPreviewHistoryGroupIndex(null);
     setPreviewHistoryItemId(null);
-    setPreviewAnchorTop(null);
+    setPreviewAnchorRow(null);
     setPreviewWindowSide(null);
     setMeasuredGroupPreview(null);
   }
@@ -146,7 +149,7 @@ export function useHistoryPreviewController({
     activePreviewTargetRef.current = null;
     setPreviewHistoryGroupIndex(null);
     setPreviewHistoryItemId(null);
-    setPreviewAnchorTop(null);
+    setPreviewAnchorRow(null);
     setPreviewWindowSide(null);
     setMeasuredGroupPreview(null);
   }
@@ -167,7 +170,7 @@ export function useHistoryPreviewController({
     setMeasuredGroupPreview(null);
   }
 
-  function openHistoryGroupPreview(groupIndex: number, anchorTop: number) {
+  function openHistoryGroupPreview(groupIndex: number, anchorRow: HTMLElement) {
     if (!canStartPreviewOpenRequest(previewDismissalStateRef.current)) {
       return;
     }
@@ -176,10 +179,10 @@ export function useHistoryPreviewController({
     preparePreviewTarget(`group:${groupIndex}`);
     setPreviewHistoryGroupIndex(groupIndex);
     setPreviewHistoryItemId(null);
-    setPreviewAnchorTop(anchorTop);
+    setPreviewAnchorRow(anchorRow);
   }
 
-  function openHistoryItemPreview(item: HistoryListItem, anchorTop: number) {
+  function openHistoryItemPreview(item: HistoryListItem, anchorRow: HTMLElement) {
     if (!canStartPreviewOpenRequest(previewDismissalStateRef.current)) {
       return;
     }
@@ -188,7 +191,7 @@ export function useHistoryPreviewController({
     preparePreviewTarget(`item:${item.id}`);
     setPreviewHistoryGroupIndex(null);
     setPreviewHistoryItemId(item.id);
-    setPreviewAnchorTop(anchorTop);
+    setPreviewAnchorRow(anchorRow);
   }
 
   function closeHistoryGroupPreview() {
@@ -346,7 +349,17 @@ export function useHistoryPreviewController({
   }, [historyGroups.length, previewHistoryGroupIndex]);
 
   useEffect(() => {
-    if (previewAnchorTop !== null && previewHistoryItem) {
+    let stopTrackingRow: (() => void) | undefined;
+    const stopTracking = () => stopTrackingRow?.();
+    const trackRow = (row: HTMLElement, interactionId: string) => {
+      stopTrackingRow = observePreviewRowCenter(row, (centerY) => {
+        void updateHistoryPreviewConnectorRow("preview", interactionId, centerY).catch(() => {
+          console.error("更新预览来源行位置失败");
+        });
+      });
+    };
+
+    if (previewAnchorRow && previewHistoryItem) {
       if (!canStartPreviewOpenRequest(previewDismissalStateRef.current)) {
         return;
       }
@@ -377,7 +390,7 @@ export function useHistoryPreviewController({
           }
 
           const placement = await showHistoryPreviewWindow(
-            getItemPreviewAnchorTop(previewAnchorTop),
+            getItemPreviewAnchorTop(previewAnchorRow.getBoundingClientRect().top),
             getItemPreviewHeight(previewHistoryItem, settings.textQuickActions),
             ITEM_PREVIEW_WIDTH,
             ITEM_PREVIEW_WIDTH,
@@ -390,18 +403,19 @@ export function useHistoryPreviewController({
           }
 
           setPreviewWindowSide(placement.side);
+          trackRow(previewAnchorRow, performanceInteractionId);
         })
         .catch((error) => {
           console.error("显示历史条目预览失败:", error);
         });
-      return;
+      return stopTracking;
     }
 
     const previewGroup = historyGroups.find(
       (group) => group.index === previewHistoryGroupIndex,
     );
 
-    if (previewAnchorTop === null || !previewGroup || previewHistory.length === 0) {
+    if (!previewAnchorRow || !previewGroup || previewHistory.length === 0) {
       cancelPendingPreviewOpenRequests();
       void hideHistoryPreviewWindow().catch((error) => {
         console.error("隐藏历史分组预览失败:", error);
@@ -442,7 +456,7 @@ export function useHistoryPreviewController({
         }
 
         const placement = await showHistoryPreviewWindow(
-          previewAnchorTop,
+          getGroupPreviewAnchorTop(previewAnchorRow.getBoundingClientRect().top),
           previewHeight,
           GROUP_PREVIEW_WIDTH,
           GROUP_PREVIEW_WITH_DETAIL_WIDTH,
@@ -455,14 +469,16 @@ export function useHistoryPreviewController({
         }
 
         setPreviewWindowSide(placement.side);
+        trackRow(previewAnchorRow, performanceInteractionId);
       })
       .catch((error) => {
         console.error("显示历史分组预览失败:", error);
       });
+    return stopTracking;
   }, [
     historyGroups,
     historyRevision,
-    previewAnchorTop,
+    previewAnchorRow,
     previewHistory,
     previewHistoryItem,
     previewHistoryGroupIndex,

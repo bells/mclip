@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { GROUP_PREVIEW_DETAIL_WINDOW_WIDTH } from "../constants";
 import { usePinHistory } from "../hooks/usePinHistory";
 import { useApplyAppTheme } from "../hooks/useApplyAppTheme";
+import { useHistoryPreviewConnector } from "../hooks/useHistoryPreviewConnector";
 import { getTranslations } from "../i18n";
 import {
   copyHistoryItem,
@@ -25,11 +26,12 @@ import {
   openImageViewer,
   requestHistoryPreviewClose,
   showHistoryPreviewDetailWindow,
+  updateHistoryPreviewConnectorRow,
   updateHistoryPreviewDetailWindow,
 } from "../lib/tauri";
 import type { HistoryPreviewPayload } from "../types";
 import { getNextGroupPreviewItemIndex } from "../utils/keyboardNavigation";
-import { getItemPreviewAnchorTop, getItemPreviewHeight } from "../utils/preview";
+import { getItemPreviewAnchorTop, getItemPreviewHeight, observePreviewRowCenter } from "../utils/preview";
 import { shouldAutoPasteAfterHistoryPreviewSelection } from "../utils/selectionBehavior";
 import { reconcilePreviewWithInvalidation } from "../utils/previewHistory";
 import {
@@ -43,20 +45,12 @@ import {
 import { HistoryGroupPreviewWindow } from "./HistoryGroupPreviewWindow";
 import { HistoryItemPreviewWindow } from "./HistoryItemPreviewWindow";
 
-function getGroupPreviewItemAnchorTop(itemId: string) {
+function getGroupPreviewAnchorRow(itemId: string) {
   const itemElements = document.querySelectorAll<HTMLElement>(
     "[data-preview-item-id]",
   );
-  const activeItemElement = Array.from(itemElements).find(
+  return Array.from(itemElements).find(
     (element) => element.dataset.previewItemId === itemId,
-  );
-
-  if (!activeItemElement) {
-    return null;
-  }
-
-  return getItemPreviewAnchorTop(
-    activeItemElement.getBoundingClientRect().top,
   );
 }
 
@@ -73,6 +67,7 @@ export function HistoryPreviewWindow() {
   const pendingKeyboardActivationGroupIndexRef = useRef<number | null>(null);
   const detailUpdateQueueRef = useRef<Promise<void>>(Promise.resolve());
   const { isPinPending, togglePin } = usePinHistory(preview);
+  const connector = useHistoryPreviewConnector(preview?.performanceInteractionId ?? null);
   useApplyAppTheme(preview?.appearanceTheme ?? "system");
 
   function setPreviewKeyboardNavigating(nextValue: boolean) {
@@ -398,16 +393,19 @@ export function HistoryPreviewWindow() {
   useEffect(() => {
     const requestedItem = hoveredItem;
     const requestedPreview = preview?.kind === "group" ? preview : null;
+    let disposed = false;
+    let stopTrackingRow: (() => void) | undefined;
 
     detailUpdateQueueRef.current = detailUpdateQueueRef.current
       .catch(() => undefined)
       .then(async () => {
+        if (disposed) return;
         if (!requestedItem || !requestedPreview) {
           await hideHistoryPreviewDetailWindow();
           return;
         }
 
-        if (hoveredItemIdRef.current !== requestedItem.id) {
+        if (disposed || hoveredItemIdRef.current !== requestedItem.id) {
           return;
         }
 
@@ -415,7 +413,7 @@ export function HistoryPreviewWindow() {
 
         await ensureAuxiliaryWindowReady("preview-detail");
 
-        if (hoveredItemIdRef.current !== requestedItem.id) {
+        if (disposed || hoveredItemIdRef.current !== requestedItem.id) {
           return;
         }
 
@@ -431,14 +429,15 @@ export function HistoryPreviewWindow() {
           textQuickActions: requestedPreview.textQuickActions,
         });
 
-        if (hoveredItemIdRef.current !== requestedItem.id) {
+        if (disposed || hoveredItemIdRef.current !== requestedItem.id) {
           return;
         }
 
-        const detailAnchorTop = getGroupPreviewItemAnchorTop(requestedItem.id);
-        if (detailAnchorTop === null) {
+        const anchorRow = getGroupPreviewAnchorRow(requestedItem.id);
+        if (!anchorRow) {
           return;
         }
+        const detailAnchorTop = getItemPreviewAnchorTop(anchorRow.getBoundingClientRect().top);
 
         const placement = await showHistoryPreviewDetailWindow(
           detailAnchorTop,
@@ -447,15 +446,24 @@ export function HistoryPreviewWindow() {
           performanceInteractionId,
         );
 
-        if (hoveredItemIdRef.current !== requestedItem.id) {
+        if (disposed || hoveredItemIdRef.current !== requestedItem.id) {
           return;
         }
 
+        stopTrackingRow = observePreviewRowCenter(anchorRow, (centerY) => {
+          void updateHistoryPreviewConnectorRow("preview-detail", performanceInteractionId, centerY).catch(() => {
+            console.error("更新分组详情来源行位置失败");
+          });
+        });
         await notifyHistoryPreviewPlacementUpdated(placement.group);
       })
       .catch((error) => {
         console.error("更新历史分组详情预览失败:", error);
       });
+    return () => {
+      disposed = true;
+      stopTrackingRow?.();
+    };
   }, [
     hoveredItem,
     preview,
@@ -470,6 +478,7 @@ export function HistoryPreviewWindow() {
   if (preview.kind === "item") {
     return (
       <HistoryItemPreviewWindow
+        connector={connector}
         preview={preview}
         isPinPending={isPinPending}
         translations={t}
@@ -505,6 +514,7 @@ export function HistoryPreviewWindow() {
 
   return (
     <HistoryGroupPreviewWindow
+      connector={connector}
       hoveredItemId={hoveredItemId}
       isKeyboardNavigating={isKeyboardNavigating}
       preview={preview}

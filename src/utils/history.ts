@@ -139,7 +139,7 @@ export function getHistoryGroups(
 
   const groups: HistoryGroupInfo[] = [
     {
-      endPosition: mainWindowItemCount,
+      endPosition: Math.min(itemCount, mainWindowItemCount),
       index: 0,
       label: "1",
       startPosition: 1,
@@ -150,9 +150,8 @@ export function getHistoryGroups(
   while (startPosition <= itemCount) {
     const index = groups.length;
 
-    // 分组范围按完整组显示，例如实际只有第 11 条，也显示 11-20。
     groups.push({
-      endPosition: startPosition + historyGroupItemCount - 1,
+      endPosition: Math.min(itemCount, startPosition + historyGroupItemCount - 1),
       index,
       label: String(index + 1),
       startPosition,

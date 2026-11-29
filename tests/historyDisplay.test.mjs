@@ -138,7 +138,7 @@ test("pins do not consume the main or archive count and search keeps pins first"
   assert.deepEqual(pinned.map((item) => item.id), ["pin"]);
   assert.deepEqual(visible.map((item) => item.id), ["pin", "recent", "older"]);
   assert.equal(groups[1].startPosition, 3);
-  assert.equal(groups[1].endPosition, 4);
+  assert.equal(groups[1].endPosition, 3);
   assert.deepEqual(getHistoryGroupItems(filtered, groups[1]).map((item) => item.id), ["oldest"]);
 });
 

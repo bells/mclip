@@ -1,16 +1,18 @@
 // 单条历史详情 preview：只负责展示一个历史项的完整内容和元信息。
 
 import { getTranslations } from "../i18n";
+import type { HistoryPreviewConnector } from "../hooks/useHistoryPreviewConnector";
 import type { HistoryItemPreviewPayload } from "../types";
-import { ui } from "../uiStyles";
 import { HistoryDetailPanel } from "./HistoryDetailPanel";
 import { HistoryDetailDeleteButton } from "./HistoryDetailDeleteButton";
 import { HistoryDetailFullscreenButton } from "./HistoryDetailFullscreenButton";
 import { HistoryPinButton } from "./HistoryPinButton";
+import { HistoryPreviewFrame } from "./HistoryPreviewFrame";
 
 type HistoryTranslations = ReturnType<typeof getTranslations>["history"];
 
 type HistoryItemPreviewWindowProps = {
+  connector: HistoryPreviewConnector | null;
   preview: HistoryItemPreviewPayload;
   isPinPending: boolean;
   translations: HistoryTranslations;
@@ -23,6 +25,7 @@ type HistoryItemPreviewWindowProps = {
 };
 
 export function HistoryItemPreviewWindow({
+  connector,
   preview,
   isPinPending,
   translations,
@@ -34,8 +37,8 @@ export function HistoryItemPreviewWindow({
   onSensitiveItemStale,
 }: HistoryItemPreviewWindowProps) {
   return (
-    <div
-      className={ui.previewWindow}
+    <HistoryPreviewFrame
+      connector={connector}
       onMouseEnter={onPointerInside}
       onMouseMove={onPointerInside}
       onMouseLeave={onRequestClose}
@@ -71,6 +74,6 @@ export function HistoryItemPreviewWindow({
         textQuickActions={preview.textQuickActions}
         translations={translations}
       />
-    </div>
+    </HistoryPreviewFrame>
   );
 }

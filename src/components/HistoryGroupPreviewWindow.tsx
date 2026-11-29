@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 
+import type { HistoryPreviewConnector } from "../hooks/useHistoryPreviewConnector";
 import { getTranslations } from "../i18n";
 import {
   getHistoryPreviewPointerPosition,
@@ -17,12 +18,14 @@ import {
 } from "../utils/preview";
 import { isSensitiveTextEntry } from "../utils/sensitiveContent";
 import { HistoryListText } from "./HistoryListText";
+import { HistoryPreviewFrame } from "./HistoryPreviewFrame";
 import { ImageThumb } from "./ImageThumb";
 
 type HistoryTranslations = ReturnType<typeof getTranslations>["history"];
 const POINTER_POLL_INTERVAL_MS = 48;
 
 type HistoryGroupPreviewWindowProps = {
+  connector: HistoryPreviewConnector | null;
   hoveredItemId: string | null;
   isKeyboardNavigating: boolean;
   preview: HistoryGroupPreviewPayload;
@@ -49,6 +52,7 @@ function findPreviewItemId(target: EventTarget | null) {
 }
 
 export function HistoryGroupPreviewWindow({
+  connector,
   hoveredItemId,
   isKeyboardNavigating,
   preview,
@@ -221,10 +225,9 @@ export function HistoryGroupPreviewWindow({
   }, [activateItem, isKeyboardNavigating, onPointerInside]);
 
   return (
-    <div
-      className={`${ui.historyGroupPreviewWindow} ${
-        isKeyboardNavigating ? "is-keyboard-navigating" : ""
-      }`}
+    <HistoryPreviewFrame
+      className={isKeyboardNavigating ? "is-keyboard-navigating" : ""}
+      connector={connector}
       onMouseEnter={onPointerInside}
       onMouseMove={onPointerInside}
       onMouseLeave={() => {
@@ -252,6 +255,7 @@ export function HistoryGroupPreviewWindow({
         <div className={ui.historyGroupPreviewBody}>
           <div
             className={ui.historyPreviewList}
+            data-preview-source-scroll
             ref={listRef}
             onPointerMove={(event) => {
               // target 可能是按钮里的子元素，closest 可以向上找到带 data 属性的条目行。
@@ -343,6 +347,6 @@ export function HistoryGroupPreviewWindow({
           </div>
         </div>
       </div>
-    </div>
+    </HistoryPreviewFrame>
   );
 }

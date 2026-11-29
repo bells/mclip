@@ -28,6 +28,7 @@ use crate::performance::{
     next_interaction_id, record_rust_milestone, PerformanceInteraction, PerformanceMilestoneName,
     PerformanceOutcome, PerformanceRecorder, PerformanceWindowLabel,
 };
+use crate::preview_connector::publish_frame as publish_preview_connector_frame;
 
 #[cfg(target_os = "macos")]
 use raw_window_handle::HasWindowHandle;
@@ -572,6 +573,7 @@ pub async fn show_history_preview_window(
     #[cfg(target_os = "windows")]
     app_handle.state::<crate::PreviewFocusLossGuard>().protect();
     preview_window.show().map_err(|error| error.to_string())?;
+    publish_preview_connector_frame(&app_handle, "main", PREVIEW_WINDOW_LABEL);
     preview_window
         .emit(HISTORY_PREVIEW_PLACEMENT_UPDATED_EVENT, position)
         .map_err(|error| error.to_string())?;
@@ -853,6 +855,11 @@ pub async fn show_history_preview_detail_window(
     preview_detail_window
         .show()
         .map_err(|error| error.to_string())?;
+    publish_preview_connector_frame(
+        &app_handle,
+        PREVIEW_WINDOW_LABEL,
+        PREVIEW_DETAIL_WINDOW_LABEL,
+    );
     preview_detail_window
         .emit(HISTORY_PREVIEW_PLACEMENT_UPDATED_EVENT, position.detail)
         .map_err(|error| error.to_string())?;
