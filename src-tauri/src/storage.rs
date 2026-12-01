@@ -87,6 +87,26 @@ mod tests {
             .join(file_name)
     }
 
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn replacement_denied_by_existing_windows_reader_preserves_previous_file() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let path = unique_test_path("history.json");
+        write_text_atomically(&path, "committed history").unwrap();
+        let lock = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1)
+            .open(&path)
+            .unwrap();
+        let write = write_text_atomically(&path, "replacement");
+        drop(lock);
+        assert!(write.is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), "committed history");
+        write_text_atomically(&path, "replacement").unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), "replacement");
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
     #[test]
     fn write_text_atomically_if_changed_skips_matching_content() {
         let path = unique_test_path("settings.txt");

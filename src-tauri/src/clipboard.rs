@@ -1122,15 +1122,19 @@ fn spawn_platform_clipboard_watcher(app_handle: AppHandle) {
         loop {
             check_clipboard(&app_handle, &mut cursor, |history_types| {
                 #[cfg(target_os = "linux")]
-                return app_handle
-                    .try_state::<LinuxClipboardBroker>()
-                    .and_then(|broker| {
-                        read_current_clipboard_snapshot_with(&app_handle, || {
-                            broker.read_snapshot(history_types).ok().flatten()
+                {
+                    app_handle
+                        .try_state::<LinuxClipboardBroker>()
+                        .and_then(|broker| {
+                            read_current_clipboard_snapshot_with(&app_handle, || {
+                                broker.read_snapshot(history_types).ok().flatten()
+                            })
                         })
-                    });
+                }
                 #[cfg(not(target_os = "linux"))]
-                read_current_clipboard_snapshot(&app_handle, &history_types)
+                {
+                    read_current_clipboard_snapshot(&app_handle, &history_types)
+                }
             });
             thread::sleep(Duration::from_millis(CLIPBOARD_POLL_INTERVAL_MS));
         }

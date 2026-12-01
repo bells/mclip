@@ -24,6 +24,7 @@ function parseArguments(argv) {
       case "--output": options.output = value; index += 1; break;
       case "--runs": options.runs = Number(value); index += 1; break;
       case "--warmups": options.warmups = Number(value); index += 1; break;
+      case "--verify-external-image-delete": options.verifyExternalImageDelete = true; break;
       default: break;
     }
   }
@@ -244,6 +245,7 @@ const performanceEnvironment = {
 };
 const child = spawnPerformanceApp(options.binary, performanceEnvironment);
 let appOwnerPid = null;
+let externalImageDeletionMs;
 
 const samples = {
   fileDetailShellMs: [],
@@ -322,8 +324,24 @@ try {
       samples.viewerImageReadyMs.push(viewer.imageReady);
     }
     await waitForWindow(helper, appOwnerPid, "mclip image viewer", true);
-    await triggerSingleInstance(options.binary, "closeViewer");
-    await waitForWindow(helper, appOwnerPid, "mclip image viewer", false);
+    if (options.verifyExternalImageDelete && index === total - 1) {
+      const image = fixture.history.find((entry) => entry.kind === "image");
+      if (!image) throw new Error("external deletion needs a fixture image");
+      const cli = path.join(path.dirname(options.binary), "mclip-cli");
+      const environment = { ...process.env, ...performanceEnvironment };
+      delete environment.MCLIP_HISTORY_PATH;
+      const startedAt = performance.now();
+      const { stdout } = await execFileAsync(cli, ["delete", "--id", image.id, "--json"], {
+        env: environment,
+        timeout: 8_000,
+      });
+      if (JSON.parse(stdout).id !== image.id) throw new Error("CLI deleted a different item");
+      await waitForWindow(helper, appOwnerPid, "mclip image viewer", false, 10_000);
+      externalImageDeletionMs = performance.now() - startedAt;
+    } else {
+      await triggerSingleInstance(options.binary, "closeViewer");
+      await waitForWindow(helper, appOwnerPid, "mclip image viewer", false);
+    }
     process.stderr.write(`interaction run ${index + 1}/${total}\n`);
   }
 } finally {
@@ -344,6 +362,7 @@ const report = {
   },
   fixtureSize: options.count,
   measuredRuns: options.runs,
+  externalImageDeletionMs,
   metrics,
   platform: `${platform()}-${process.arch}`,
   warmupRuns: options.warmups,

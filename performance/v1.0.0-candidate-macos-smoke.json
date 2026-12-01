@@ -1,0 +1,66 @@
+{
+  "architecture": "main-only-startup-dynamic-auxiliary-webviews",
+  "device": {
+    "cpu": "Apple M2",
+    "cpuCount": 8,
+    "memoryBytes": 17179869184,
+    "osRelease": "27.2.0"
+  },
+  "fixtureSize": 200,
+  "measuredRuns": 1,
+  "externalImageDeletionMs": 775.2212910000017,
+  "metrics": {
+    "fileDetailShellMs": {
+      "medianMs": 47.979707999999846,
+      "p95Ms": 47.979707999999846,
+      "values": [
+        47.979707999999846
+      ]
+    },
+    "imageDetailReadyMs": {
+      "medianMs": 51.270666999999776,
+      "p95Ms": 51.270666999999776,
+      "values": [
+        51.270666999999776
+      ]
+    },
+    "imageDetailShellMs": {
+      "medianMs": 50.87949999999955,
+      "p95Ms": 50.87949999999955,
+      "values": [
+        50.87949999999955
+      ]
+    },
+    "mainShellMs": {
+      "medianMs": 35.78449999999998,
+      "p95Ms": 35.78449999999998,
+      "values": [
+        35.78449999999998
+      ]
+    },
+    "textDetailShellMs": {
+      "medianMs": 57.75420800000006,
+      "p95Ms": 57.75420800000006,
+      "values": [
+        57.75420800000006
+      ]
+    },
+    "viewerImageReadyMs": {
+      "medianMs": 382.8600839999999,
+      "p95Ms": 382.8600839999999,
+      "values": [
+        382.8600839999999
+      ]
+    },
+    "viewerShellMs": {
+      "medianMs": 382.6748339999999,
+      "p95Ms": 382.6748339999999,
+      "values": [
+        382.6748339999999
+      ]
+    }
+  },
+  "platform": "darwin-arm64",
+  "warmupRuns": 0,
+  "sourceCommit": "45a23fea0d6630edf03932542427f4b1135836d7"
+}

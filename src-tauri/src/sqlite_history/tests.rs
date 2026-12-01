@@ -200,3 +200,23 @@ fn indexed_candidates_keep_literal_matches_and_exclude_classified_bodies() {
     ).unwrap();
     assert_eq!(count, 0);
 }
+
+#[cfg(unix)]
+#[test]
+fn migration_retries_after_database_path_becomes_writable() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let fixture = Fixture::new();
+    let legacy = fixture.legacy();
+    fs::write(&legacy, b"[\"original fixture\"]").unwrap();
+    let store = SqliteHistory::new(legacy.clone());
+    let candidate_dir = store.path().parent().unwrap();
+    fs::create_dir(candidate_dir).unwrap();
+    fs::set_permissions(candidate_dir, fs::Permissions::from_mode(0o500)).unwrap();
+
+    let blocked = store.load();
+    fs::set_permissions(candidate_dir, fs::Permissions::from_mode(0o700)).unwrap();
+    assert!(blocked.is_err());
+    assert_eq!(fs::read(&legacy).unwrap(), b"[\"original fixture\"]");
+    assert_eq!(store.load().unwrap().1.len(), 1);
+}

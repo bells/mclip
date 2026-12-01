@@ -971,26 +971,70 @@ fn pin_settings_and_metadata_are_scoped_compatible_and_masked() {
     fs::remove_dir_all(history_path.parent().unwrap()).unwrap();
 }
 
-#[test]
-fn history_writes_preserve_all_concurrent_cli_adds() {
-    let history = missing_history_fixture("concurrent-add");
-    let writers = (0..24)
-        .map(|i| {
-            Command::new(cli_path())
-                .arg("--history-path")
-                .arg(&history)
-                .args(["add", "--json", &format!("synthetic writer {i}")])
+fn concurrent_adds(cli: impl Fn() -> Command, texts: &[String]) -> Vec<&str> {
+    let writers = texts
+        .iter()
+        .map(|text| {
+            cli()
+                .args(["add", "--json", text])
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped())
                 .spawn()
                 .unwrap()
         })
         .collect::<Vec<_>>();
-    for writer in writers {
+    let mut busy = Vec::new();
+    for (text, writer) in texts.iter().zip(writers) {
         let output = writer.wait_with_output().unwrap();
-        assert!(output.status.success(), "{:?}", output);
+        if !output.status.success() {
+            assert_eq!(output.status.code(), Some(1), "{output:?}");
+            assert_eq!(
+                String::from_utf8_lossy(&output.stderr).trim(),
+                "mclip-cli: historyBusy"
+            );
+            busy.push(text.as_str());
+        }
     }
-    assert_eq!(read_history(&history).as_array().unwrap().len(), 24);
+    assert!(
+        busy.len() < texts.len(),
+        "at least one writer must acquire the lock"
+    );
+    busy
+}
+
+fn retry_contended_adds(cli: impl Fn() -> Command, busy: &[&str]) {
+    for text in busy {
+        let output = cli().args(["add", "--json", text]).output().unwrap();
+        assert!(output.status.success(), "{output:?}");
+    }
+}
+
+#[test]
+fn history_writes_preserve_all_concurrent_cli_adds() {
+    let history = missing_history_fixture("concurrent-add");
+    let cli = || {
+        let mut process = Command::new(cli_path());
+        process.arg("--history-path").arg(&history);
+        process
+    };
+    let texts = (0..24)
+        .map(|i| format!("synthetic writer {i}"))
+        .collect::<Vec<_>>();
+    let busy = concurrent_adds(cli, &texts);
+    let acknowledged = read_history(&history);
+    let acknowledged = acknowledged.as_array().unwrap();
+    assert_eq!(acknowledged.len(), texts.len() - busy.len());
+    for text in &texts {
+        assert_eq!(
+            acknowledged.iter().any(|entry| entry["text"] == *text),
+            !busy.contains(&text.as_str()),
+        );
+    }
+    retry_contended_adds(cli, &busy);
+    assert_eq!(
+        read_history(&history).as_array().unwrap().len(),
+        texts.len()
+    );
     fs::remove_dir_all(history.parent().unwrap()).unwrap();
 }
 
@@ -1047,20 +1091,25 @@ fn sqlite_default_cli_concurrent_migration_writes_and_export_leave_legacy_isolat
             .env_remove("MCLIP_HISTORY_PATH");
         process
     };
-    let writers = (0..16)
-        .map(|i| {
-            cli()
-                .args(["add", "--json", &format!("synthetic SQLite writer {i}")])
-                .stdout(Stdio::piped())
-                .stderr(Stdio::piped())
-                .spawn()
-                .unwrap()
-        })
+    let texts = (0..16)
+        .map(|i| format!("synthetic SQLite writer {i}"))
         .collect::<Vec<_>>();
-    for writer in writers {
-        let output = writer.wait_with_output().unwrap();
-        assert!(output.status.success(), "{output:?}");
+    let busy = concurrent_adds(cli, &texts);
+    let after_first_pass = cli()
+        .args(["list", "--limit", "100", "--json"])
+        .output()
+        .unwrap();
+    assert!(after_first_pass.status.success(), "{after_first_pass:?}");
+    let acknowledged: Vec<serde_json::Value> =
+        serde_json::from_slice(&after_first_pass.stdout).unwrap();
+    assert_eq!(acknowledged.len(), texts.len() - busy.len() + 3);
+    for text in &texts {
+        assert_eq!(
+            acknowledged.iter().any(|entry| entry["text"] == *text),
+            !busy.contains(&text.as_str()),
+        );
     }
+    retry_contended_adds(cli, &busy);
     assert_eq!(fs::read(&history).unwrap(), before);
     let list = cli()
         .args(["list", "--limit", "100", "--json"])

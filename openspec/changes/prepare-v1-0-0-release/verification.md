@@ -23,3 +23,10 @@ macOS 原生样本使用合成历史配置，禁用真实采集及自启副作�
 ## 软件构建
 
 [`candidate.yml`](../../../.github/workflows/candidate.yml) 从开发分支生成 Actions artifacts，矩阵要求安装包和同版本 CLI／SHA-256。候选 job 使用 `sqlite-history`；正式启用条件见 M1/M2 验证。现有正式发布工作流维持单独授权门禁。
+
+## 2026-12-01 本地候选和构建跟踪
+
+- 源版本镜像、`pnpm run check`、默认及 SQLite CLI 集成、SQLite clippy、Node 契约 240/240、官网 16/16 及 6 页构建、安装脚本副本、OpenSpec strict 32/32 和 diff 检查通过。官网展示的稳定版本、download 和结构化版本仍为 v0.2.0。
+- 本地 macOS ARM64 `45a23fe` 候选 DMG SHA-256 为 `d53219aaacb9da057f156672cad3b2bb77d394f2b94d26db8c0283f6f56d0fb7`。内置和独立 CLI 均为 1.0.0；独立 CLI SHA-256 为 `e8b7543479b7a69b78923eb8d2bd726a6d2424af19034e118bb180717c59921a`。
+- 只读挂载 DMG 后复制 app 到临时目录，签名完整性核验通过。以隔离的 200 条合成历史启动真实 app，验证主窗口、文本／文件／图片独立预览、图片查看器，以及 CLI 删图后的 viewer 关闭。[单次原生记录](../../../performance/v1.0.0-candidate-macos-smoke.json)
+- GitHub Actions 在现有开发分支生成候选制品。[首轮构建](https://github.com/bells/mclip/actions/runs/46651256656)
