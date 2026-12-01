@@ -1,7 +1,8 @@
 //! 通用文件写入工具。
 //! 通过临时文件 + rename 降低写入过程中崩溃造成配置/历史文件损坏的概率。
 
-use std::fs;
+use std::fs::{self, OpenOptions};
+use std::io::Write;
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -22,6 +23,10 @@ pub fn write_text_atomically_if_changed(path: &Path, content: &str) -> Result<bo
 }
 
 pub fn write_text_atomically(path: &Path, content: &str) -> Result<(), String> {
+    write_bytes_atomically(path, content.as_bytes())
+}
+
+pub fn write_bytes_atomically(path: &Path, content: &[u8]) -> Result<(), String> {
     let parent = path
         .parent()
         .ok_or_else(|| "target path has no parent directory".to_string())?;
@@ -39,18 +44,22 @@ pub fn write_text_atomically(path: &Path, content: &str) -> Result<(), String> {
     let process_id = std::process::id();
     let temp_path = parent.join(format!(".{file_name}.{process_id}.{timestamp}.tmp"));
 
-    fs::write(&temp_path, content).map_err(|error| error.to_string())?;
-
-    #[cfg(target_os = "windows")]
-    if path.exists() {
-        // Windows 的 rename 不能稳定覆盖已有文件，先删除目标文件。
-        fs::remove_file(path).map_err(|error| error.to_string())?;
-    }
-
-    fs::rename(&temp_path, path).map_err(|error| {
-        let _ = fs::remove_file(&temp_path);
-        error.to_string()
-    })
+    let mut temporary = OpenOptions::new()
+        .create_new(true)
+        .write(true)
+        .open(&temp_path)
+        .map_err(|error| error.to_string())?;
+    let written = temporary
+        .write_all(content)
+        .and_then(|()| temporary.sync_all());
+    drop(temporary);
+    // A failed replacement must leave the previous target accessible.
+    written
+        .and_then(|()| fs::rename(&temp_path, path))
+        .map_err(|error| {
+            let _ = fs::remove_file(&temp_path);
+            error.to_string()
+        })
 }
 
 #[cfg(test)]

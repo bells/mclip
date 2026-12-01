@@ -4,9 +4,13 @@ import type {
   AppSettings,
   AuxiliaryWindowLabel,
   AutoPastePermissionStatus,
+  CaptureStatus,
   CliInstallStatus,
   DesktopCapabilities,
   HistoryChange,
+  HistoryEntry,
+  HistoryPage,
+  HistoryQuery,
   HistorySnapshot,
   ImageCacheStats,
   SourceAppDetectionStatus,
@@ -71,6 +75,22 @@ export function installCli() {
 
 export function getHistorySnapshot() {
   return invoke<HistorySnapshot>("get_history_snapshot");
+}
+
+export function getVisibleHistoryRevision() {
+  return invoke<number | null>("get_visible_history_revision");
+}
+
+export function queryHistoryPage(query: HistoryQuery) {
+  return invoke<HistoryPage>("query_history_page", { query });
+}
+
+export function getHistoryDetail(id: string, expectedRevision?: number) {
+  return invoke<HistoryEntry | null>("get_history_detail", { id, expectedRevision });
+}
+
+export function getCaptureStatus() {
+  return invoke<CaptureStatus>("get_capture_status");
 }
 
 export async function revealSensitiveHistoryText(id: string) {

@@ -3,6 +3,10 @@ import { getDisplayLocale } from "../utils/language";
 import type { AppTranslations } from "./en";
 
 export const jaTranslations = {
+  capture: {
+    paused: "クリップボードの記録は一時停止中です",
+    saveFailed: "記録設定を保存できませんでした。メニューから再試行してください。",
+  },
   about: {
     copyDiagnostics: "診断情報をコピー",
     copyDiagnosticsError: "コピーできませんでした。ログフォルダを開いて手動で報告してください。",
@@ -45,6 +49,7 @@ export const jaTranslations = {
     searchPlaceholder: "クリップボード履歴を検索...",
   },
   history: {
+    readFailed: "履歴を読み込めませんでした。ウインドウを開き直してください。",
     empty: "コピーされた内容を待機しています...",
     groupAriaLabel: "過去のクリップボード履歴",
     groupPreviewKicker: "履歴グループ",

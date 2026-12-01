@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-test("history synchronization uses a snapshot, main-only deltas, and preview invalidation", async () => {
+test("history synchronization uses pages, main-only deltas, and preview invalidation", async () => {
   const [rustSource, commandsSource, eventsSource, controllerSource, previewSource] =
     await Promise.all([
       readFile("src-tauri/src/history.rs", "utf8"),
@@ -19,10 +19,11 @@ test("history synchronization uses a snapshot, main-only deltas, and preview inv
   );
   assert.match(rustSource, /HISTORY_PREVIEW_INVALIDATED_EVENT/);
   assert.doesNotMatch(rustSource, /history-updated|HISTORY_UPDATED_EVENT/);
-  assert.match(commandsSource, /invoke<HistorySnapshot>\("get_history_snapshot"\)/);
+  assert.match(commandsSource, /invoke<HistoryPage>\("query_history_page"/);
   assert.match(eventsSource, /listen<HistoryChange>\(HISTORY_CHANGED_EVENT/);
-  assert.match(controllerSource, /reduceHistoryChange\(historySnapshotRef\.current, change\)/);
-  assert.match(controllerSource, /status === "needsReplace"/);
+  assert.match(controllerSource, /change\.revision <= latestRevision\.current/);
+  assert.match(controllerSource, /request !== nextRequest\.current/);
+  assert.doesNotMatch(controllerSource, /getHistorySnapshot/);
   assert.match(previewSource, /listenToHistoryPreviewInvalidated/);
   assert.doesNotMatch(previewSource, /HistoryEntry\[\]|listenToHistoryChanged/);
 });

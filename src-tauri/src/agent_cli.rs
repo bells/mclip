@@ -1,17 +1,17 @@
 use std::borrow::Cow;
 use std::env;
 use std::io::{self, IsTerminal, Read, Write};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use serde::Serialize;
 
 use crate::clipboard::{write_history_item_to_clipboard, write_text_to_clipboard_for_cli};
 use crate::history::{
-    cleanup_unused_image_assets_for_history_path, clear_history_from_path,
-    clear_history_keep_pinned_from_path, load_history_from_path, merge_text_history_item,
-    persist_history_to_path, remove_history_item_by_id, set_history_item_pinned_from_path,
-    HistoryEntry, HistoryKind,
+    clear_history_keep_pinned_result, current_timestamp_millis, merge_text_history_item,
+    remove_history_item_result, set_history_item_pinned_result, HistoryEntry, HistoryKind,
 };
+use crate::history_query;
+use crate::history_store::{HistoryStore, StoredHistory};
 use crate::settings::{load_settings_from_path, MAX_MAX_HISTORY_COUNT};
 use crate::text_transform::{
     perform_text_transform, TextTransformAction, TextTransformRequest,
@@ -162,26 +162,54 @@ fn run<I: CliInput>(args: Vec<String>, input: &mut I) -> Result<String, CliError
         return run_transform(command_args, input);
     }
 
-    let path = match history_path {
-        Some(path) => path,
-        None => default_history_path()?,
+    let history_path =
+        history_path.or_else(|| env::var_os("MCLIP_HISTORY_PATH").map(PathBuf::from));
+    let uses_default_history = history_path.is_none();
+    let store = match history_path {
+        Some(path) => HistoryStore::Json(path),
+        None => HistoryStore::for_app(default_history_path()?),
     };
-    if command == "copy" {
-        return run_copy(&path, command_args, input);
+    #[cfg(feature = "sqlite-history")]
+    if command == "export-v02" {
+        let [flag, directory] = command_args else {
+            return Err(CliError::Usage(
+                "export-v02 requires --directory PATH".into(),
+            ));
+        };
+        if flag != "--directory" {
+            return Err(CliError::Usage(
+                "export-v02 requires --directory PATH".into(),
+            ));
+        }
+        let HistoryStore::Sqlite(store) = store else {
+            return Err(CliError::Usage(
+                "export-v02 requires the default SQLite history".into(),
+            ));
+        };
+        let count = store
+            .export_legacy(&PathBuf::from(directory))
+            .map_err(CliError::Runtime)?;
+        return Ok(format!("Exported {count} history entries\n"));
     }
-    let history = load_history_from_path(&path).map_err(CliError::Runtime)?;
-
+    if command == "copy" {
+        return run_copy(&store, command_args, input);
+    }
     match command.as_str() {
-        "list" => run_list(&path, &history, command_args),
-        "get" => run_get(&history, command_args),
-        "search" => run_search(&history, command_args),
-        "context" => run_context(&history, command_args),
-        "agent" => run_agent(&history, command_args),
-        "add" => run_add(&path, history, command_args, input),
-        "delete" | "remove" => run_delete(&path, &history, command_args),
-        "pin" => run_pin(&path, &history, command_args, true),
-        "unpin" => run_pin(&path, &history, command_args, false),
-        "clear" => run_clear(&path, &history, command_args),
+        "add" => return run_add(&store, uses_default_history, command_args, input),
+        "delete" | "remove" => return run_delete(&store, command_args),
+        "pin" => return run_pin(&store, uses_default_history, command_args, true),
+        "unpin" => return run_pin(&store, uses_default_history, command_args, false),
+        "clear" => return run_clear(&store, command_args),
+        _ => {}
+    }
+    let loaded = store.load().map_err(CliError::Runtime)?;
+    let history = &loaded.entries;
+    match command.as_str() {
+        "list" => run_list(&store, history, command_args),
+        "get" => run_get(history, command_args),
+        "search" => run_search(&store, &loaded, command_args),
+        "context" => run_context(history, command_args),
+        "agent" => run_agent(history, command_args),
         other => Err(CliError::Usage(format!("unknown command: {other}"))),
     }
 }
@@ -214,7 +242,11 @@ fn extract_global_options(args: Vec<String>) -> Result<(Option<PathBuf>, Vec<Str
     Ok((history_path, rest))
 }
 
-fn run_list(path: &Path, history: &[HistoryEntry], args: &[String]) -> Result<String, CliError> {
+fn run_list(
+    store: &HistoryStore,
+    history: &[HistoryEntry],
+    args: &[String],
+) -> Result<String, CliError> {
     let mut with_meta = false;
     let mut limit = 10;
     let mut format = OutputFormat::Text;
@@ -269,8 +301,8 @@ fn run_list(path: &Path, history: &[HistoryEntry], args: &[String]) -> Result<St
                 "--with-meta requires list JSON output".to_string(),
             ));
         }
-        let settings = load_settings_from_path(&path.with_file_name("settings.json"))
-            .map_err(CliError::Runtime)?;
+        let settings =
+            load_settings_from_path(&store.settings_path()).map_err(CliError::Runtime)?;
         let output = ListWithMeta {
             meta: PinMetadata {
                 pinned_count: history.iter().filter(|entry| entry.is_pinned()).count(),
@@ -290,12 +322,25 @@ fn run_list(path: &Path, history: &[HistoryEntry], args: &[String]) -> Result<St
 
 fn run_get(history: &[HistoryEntry], args: &[String]) -> Result<String, CliError> {
     let mut selector = None;
+    let mut latest = false;
+    let mut kind = None;
     let mut format = OutputFormat::Text;
     let mut reveal_secrets = false;
     let mut index = 0;
 
     while index < args.len() {
         match args[index].as_str() {
+            "--latest" if !latest && selector.is_none() => {
+                latest = true;
+                index += 1;
+            }
+            "--latest" | "--index" | "--id" if latest || selector.is_some() => {
+                return Err(CliError::Usage("get accepts exactly one selector".into()));
+            }
+            "--kind" => {
+                kind = Some(parse_kind_option(args, index)?);
+                index += 2;
+            }
             "--index" => {
                 selector = Some(EntrySelector::Index(parse_usize_option(
                     args, index, "--index",
@@ -330,13 +375,29 @@ fn run_get(history: &[HistoryEntry], args: &[String]) -> Result<String, CliError
         }
     }
 
-    let selector =
-        selector.ok_or_else(|| CliError::Usage("get requires --index or --id".to_string()))?;
-    let entry = find_entry(history, selector)?;
+    if kind.is_some() && !latest {
+        return Err(CliError::Usage("--kind requires --latest for get".into()));
+    }
+    let entry = if latest {
+        history
+            .iter()
+            .rev()
+            .filter(|entry| kind_matches(entry, kind))
+            .max_by_key(|entry| entry.common().last_copied_at)
+            .ok_or_else(|| CliError::Runtime("no matching history item was found".into()))?
+    } else {
+        let selector = selector
+            .ok_or_else(|| CliError::Usage("get requires --index, --id or --latest".into()))?;
+        find_entry(history, selector)?
+    };
     format_single_entry(entry, format, reveal_secrets)
 }
 
-fn run_search(history: &[HistoryEntry], args: &[String]) -> Result<String, CliError> {
+fn run_search(
+    store: &HistoryStore,
+    loaded: &StoredHistory,
+    args: &[String],
+) -> Result<String, CliError> {
     let mut query = None;
     let mut limit = 10;
     let mut format = OutputFormat::Text;
@@ -393,11 +454,19 @@ fn run_search(history: &[HistoryEntry], args: &[String]) -> Result<String, CliEr
 
     let query = query.ok_or_else(|| CliError::Usage("search requires a query".to_string()))?;
     let query = query.to_lowercase();
-    let entries = history
+    let include_sensitive = reveal_secrets || format == OutputFormat::Raw;
+    let candidates = store.search_candidates(&query, include_sensitive, &loaded.revision);
+    let entries = loaded
+        .entries
         .iter()
         .filter(|entry| kind_matches(entry, kind))
         .filter(|entry| !pinned_only || entry.is_pinned())
-        .filter(|entry| searchable_text(entry).to_lowercase().contains(&query))
+        .filter(|entry| {
+            candidates
+                .as_ref()
+                .is_none_or(|ids| ids.contains(entry.id()))
+        })
+        .filter(|entry| history_query::matches(entry, &query, include_sensitive))
         .take(limit)
         .collect::<Vec<_>>();
 
@@ -516,13 +585,13 @@ fn run_agent(history: &[HistoryEntry], args: &[String]) -> Result<String, CliErr
 }
 
 fn run_add<I: CliInput>(
-    path: &Path,
-    history: Vec<HistoryEntry>,
+    store: &HistoryStore,
+    uses_default_history: bool,
     args: &[String],
     input: &mut I,
 ) -> Result<String, CliError> {
     let mut source_app = Some("mclip-cli".to_string());
-    let mut max_history_count = MAX_MAX_HISTORY_COUNT as usize;
+    let mut explicit_max_history = None;
     let mut json = false;
     let mut text_parts = Vec::new();
     let mut index = 0;
@@ -541,7 +610,7 @@ fn run_add<I: CliInput>(
                 index += 2;
             }
             "--max-history" => {
-                max_history_count = parse_usize_option(args, index, "--max-history")?;
+                explicit_max_history = Some(parse_usize_option(args, index, "--max-history")?);
                 index += 2;
             }
             "--json" => {
@@ -573,10 +642,20 @@ fn run_add<I: CliInput>(
         ));
     }
 
+    let write = store.begin_write().map_err(CliError::Runtime)?;
+    let history = write.load().map_err(CliError::Runtime)?.entries;
+    let max_history_count = match explicit_max_history {
+        Some(max_history) => max_history,
+        None if uses_default_history => {
+            load_settings_from_path(&store.settings_path())
+                .map_err(CliError::Runtime)?
+                .max_history_count as usize
+        }
+        None => MAX_MAX_HISTORY_COUNT as usize,
+    };
     let (next_history, saved_entry) =
         merge_text_history_item(history, text, source_app, max_history_count);
-    persist_history_to_path(path, &next_history).map_err(CliError::Runtime)?;
-    cleanup_unused_image_assets_for_history_path(path, &next_history).map_err(CliError::Runtime)?;
+    write.commit(&next_history).map_err(CliError::Runtime)?;
 
     format_action_result(
         ActionResult {
@@ -593,14 +672,19 @@ fn run_add<I: CliInput>(
 }
 
 fn run_copy<I: CliInput>(
-    history_path: &Path,
+    store: &HistoryStore,
     args: &[String],
     input: &mut I,
 ) -> Result<String, CliError> {
     run_copy_with_sources(
         args,
         input,
-        || load_history_from_path(history_path).map_err(CliError::Runtime),
+        || {
+            store
+                .load()
+                .map(|loaded| loaded.entries)
+                .map_err(CliError::Runtime)
+        },
         write_history_item_to_clipboard,
         write_text_to_clipboard_for_cli,
     )
@@ -718,24 +802,13 @@ fn parse_copy_args(args: &[String]) -> Result<CopyOptions, CliError> {
     })
 }
 
-fn run_delete(path: &Path, history: &[HistoryEntry], args: &[String]) -> Result<String, CliError> {
+fn run_delete(store: &HistoryStore, args: &[String]) -> Result<String, CliError> {
     let (selector, json) = parse_selector_action_args(args, "delete")?;
-    let id = find_entry(history, selector)?.id().to_string();
-    let (next_history, did_delete) = remove_history_item_by_id(history.to_vec(), &id);
-
-    if !did_delete {
-        return Err(CliError::Runtime(format!(
-            "history item {id} was not found"
-        )));
-    }
-
-    if next_history.is_empty() {
-        clear_history_from_path(path).map_err(CliError::Runtime)?;
-    } else {
-        persist_history_to_path(path, &next_history).map_err(CliError::Runtime)?;
-        cleanup_unused_image_assets_for_history_path(path, &next_history)
-            .map_err(CliError::Runtime)?;
-    }
+    let write = store.begin_write().map_err(CliError::Runtime)?;
+    let history = write.load().map_err(CliError::Runtime)?.entries;
+    let id = find_entry(&history, selector)?.id().to_string();
+    let next_history = remove_history_item_result(history, &id).history;
+    write.commit(&next_history).map_err(CliError::Runtime)?;
 
     format_action_result(
         ActionResult {
@@ -752,32 +825,41 @@ fn run_delete(path: &Path, history: &[HistoryEntry], args: &[String]) -> Result<
 }
 
 fn run_pin(
-    path: &Path,
-    history: &[HistoryEntry],
+    store: &HistoryStore,
+    uses_default_history: bool,
     args: &[String],
     is_pinned: bool,
 ) -> Result<String, CliError> {
     let command = if is_pinned { "pin" } else { "unpin" };
     let (selector, json) = parse_selector_action_args(args, command)?;
-    let selected = find_entry(history, selector)?;
+    let write = store.begin_write().map_err(CliError::Runtime)?;
+    let history = write.load().map_err(CliError::Runtime)?.entries;
+    let selected = find_entry(&history, selector)?;
     let id = selected.id().to_string();
-    let settings = load_settings_from_path(&path.with_file_name("settings.json"))
-        .map_err(CliError::Runtime)?;
-    let (next_history, final_is_pinned) = set_history_item_pinned_from_path(
-        path,
+    let settings = load_settings_from_path(&store.settings_path()).map_err(CliError::Runtime)?;
+    let result = set_history_item_pinned_result(
+        history,
         &id,
         is_pinned,
-        MAX_MAX_HISTORY_COUNT as usize,
+        current_timestamp_millis(),
+        if uses_default_history {
+            settings.max_history_count
+        } else {
+            MAX_MAX_HISTORY_COUNT
+        } as usize,
         settings.max_pinned_items,
     )
     .map_err(|error| CliError::Runtime(error.to_string()))?;
+    if result.changed {
+        write.commit(&result.history).map_err(CliError::Runtime)?;
+    }
 
     format_action_result(
         ActionResult {
             action: command,
             id: Some(id),
-            history_count: next_history.len(),
-            is_pinned: Some(final_is_pinned),
+            history_count: result.history.len(),
+            is_pinned: Some(is_pinned),
             removed_count: None,
             pinned_removed_count: None,
             kept_pinned: None,
@@ -786,7 +868,7 @@ fn run_pin(
     )
 }
 
-fn run_clear(path: &Path, history: &[HistoryEntry], args: &[String]) -> Result<String, CliError> {
+fn run_clear(store: &HistoryStore, args: &[String]) -> Result<String, CliError> {
     let mut confirmed = false;
     let mut json = false;
     let mut keep_pinned = false;
@@ -817,26 +899,24 @@ fn run_clear(path: &Path, history: &[HistoryEntry], args: &[String]) -> Result<S
         ));
     }
 
+    let write = store.begin_write().map_err(CliError::Runtime)?;
+    let history = write.load().map_err(CliError::Runtime)?.entries;
+    let total = history.len();
     let pinned_count = history.iter().filter(|entry| entry.is_pinned()).count();
-    let (history_count, removed_count, pinned_removed_count) = if keep_pinned {
-        let remaining = clear_history_keep_pinned_from_path(path).map_err(CliError::Runtime)?;
-        (
-            remaining.len(),
-            history.len().saturating_sub(remaining.len()),
-            0,
-        )
+    let remaining = if keep_pinned {
+        clear_history_keep_pinned_result(history).history
     } else {
-        clear_history_from_path(path).map_err(CliError::Runtime)?;
-        (0, history.len(), pinned_count)
+        Vec::new()
     };
+    write.commit(&remaining).map_err(CliError::Runtime)?;
     format_action_result(
         ActionResult {
             action: "clear",
             id: None,
-            history_count,
+            history_count: remaining.len(),
             is_pinned: None,
-            removed_count: Some(removed_count),
-            pinned_removed_count: Some(pinned_removed_count),
+            removed_count: Some(total - remaining.len()),
+            pinned_removed_count: Some(if keep_pinned { 0 } else { pinned_count }),
             kept_pinned: Some(keep_pinned),
         },
         json,
@@ -1376,17 +1456,6 @@ fn markdown_code_block(language: &str, content: &str) -> String {
     format!("{fence}{language}\n{content}\n{fence}\n")
 }
 
-fn searchable_text(entry: &HistoryEntry) -> String {
-    let common = entry.common();
-    format!(
-        "{}\n{}\n{}\n{}",
-        common.id,
-        common.display_text,
-        common.source_app.as_deref().unwrap_or_default(),
-        raw_content(entry)
-    )
-}
-
 fn raw_content(entry: &HistoryEntry) -> Cow<'_, str> {
     match entry {
         HistoryEntry::Text { text, .. } => Cow::Borrowed(text),
@@ -1479,8 +1548,14 @@ fn parse_agent_format_option(args: &[String], index: usize) -> Result<bool, CliE
 }
 
 fn default_history_path() -> Result<PathBuf, CliError> {
-    if let Some(path) = env::var_os("MCLIP_HISTORY_PATH") {
-        return Ok(PathBuf::from(path));
+    if let Some(config_dir) =
+        crate::performance::performance_config_dir_override().map_err(CliError::Runtime)?
+    {
+        return Ok(config_dir.join("history.json"));
+    }
+    #[cfg(debug_assertions)]
+    if let Some(path) = env::var_os("MCLIP_APP_CONFIG_DIR") {
+        return Ok(PathBuf::from(path).join("history.json"));
     }
 
     default_config_dir()
@@ -1510,7 +1585,7 @@ fn default_config_dir() -> Option<PathBuf> {
 fn usage() -> &'static str {
     r#"Usage:
   mclip-cli [--history-path PATH] list [--with-meta] [--limit N] [--kind text|image|files] [--pinned] [--reveal-secrets] [--json|--format text|json|raw|markdown]
-  mclip-cli [--history-path PATH] get (--index N|--id ID) [--reveal-secrets] [--raw|--json|--format text|json|raw|markdown]
+  mclip-cli [--history-path PATH] get (--index N|--id ID|--latest [--kind text|image|files]) [--reveal-secrets] [--raw|--json|--format text|json|raw|markdown]
   mclip-cli [--history-path PATH] search QUERY [--limit N] [--kind text|image|files] [--pinned] [--reveal-secrets] [--json|--format text|json|raw|markdown]
   mclip-cli [--history-path PATH] context [--last N] [--kind text|image|files] [--pinned] [--reveal-secrets] [--json|--format text|json|raw|markdown]
   mclip-cli [--history-path PATH] agent [--last N] [--kind text|image|files] [--pinned] [--reveal-secrets] [--json|--format markdown|json]
@@ -1525,7 +1600,9 @@ fn usage() -> &'static str {
   mclip-cli [--history-path PATH] clear --yes [--keep-pinned] [--json]
 
 Environment:
-  MCLIP_HISTORY_PATH  Override the default local mclip history.json path.
+  MCLIP_HISTORY_PATH  Use an explicit JSON history file instead of the default store.
+
+copy --stdin writes only the system clipboard. An active desktop watcher may capture that write.
 
 Privacy:
   Classified secrets are masked by default. --raw and --reveal-secrets explicitly reveal

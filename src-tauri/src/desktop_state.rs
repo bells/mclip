@@ -1,20 +1,19 @@
 //! Desktop-only in-memory state with durable, revisioned history transactions.
 //!
-//! The CLI intentionally stays on the path-based helpers in `history`; this
-//! repository is managed only by the running Tauri process.
+//! The desktop and CLI share the durable write boundary in `history`.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use crate::diagnostics::log_error_initialized;
 use crate::history::{
-    cleanup_unused_image_assets_for_history_path, clear_history_from_path,
-    clear_history_keep_pinned_result, history_file_fingerprint, load_history_file,
-    merge_history_result, persist_history_to_path, remove_history_item_result,
+    clear_history_keep_pinned_result, merge_history_result, remove_history_item_result,
     replace_text_history_item_result, set_history_item_pinned_result,
     toggle_history_item_pinned_result, trim_history_result, HistoryEntry, HistoryFileFingerprint,
-    HistoryMutationResult, LoadedHistoryFile, PinMutationError,
+    HistoryMutationResult, PinMutationError,
 };
+use crate::history_query::{HistoryPage, HistoryQuery};
+use crate::history_store::{HistoryStore, HistoryStoreRevision, StoredHistory};
 use crate::image_cache::ImageDataCache;
 use crate::settings::{AppSettings, HistoryTypes};
 
@@ -35,7 +34,8 @@ pub struct DesktopHistoryMutation {
 #[derive(Debug, Default)]
 struct DesktopHistoryState {
     revision: u64,
-    loaded: Option<LoadedHistoryFile>,
+    loaded: Option<StoredHistory>,
+    pending_external_revision: Option<u64>,
 }
 
 #[derive(Debug)]
@@ -46,23 +46,24 @@ struct DesktopStateInner {
 
 #[derive(Debug, Clone)]
 pub struct DesktopStateRepository {
-    history_path: Arc<PathBuf>,
+    store: HistoryStore,
     image_cache: Option<ImageDataCache>,
     inner: Arc<DesktopStateInner>,
 }
 
 impl DesktopStateRepository {
+    #[cfg(test)]
     pub fn new(history_path: PathBuf, settings: AppSettings) -> Self {
-        Self::with_image_cache(history_path, settings, None)
+        Self::with_image_cache(HistoryStore::Json(history_path), settings, None)
     }
 
     fn with_image_cache(
-        history_path: PathBuf,
+        store: HistoryStore,
         settings: AppSettings,
         image_cache: Option<ImageDataCache>,
     ) -> Self {
         Self {
-            history_path: Arc::new(history_path),
+            store,
             image_cache,
             inner: Arc::new(DesktopStateInner {
                 history: Mutex::new(DesktopHistoryState::default()),
@@ -72,13 +73,15 @@ impl DesktopStateRepository {
     }
 
     pub fn for_app(
-        history_path: PathBuf,
+        store: HistoryStore,
         settings: AppSettings,
         image_cache: ImageDataCache,
     ) -> Self {
-        let mut repository = Self::new(history_path, settings);
-        repository.image_cache = Some(image_cache);
-        repository
+        Self::with_image_cache(store, settings, Some(image_cache))
+    }
+
+    pub fn image_dir(&self) -> PathBuf {
+        self.store.image_dir()
     }
 
     pub fn settings(&self) -> Result<AppSettings, String> {
@@ -115,6 +118,64 @@ impl DesktopStateRepository {
         Ok(snapshot_from_state(&state))
     }
 
+    pub(crate) fn history_page(&self, query: &HistoryQuery) -> Result<HistoryPage, String> {
+        let masking = self.settings()?.mask_sensitive_content;
+        let mut state = self.lock_history()?;
+        if !self.ensure_history_loaded(&mut state)? {
+            self.reload_external_change(&mut state)?;
+        }
+        let loaded = state.loaded.as_ref().ok_or("historyUnavailable")?;
+        let candidates = if query.text.len() <= 16_384 {
+            self.store.search_candidates(
+                &query.text.trim().to_lowercase(),
+                !masking,
+                &loaded.revision,
+            )
+        } else {
+            None
+        };
+        query.page(
+            &loaded.entries,
+            state.revision,
+            !masking,
+            candidates.as_ref(),
+        )
+    }
+
+    pub(crate) fn history_detail(
+        &self,
+        id: &str,
+        expected_revision: u64,
+    ) -> Result<Option<HistoryEntry>, String> {
+        let masking = self.settings()?.mask_sensitive_content;
+        let mut state = self.lock_history()?;
+        if !self.ensure_history_loaded(&mut state)? {
+            self.reload_external_change(&mut state)?;
+        }
+        if state.revision != expected_revision {
+            return Err("historyRevisionStale".into());
+        }
+        Ok(state
+            .loaded
+            .as_ref()
+            .and_then(|loaded| loaded.entries.iter().find(|entry| entry.id() == id))
+            .map(|entry| {
+                if masking {
+                    entry.masked_for_presentation()
+                } else {
+                    entry.clone()
+                }
+            }))
+    }
+
+    pub fn history_revision(&self) -> Result<(u64, Option<u64>), String> {
+        let mut state = self.lock_history()?;
+        if !self.ensure_history_loaded(&mut state)? {
+            self.reload_external_change(&mut state)?;
+        }
+        Ok((state.revision, state.pending_external_revision.take()))
+    }
+
     pub fn refresh_history_snapshot(&self) -> Result<DesktopHistoryMutation, String> {
         let mut state = self.lock_history()?;
         let initial_load = self.ensure_history_loaded(&mut state)?;
@@ -136,15 +197,30 @@ impl DesktopStateRepository {
         Ok(state
             .loaded
             .as_ref()
-            .and_then(|loaded| loaded.history.iter().find(|item| item.id() == id).cloned()))
+            .and_then(|loaded| loaded.entries.iter().find(|item| item.id() == id).cloned()))
     }
 
-    pub fn merge_history_entry(
+    #[cfg(test)]
+    fn merge_history_entry(
         &self,
         entry: HistoryEntry,
         max_history_count: usize,
     ) -> Result<DesktopHistoryMutation, String> {
-        self.mutate_history(|history| merge_history_result(history, entry, max_history_count))
+        self.merge_history_entry_with(|| Ok(entry), max_history_count)
+    }
+
+    pub fn merge_history_entry_with(
+        &self,
+        prepare_entry: impl FnOnce() -> Result<HistoryEntry, String>,
+        max_history_count: usize,
+    ) -> Result<DesktopHistoryMutation, String> {
+        self.mutate_history_fallible(|history| {
+            Ok(merge_history_result(
+                history,
+                prepare_entry()?,
+                max_history_count,
+            ))
+        })
     }
 
     pub fn delete_history_item(&self, id: &str) -> Result<DesktopHistoryMutation, String> {
@@ -157,7 +233,7 @@ impl DesktopStateRepository {
 
     pub fn clear_history(&self) -> Result<DesktopHistoryMutation, String> {
         self.mutate_history(|history| HistoryMutationResult {
-            changed: !history.is_empty() || self.history_path.exists(),
+            changed: !history.is_empty() || self.store.has_legacy_file(),
             history: Vec::new(),
         })
     }
@@ -236,15 +312,25 @@ impl DesktopStateRepository {
         mutation: impl FnOnce(Vec<HistoryEntry>) -> Result<HistoryMutationResult, E>,
     ) -> Result<DesktopHistoryMutation, E> {
         let mut state = self.lock_history()?;
-        let initial_load = self.ensure_history_loaded(&mut state)?;
-        let external_reloaded = !initial_load && self.reload_external_change(&mut state)?;
-        let previous_snapshot = snapshot_from_state(&state);
-
-        let current = state
+        let write = self.store.begin_write()?;
+        let loaded = write.load().map_err(|_error| match self.store {
+            HistoryStore::Json(_) => "historyInvalid".to_string(),
+            #[cfg(feature = "sqlite-history")]
+            HistoryStore::Sqlite(_) => _error,
+        })?;
+        let external_reloaded = state
             .loaded
             .as_ref()
-            .map(|loaded| loaded.history.clone())
-            .unwrap_or_default();
+            .is_some_and(|previous| previous.revision != loaded.revision);
+        if external_reloaded {
+            let base_revision = state.revision;
+            state.pending_external_revision.get_or_insert(base_revision);
+        }
+        if state.loaded.is_none() || external_reloaded {
+            self.replace_loaded(&mut state, loaded);
+        }
+        let previous_snapshot = snapshot_from_state(&state);
+        let current = previous_snapshot.history.clone();
         let result = mutation(current)?;
         if !result.changed {
             return Ok(DesktopHistoryMutation {
@@ -255,16 +341,14 @@ impl DesktopStateRepository {
             });
         }
 
-        persist_history_transaction(&self.history_path, &result.history)?;
-        if let Some(image_cache) = &self.image_cache {
-            image_cache.retain_history(&result.history);
-        }
-        let fingerprint = history_file_fingerprint(&self.history_path)?;
-        state.revision = state.revision.saturating_add(1);
-        state.loaded = Some(LoadedHistoryFile {
-            history: result.history,
-            fingerprint,
-        });
+        let revision = write.commit(&result.history)?;
+        self.replace_loaded(
+            &mut state,
+            StoredHistory {
+                entries: result.history,
+                revision,
+            },
+        );
 
         Ok(DesktopHistoryMutation {
             previous_snapshot,
@@ -278,59 +362,57 @@ impl DesktopStateRepository {
         self.inner.history.lock().map_err(|error| error.to_string())
     }
 
-    fn ensure_history_loaded(&self, state: &mut DesktopHistoryState) -> Result<bool, String> {
-        if state.loaded.is_none() {
-            state.loaded = Some(self.load_history_resilient());
-            state.revision = state.revision.saturating_add(1);
-            return Ok(true);
+    fn replace_loaded(&self, state: &mut DesktopHistoryState, loaded: StoredHistory) {
+        if let Some(image_cache) = &self.image_cache {
+            image_cache.retain_history(&loaded.entries);
         }
-        Ok(false)
+        state.loaded = Some(loaded);
+        state.revision = state.revision.saturating_add(1);
+    }
+
+    fn ensure_history_loaded(&self, state: &mut DesktopHistoryState) -> Result<bool, String> {
+        if state.loaded.is_some() {
+            return Ok(false);
+        }
+        self.replace_loaded(state, self.load_history_resilient()?);
+        Ok(true)
     }
 
     fn reload_external_change(&self, state: &mut DesktopHistoryState) -> Result<bool, String> {
-        let current_fingerprint = history_file_fingerprint(&self.history_path)?;
-        let cached_fingerprint = state
+        let revision = self.store.revision()?;
+        if state
             .loaded
             .as_ref()
-            .map(|loaded| &loaded.fingerprint)
-            .cloned()
-            .unwrap_or_else(missing_fingerprint);
-
-        if current_fingerprint != cached_fingerprint {
-            let loaded = self.load_history_resilient();
-            if let Some(image_cache) = &self.image_cache {
-                image_cache.retain_history(&loaded.history);
-            }
-            state.loaded = Some(loaded);
-            state.revision = state.revision.saturating_add(1);
-            return Ok(true);
+            .is_some_and(|current| current.revision == revision)
+        {
+            return Ok(false);
         }
-        Ok(false)
+        let loaded = self.load_history_resilient()?;
+        state
+            .pending_external_revision
+            .get_or_insert(state.revision);
+        self.replace_loaded(state, loaded);
+        Ok(true)
     }
 
-    fn load_history_resilient(&self) -> LoadedHistoryFile {
-        match load_history_file(&self.history_path) {
-            Ok(loaded) => loaded,
-            Err(error) => {
-                log_error_initialized(
-                    "history",
-                    &format!("failed to parse clipboard history, using empty history: {error}"),
-                );
-                LoadedHistoryFile {
-                    history: Vec::new(),
-                    fingerprint: history_file_fingerprint(&self.history_path)
-                        .unwrap_or_else(|_| missing_fingerprint()),
-                }
+    fn load_history_resilient(&self) -> Result<StoredHistory, String> {
+        match self.store.load() {
+            Ok(loaded) => Ok(loaded),
+            Err(_) if matches!(self.store, HistoryStore::Json(_)) => {
+                log_error_initialized("history", "historyReadFailed");
+                Ok(StoredHistory {
+                    entries: Vec::new(),
+                    revision: self.store.revision().unwrap_or({
+                        HistoryStoreRevision::Json(HistoryFileFingerprint {
+                            exists: false,
+                            byte_len: 0,
+                            content_hash: None,
+                        })
+                    }),
+                })
             }
+            Err(error) => Err(error),
         }
-    }
-}
-
-fn missing_fingerprint() -> HistoryFileFingerprint {
-    HistoryFileFingerprint {
-        exists: false,
-        byte_len: 0,
-        content_hash: None,
     }
 }
 
@@ -340,17 +422,8 @@ fn snapshot_from_state(state: &DesktopHistoryState) -> DesktopHistorySnapshot {
         history: state
             .loaded
             .as_ref()
-            .map(|loaded| loaded.history.clone())
+            .map(|loaded| loaded.entries.clone())
             .unwrap_or_default(),
-    }
-}
-
-fn persist_history_transaction(path: &Path, history: &[HistoryEntry]) -> Result<(), String> {
-    if history.is_empty() {
-        clear_history_from_path(path)
-    } else {
-        persist_history_to_path(path, history)?;
-        cleanup_unused_image_assets_for_history_path(path, history)
     }
 }
 
@@ -369,6 +442,7 @@ mod tests {
     use crate::settings::AppSettings;
 
     use super::DesktopStateRepository;
+    use crate::history_store::HistoryStore;
 
     static NEXT_PATH_ID: AtomicU64 = AtomicU64::new(0);
 
@@ -693,6 +767,24 @@ mod tests {
     }
 
     #[test]
+    fn external_revision_is_reported_after_another_read_already_reconciled() {
+        let path = unique_path("external-invalidation");
+        let entry = text_entry("deleted elsewhere");
+        let id = entry.id().to_owned();
+        persist_history_to_path(&path, &[entry]).unwrap();
+        let repo = DesktopStateRepository::new(path.clone(), AppSettings::default());
+        let original = repo.history_revision().unwrap().0;
+
+        fs::remove_file(&path).unwrap();
+        assert_eq!(repo.find_history_item(&id).unwrap(), None);
+        let (current, external) = repo.history_revision().unwrap();
+        assert!(current > original);
+        assert_eq!(external, Some(original));
+        assert_eq!(repo.history_revision().unwrap(), (current, None));
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
     fn poisoned_history_repository_returns_an_error() {
         let path = unique_path("poisoned");
         let repository = DesktopStateRepository::new(path, AppSettings::default());
@@ -736,6 +828,13 @@ mod tests {
 
         assert!(first.history.is_empty());
         assert_eq!(second, first);
+        assert_eq!(
+            repository
+                .merge_history_entry(text_entry("new"), 10)
+                .unwrap_err(),
+            "historyInvalid"
+        );
+        assert_eq!(fs::read(&path).unwrap(), b"not-json");
         fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
@@ -810,7 +909,7 @@ mod tests {
             cache.get_base64(&second_path).unwrap();
             let before_bytes = cache.stats().retained_encoded_bytes;
             let repository = DesktopStateRepository::with_image_cache(
-                path.clone(),
+                HistoryStore::Json(path.clone()),
                 AppSettings::default(),
                 Some(cache.clone()),
             );
@@ -851,7 +950,7 @@ mod tests {
         let cache = ImageDataCache::new(image_root);
         cache.get_base64(&old_path).unwrap();
         let repository = DesktopStateRepository::with_image_cache(
-            path.clone(),
+            HistoryStore::Json(path.clone()),
             AppSettings::default(),
             Some(cache.clone()),
         );

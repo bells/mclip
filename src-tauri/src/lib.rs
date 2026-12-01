@@ -5,12 +5,15 @@ pub mod agent_cli;
 mod auto_paste;
 mod auxiliary_window_contract;
 pub mod auxiliary_windows;
+mod capture_pause;
 pub mod cli_install;
 mod clipboard;
 mod desktop_capabilities;
 mod desktop_state;
 mod diagnostics;
 mod history;
+mod history_query;
+mod history_store;
 mod ignored_apps;
 mod image_cache;
 pub mod performance;
@@ -19,6 +22,8 @@ mod preview_connector;
 pub mod sensitive_content;
 mod settings;
 mod source_app;
+#[cfg(feature = "sqlite-history")]
+mod sqlite_history;
 mod storage;
 pub mod text_transform;
 mod window;
@@ -41,11 +46,12 @@ use tauri_plugin_positioner::on_tray_event;
 use crate::auto_paste::{remember_current_paste_target, AutoPasteTargetState};
 use crate::auxiliary_window_contract::AuxiliaryWindowRegistry;
 use crate::auxiliary_windows::{ensure_auxiliary_window, mark_auxiliary_window_ready};
+use crate::capture_pause::{get_capture_status, CaptureGate};
 use crate::cli_install::{get_cli_install_status, install_cli};
 #[cfg(target_os = "linux")]
 use crate::clipboard::initialize_linux_clipboard_broker;
 use crate::clipboard::{
-    copy_history_item, copy_text_to_clipboard, get_auto_paste_permission_status,
+    capture_baseline, copy_history_item, copy_text_to_clipboard, get_auto_paste_permission_status,
     open_auto_paste_permission_settings, paste_current_clipboard, spawn_clipboard_watcher,
 };
 use crate::desktop_capabilities::{get_desktop_capabilities, DesktopCapabilityState};
@@ -55,11 +61,12 @@ use crate::diagnostics::{
     open_logs_dir, open_project_link, write_client_log,
 };
 use crate::history::{
-    clear_history, clear_history_keep_pinned, delete_history_item, get_history_snapshot,
-    history_assets_dir_for_history_path, history_path, reclassify_sensitive_history,
-    replace_history_text, reveal_sensitive_history_text, set_history_item_pinned,
-    toggle_history_item_pinned,
+    clear_history, clear_history_keep_pinned, delete_history_item, get_history_detail,
+    get_history_snapshot, get_visible_history_revision, history_path, query_history_page,
+    reclassify_sensitive_history, replace_history_text, reveal_sensitive_history_text,
+    set_history_item_pinned, toggle_history_item_pinned,
 };
+use crate::history_store::HistoryStore;
 use crate::image_cache::{get_image_base64, get_image_cache_stats, ImageDataCache};
 use crate::performance::{
     is_performance_mode_enabled, record_frontend_performance, record_rust_milestone,
@@ -157,6 +164,7 @@ impl PreviewFocusLossGuard {
 }
 
 struct TrayMenuItems {
+    capture: MenuItem<tauri::Wry>,
     #[cfg(target_os = "linux")]
     show_main: MenuItem<tauri::Wry>,
     preferences: MenuItem<tauri::Wry>,
@@ -180,10 +188,52 @@ fn tray_menu_labels(language: &AppLanguage) -> (&'static str, &'static str) {
     }
 }
 
+fn tray_capture_label(language: &AppLanguage, paused: bool) -> &'static str {
+    match (resolve_app_language(language), paused) {
+        (ResolvedAppLanguage::ZhCn, false) => "暂停记录",
+        (ResolvedAppLanguage::ZhCn, true) => "继续记录",
+        (ResolvedAppLanguage::En, false) => "Pause capture",
+        (ResolvedAppLanguage::En, true) => "Resume capture",
+        (ResolvedAppLanguage::Ja, false) => "記録を一時停止",
+        (ResolvedAppLanguage::Ja, true) => "記録を再開",
+    }
+}
+
+fn toggle_capture_from_tray(app: AppHandle) {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<CaptureGate>().toggle(|| capture_baseline(&app));
+        let update = app.clone();
+        if app
+            .run_on_main_thread(move || {
+                let status = update.state::<CaptureGate>().status();
+                if let Ok(settings) = update.state::<DesktopStateRepository>().settings() {
+                    configure_tray_menu(&update, &settings.language);
+                }
+                if update
+                    .emit_to("main", "capture-status-updated", status)
+                    .is_err()
+                {
+                    log_error(&update, "capture", "captureStatusNotificationFailed");
+                }
+            })
+            .is_err()
+        {
+            log_error(&app, "capture", "captureStatusNotificationFailed");
+        }
+    });
+}
+
 fn configure_tray_menu(app: &AppHandle, language: &AppLanguage) {
     if let Some(items) = app.try_state::<TrayMenuItems>() {
         let (preferences, quit) = tray_menu_labels(language);
-        if items.preferences.set_text(preferences).is_err() || items.quit.set_text(quit).is_err() {
+        let paused = app.state::<CaptureGate>().status().paused;
+        if items.preferences.set_text(preferences).is_err()
+            || items.quit.set_text(quit).is_err()
+            || items
+                .capture
+                .set_text(tray_capture_label(language, paused))
+                .is_err()
+        {
             log_error(app, "tray", "menu_labels_update_failed");
         }
         #[cfg(target_os = "linux")]
@@ -250,6 +300,14 @@ fn build_tray(
     startup_settings: &AppSettings,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let (preferences_label, quit_label) = tray_menu_labels(&startup_settings.language);
+    let is_paused = app.state::<CaptureGate>().status().paused;
+    let capture_item = MenuItem::with_id(
+        app,
+        "toggle-capture",
+        tray_capture_label(&startup_settings.language, is_paused),
+        true,
+        None::<&str>,
+    )?;
     let preferences_item =
         MenuItem::with_id(app, "preferences", preferences_label, true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
@@ -265,11 +323,21 @@ fn build_tray(
     #[cfg(target_os = "linux")]
     let menu = Menu::with_items(
         app,
-        &[&show_main_item, &preferences_item, &separator, &quit_item],
+        &[
+            &show_main_item,
+            &capture_item,
+            &preferences_item,
+            &separator,
+            &quit_item,
+        ],
     )?;
     #[cfg(not(target_os = "linux"))]
-    let menu = Menu::with_items(app, &[&preferences_item, &separator, &quit_item])?;
+    let menu = Menu::with_items(
+        app,
+        &[&capture_item, &preferences_item, &separator, &quit_item],
+    )?;
     app.manage(TrayMenuItems {
+        capture: capture_item,
         #[cfg(target_os = "linux")]
         show_main: show_main_item,
         preferences: preferences_item,
@@ -373,6 +441,8 @@ fn build_tray(
             }
             if event.id == "quit" {
                 app.exit(0);
+            } else if event.id == "toggle-capture" {
+                toggle_capture_from_tray(app.clone());
             } else if event.id == "preferences" {
                 let handle = app.clone();
                 tauri::async_runtime::spawn(async move {
@@ -838,6 +908,10 @@ pub fn run() {
             get_cli_install_status,
             install_cli,
             get_history_snapshot,
+            get_capture_status,
+            get_visible_history_revision,
+            query_history_page,
+            get_history_detail,
             reveal_sensitive_history_text,
             reclassify_sensitive_history,
             clear_history,
@@ -911,12 +985,14 @@ pub fn run() {
                     });
                 let desktop_history_path =
                     history_path(app.handle()).map_err(std::io::Error::other)?;
-                let image_cache = ImageDataCache::new(
-                    history_assets_dir_for_history_path(&desktop_history_path).join("images"),
-                );
+                app.manage(CaptureGate::load(
+                    desktop_history_path.with_file_name("capture-state.json"),
+                ));
+                let history_store = HistoryStore::for_app(desktop_history_path);
+                let image_cache = ImageDataCache::new(history_store.image_dir());
                 app.manage(image_cache.clone());
                 let repository = DesktopStateRepository::for_app(
-                    desktop_history_path,
+                    history_store,
                     startup_settings.clone(),
                     image_cache,
                 );

@@ -6,6 +6,7 @@ import { transformText } from "./ipc/commands";
 import { updateQuickActionWindow } from "./ipc/events";
 import { recordFrontendPerformance } from "./performance";
 import type { AppSettings, PerformancePageRequest, PerformanceWindowLabel } from "../types";
+import { MAIN_SEARCH_TARGET_ID } from "../utils/keyboardNavigation";
 
 const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 async function waitFor<T>(read: () => T | null | false): Promise<T> {
@@ -39,6 +40,29 @@ async function perform({ action, interactionId }: PerformancePageRequest) {
     const result = await transformText({ action: "jsonPrettify", input: '{"fixture":[1,2,3],"label":"synthetic"}' });
     await updateQuickActionWindow({...result, targetId: "perf-000", language: "en", appearanceTheme: "light"});
     await waitFor(() => document.querySelector("pre")?.textContent === result.output);
+  } else if (action === "mainSearch") {
+    const search = await waitFor(() => document.querySelector<HTMLInputElement>(
+      `input[data-main-keyboard-target="${MAIN_SEARCH_TARGET_ID}"]`,
+    ));
+    const missing = "mclip-benchmark-no-hit";
+    const matching = "fixture";
+    const query = search.value === missing ? matching : missing;
+    const rowSelector = 'button[data-main-keyboard-target^="history-item:"]';
+    const queryStarted = performance.now();
+    inputValue(search, query);
+    await waitFor(() =>
+      document.querySelector('[data-history-query-settled="true"]')
+      && Boolean(document.querySelector(rowSelector)) === (query === matching),
+    );
+    await frame();
+    await frame();
+    await recordFrontendPerformance("pagePainted", {
+      elapsedMs: performance.now() - queryStarted,
+      interactionId,
+      outcome: "success",
+      windowLabel: "main",
+    });
+    return;
   } else if (action === "preferencesSave") {
     const button = await waitFor(() => document.querySelector<HTMLButtonElement>('#preference-setting-appearance-item-numbers button[role="switch"]'));
     const expected = button.getAttribute("aria-checked") !== "true";

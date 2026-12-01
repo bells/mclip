@@ -1,8 +1,8 @@
 # OpenSpec 项目索引 / Project Index
 
-核对日期 / Reviewed: 2026-09-19。当前源码与公开稳定版均为 `0.2.0`。[`v0.2.0`](https://github.com/bells/mclip/releases/tag/v0.2.0) 已发布；本文继续单独记录规格、任务、自动化、原生验收与交付证据。
+候选记录 / Candidate record: 2026-11-30。源码候选为 `1.0.0`，公开稳定版为 `0.2.0`。[`v0.2.0`](https://github.com/bells/mclip/releases/tag/v0.2.0) 已发布；本文继续单独记录规格、任务、自动化、原生验收与交付证据。
 
-Source and current stable release are both `0.2.0`. The public release exists, while this index keeps specification, implementation, automated checks, native acceptance, and delivery evidence separate.
+The source candidate is `1.0.0` and the current stable release is `0.2.0`. The public release exists, while this index keeps specification, implementation, automated checks, native acceptance, and delivery evidence separate.
 
 ## 阅读顺序 / Reading Order
 
@@ -16,6 +16,16 @@ Source and current stable release are both `0.2.0`. The public release exists, w
 CodeGraph 可用于追踪源代码符号、调用关系与影响范围；结构索引、测试关联和源码阅读都不能代替执行验证。配置和 Markdown 文档直接阅读。不要把未找到测试关联解读为没有测试。
 
 Use CodeGraph for source structure and call paths when available. Read configuration and Markdown directly. Graph test links are not coverage reports or runtime verification.
+
+## v1.0.0 开发与验收
+
+| 里程碑 | OpenSpec 记录 |
+| --- | --- |
+| M0／M1 基准与可靠性 | [任务](changes/make-history-writes-reliable/tasks.md) · [验证](changes/make-history-writes-reliable/verification.md) |
+| M2 长历史 | [任务](changes/add-long-history-search/tasks.md) · [验证](changes/add-long-history-search/verification.md) |
+| M3 托盘暂停 | [任务](changes/add-capture-pause/tasks.md) · [验证](changes/add-capture-pause/verification.md) |
+| M4 CLI | [任务](changes/stabilize-agent-cli-workflows/tasks.md) · [验证](changes/stabilize-agent-cli-workflows/verification.md) |
+| M5 候选包 | [任务](changes/prepare-v1-0-0-release/tasks.md) · [验证](changes/prepare-v1-0-0-release/verification.md) |
 
 ## 规格与状态 / Specs And Status
 

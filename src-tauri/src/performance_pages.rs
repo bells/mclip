@@ -14,6 +14,7 @@ pub enum PerformancePageAction {
     OpenAbout,
     OpenPreferences,
     OpenQuickAction,
+    MainSearch,
     PreferencesGeneral,
     PreferencesAppearance,
     PreferencesHistory,
@@ -30,6 +31,7 @@ impl PerformancePageAction {
             "--mclip-performance-page=about" => Self::OpenAbout,
             "--mclip-performance-page=preferences" => Self::OpenPreferences,
             "--mclip-performance-page=quick-action" => Self::OpenQuickAction,
+            "--mclip-performance-page=main-search" => Self::MainSearch,
             "--mclip-performance-page=preferences-general" => Self::PreferencesGeneral,
             "--mclip-performance-page=preferences-appearance" => Self::PreferencesAppearance,
             "--mclip-performance-page=preferences-history" => Self::PreferencesHistory,
@@ -46,6 +48,7 @@ impl PerformancePageAction {
         match self {
             Self::OpenAbout => ("about", PerformanceWindowLabel::About),
             Self::OpenQuickAction => ("quick-action", PerformanceWindowLabel::QuickAction),
+            Self::MainSearch => ("main", PerformanceWindowLabel::Main),
             _ => ("preferences", PerformanceWindowLabel::Preferences),
         }
     }
@@ -155,11 +158,17 @@ mod tests {
             PerformancePageAction::from_argument("--mclip-performance-page=about"),
             Some(PerformancePageAction::OpenAbout)
         );
+        assert_eq!(
+            PerformancePageAction::from_argument("--mclip-performance-page=main-search")
+                .map(PerformancePageAction::label),
+            Some(("main", crate::performance::PerformanceWindowLabel::Main))
+        );
         for value in [
             "about",
             "--mclip-performance-page=/tmp/private",
             "--mclip-performance-page=install",
             "--mclip-performance-page=preferences ",
+            "--mclip-performance-page=main-search private-query",
         ] {
             assert_eq!(PerformancePageAction::from_argument(value), None);
         }

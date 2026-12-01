@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -55,4 +55,16 @@ test("macOS benchmark commands use LaunchServices for primary startup and retain
   assert.equal(baseline.status.coldStart, "captured");
   assert.equal(baseline.status.imageViewer, "captured");
   assert.equal(baseline.interactions.viewerShellMs.values.length, 20);
+});
+
+test("mixed v1 fixtures preserve workload size and describe the actual synthetic data", async (t) => {
+  const fixture = await createPerformanceFixture({ count: 200, profile: "mixed-v1" });
+  t.after(() => rm(fixture.fixtureRoot, { recursive: true, force: true }));
+  const history = await readFile(path.join(fixture.fixtureRoot, "history.json"));
+  assert.equal(fixture.summary.historyBytes, history.byteLength);
+  assert.equal(fixture.summary.entries.text + fixture.summary.entries.files + fixture.summary.entries.image, 200);
+  assert.ok(fixture.summary.textBytes.max > 8_000);
+  assert.ok(fixture.history.some(({ text }) => text?.includes("检索")));
+  assert.ok(fixture.history.some(({ secretDetectorVersion }) => secretDetectorVersion === 1));
+  assert.ok(fixture.summary.uniqueImageAssets > 0);
 });

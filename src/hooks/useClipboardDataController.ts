@@ -3,176 +3,116 @@ import type { Dispatch, SetStateAction } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { DEFAULT_SETTINGS } from "../constants";
-import { getHistorySnapshot, getSettings } from "../services/ipc/commands";
+import { getSettings, getVisibleHistoryRevision, queryHistoryPage } from "../services/ipc/commands";
 import {
   listenToHistoryChanged,
+  listenToMainWindowShown,
   listenToSensitiveHistoryRevealFailed,
   listenToSettingsUpdated,
 } from "../services/ipc/events";
+import { recordFrontendPerformanceAfterPaint } from "../services/performance";
 import type {
   AppSettings,
   HistoryChange,
-  HistoryGroupInfo,
-  HistoryListItem,
-  HistorySnapshot,
+  HistoryPage,
   SensitiveHistoryRevealErrorCode,
 } from "../types";
-import {
-  filterHistoryItems,
-  getVisibleHistoryItems,
-  getHistoryGroups,
-} from "../utils/history";
+import { getHistoryGroups } from "../utils/history";
+import { parseHistoryQuery, toHistoryListItems } from "../utils/historyQuery";
 import { getSearchQueryAfterHistorySelection } from "../utils/searchInteraction";
 import { normalizeSettings, requiresHistoryPresentationRefresh } from "../utils/settings";
-import { recordFrontendPerformanceAfterPaint } from "../services/performance";
-import { applyHistoryChange as reduceHistoryChange } from "../utils/historyChanges";
-import { maskSensitiveHistoryItems } from "../utils/sensitiveContent";
 
 type UseClipboardDataControllerArgs = {
   onLikelyClipboardInsert: () => void;
 };
 
-type UseClipboardDataControllerResult = {
-  applyHistoryChange: (change: HistoryChange | null) => void;
-  clearSearchQueryAfterHistorySelection: () => void;
-  filteredHistory: HistoryListItem[];
-  hasHistory: boolean;
-  historyGroups: HistoryGroupInfo[];
-  historyRevision: number;
-  pinnedHistoryCount: number;
-  searchQuery: string;
-  sensitiveRevealNotice: SensitiveHistoryRevealErrorCode | null;
-  setSearchQuery: Dispatch<SetStateAction<string>>;
-  settings: AppSettings;
-  visibleHistory: HistoryListItem[];
-};
+type QueryPage = { query: string; result: HistoryPage };
 
-export function useClipboardDataController({
-  onLikelyClipboardInsert,
-}: UseClipboardDataControllerArgs): UseClipboardDataControllerResult {
-  const [historySnapshot, setHistorySnapshot] = useState<HistorySnapshot>({
-    entries: [],
-    revision: 0,
-  });
-  const [searchQuery, setSearchQuery] = useState("");
+export function useClipboardDataController({ onLikelyClipboardInsert }: UseClipboardDataControllerArgs) {
+  const [page, setPage] = useState<QueryPage | null>(null);
+  const [searchQuery, setSearchQueryState] = useState("");
+  const [historyReadFailed, setHistoryReadFailed] = useState(false);
   const [sensitiveRevealNotice, setSensitiveRevealNotice] =
     useState<SensitiveHistoryRevealErrorCode | null>(null);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
+  const pageRef = useRef<QueryPage | null>(null);
+  const queryRef = useRef("");
   const settingsRef = useRef(settings);
-  const presentationRevisionRef = useRef(0);
-  const historySnapshotRef = useRef(historySnapshot);
-  const historyInitializedRef = useRef(false);
-  const historyRefreshPromiseRef = useRef<Promise<void> | null>(null);
-  const isMountedRef = useRef(true);
+  const initializedRef = useRef(false);
+  const activeRef = useRef(true);
+  const latestRevision = useRef(0);
+  const nextRequest = useRef(0);
+  const refreshPromiseRef = useRef<Promise<void> | null>(null);
   const onLikelyClipboardInsertRef = useRef(onLikelyClipboardInsert);
-  const pendingHistoryChangesRef = useRef<HistoryChange[]>([]);
-  const searchQueryRef = useRef(searchQuery);
-  const sensitiveRevealNoticeTimerRef = useRef<number | null>(null);
-  const history = historySnapshot.entries;
+  const revealTimerRef = useRef<number | null>(null);
 
-  const unmaskedFilteredHistory = useMemo(
-    () => filterHistoryItems(history, searchQuery),
-    [history, searchQuery],
-  );
-  const filteredHistory = useMemo(
-    () =>
-      maskSensitiveHistoryItems(
-        unmaskedFilteredHistory,
-        settings.maskSensitiveContent,
-      ),
-    [unmaskedFilteredHistory, settings.maskSensitiveContent],
-  );
-  const unpinnedHistoryCount = useMemo(
-    () =>
-      unmaskedFilteredHistory.reduce(
-        (count, item) => (item.isPinned ? count : count + 1),
-        0,
-      ),
-    [unmaskedFilteredHistory],
-  );
-  const historyGroups = useMemo(
-    () =>
-      getHistoryGroups(
-        unpinnedHistoryCount,
-        settings.mainWindowItemCount,
-        settings.historyGroupItemCount,
-      ),
-    [
-      unpinnedHistoryCount,
-      settings.historyGroupItemCount,
-      settings.mainWindowItemCount,
-    ],
-  );
   const visibleHistory = useMemo(
-    () => getVisibleHistoryItems(filteredHistory, settings.mainWindowItemCount),
-    [filteredHistory, settings.mainWindowItemCount],
+    () => page?.query === searchQuery ? toHistoryListItems(page.result) : [],
+    [page, searchQuery],
+  );
+  const matchedOrdinary = page?.query === searchQuery ? page.result.matchedOrdinaryCount : 0;
+  const historyGroups = useMemo(
+    () => getHistoryGroups(matchedOrdinary, settings.mainWindowItemCount, settings.historyGroupItemCount),
+    [matchedOrdinary, settings.mainWindowItemCount, settings.historyGroupItemCount],
   );
 
-  function clearSearchQueryAfterHistorySelection() {
-    const nextSearchQuery = getSearchQueryAfterHistorySelection(searchQueryRef.current);
-    searchQueryRef.current = nextSearchQuery;
-    setSearchQuery(nextSearchQuery);
-  }
-
-  function commitHistorySnapshot(nextSnapshot: HistorySnapshot) {
-    historySnapshotRef.current = nextSnapshot;
-    setHistorySnapshot(nextSnapshot);
-  }
-
-  function refreshHistorySnapshot(): Promise<void> {
-    if (historyRefreshPromiseRef.current) {
-      return historyRefreshPromiseRef.current;
+  function refreshHistorySnapshot() {
+    nextRequest.current++;
+    if (refreshPromiseRef.current || !initializedRef.current || !activeRef.current) {
+      return;
     }
 
-    const presentationRevision = presentationRevisionRef.current;
-    const refreshPromise = getHistorySnapshot()
-      .then((nextSnapshot) => {
-        if (
-          isMountedRef.current &&
-          presentationRevision === presentationRevisionRef.current &&
-          nextSnapshot.revision >= historySnapshotRef.current.revision
-        ) {
-          commitHistorySnapshot(nextSnapshot);
-        }
-      })
-      .catch((error) => {
-        console.error("恢复剪贴板历史快照失败:", error);
-      })
-      .finally(() => {
-        if (historyRefreshPromiseRef.current === refreshPromise) {
-          historyRefreshPromiseRef.current = null;
-          if (isMountedRef.current && presentationRevision !== presentationRevisionRef.current) {
-            void refreshHistorySnapshot();
-          }
-        }
-      });
+    const request = nextRequest.current;
+    const search = queryRef.current;
+    const filters = parseHistoryQuery(search);
+    const promise = queryHistoryPage({
+      ...filters,
+      offset: 0,
+      limit: settingsRef.current.mainWindowItemCount,
+    }).then((result) => {
+      if (!activeRef.current || request !== nextRequest.current || result.revision < latestRevision.current) {
+        return;
+      }
+      const firstPage = pageRef.current === null;
+      latestRevision.current = result.revision;
+      const next = { query: search, result };
+      pageRef.current = next;
+      setPage(next);
+      setHistoryReadFailed(false);
+      if (firstPage) {
+        recordFrontendPerformanceAfterPaint("historyReady", {
+          fixtureSize: result.totalCount, windowLabel: "main",
+        });
+      }
+    }).catch(() => {
+      if (activeRef.current && request === nextRequest.current) setHistoryReadFailed(true);
+    }).finally(() => {
+      if (refreshPromiseRef.current === promise) {
+        refreshPromiseRef.current = null;
+        if (activeRef.current && request !== nextRequest.current) void refreshHistorySnapshot();
+      }
+    });
+    refreshPromiseRef.current = promise;
+  }
 
-    historyRefreshPromiseRef.current = refreshPromise;
-    return refreshPromise;
+  const setSearchQuery: Dispatch<SetStateAction<string>> = (action) => {
+    const next = typeof action === "function" ? action(queryRef.current) : action;
+    if (next !== queryRef.current) {
+      queryRef.current = next;
+      setSearchQueryState(next);
+      void refreshHistorySnapshot();
+    }
+  };
+
+  function clearSearchQueryAfterHistorySelection() {
+    setSearchQuery(getSearchQueryAfterHistorySelection(queryRef.current));
   }
 
   function applyHistoryChange(change: HistoryChange | null) {
-    if (!change) {
-      return;
-    }
-
-    if (!historyInitializedRef.current) {
-      pendingHistoryChangesRef.current.push(change);
-      return;
-    }
-
-    const result = reduceHistoryChange(historySnapshotRef.current, change);
-    if (result.status === "needsReplace") {
-      void refreshHistorySnapshot();
-      return;
-    }
-
-    if (result.status === "applied") {
-      commitHistorySnapshot(result.snapshot);
-      if (change.kind === "upsert") {
-        onLikelyClipboardInsertRef.current();
-      }
-    }
+    if (!change || change.revision <= latestRevision.current) return;
+    latestRevision.current = change.revision;
+    if (change.kind === "upsert") onLikelyClipboardInsertRef.current();
+    void refreshHistorySnapshot();
   }
 
   useEffect(() => {
@@ -180,120 +120,93 @@ export function useClipboardDataController({
   }, [onLikelyClipboardInsert]);
 
   useEffect(() => {
-    searchQueryRef.current = searchQuery;
-  }, [searchQuery]);
+    activeRef.current = true;
+    let active = true;
+    let readingRevision = false;
+    const listeners: UnlistenFn[] = [];
+    const keepListener = (unsubscribe: UnlistenFn) => {
+      if (active) listeners.push(unsubscribe);
+      else unsubscribe();
+    };
 
-  useEffect(() => {
-    isMountedRef.current = true;
-    let isActive = true;
-    let unlisten: UnlistenFn | undefined;
-
-    const initializeApp = async () => {
+    const reconcileVisibleHistory = async () => {
+      if (!active || readingRevision || !initializedRef.current) return;
+      readingRevision = true;
       try {
-        const loadedSettingsPromise = getSettings();
-        unlisten = await listenToHistoryChanged((change) => {
-          if (isActive) {
-            applyHistoryChange(change);
-          }
-        });
-        const [loadedSettings, initialSnapshot] = await Promise.all([
-          loadedSettingsPromise,
-          getHistorySnapshot(),
-        ]);
-
-        if (!isActive) {
-          return;
+        const revision = await getVisibleHistoryRevision();
+        if (active && revision !== null && (
+          pageRef.current === null || revision > (pageRef.current.result.revision)
+        )) {
+          if (!refreshPromiseRef.current) void refreshHistorySnapshot();
         }
-
-        const normalizedSettings = normalizeSettings(loadedSettings);
-        settingsRef.current = normalizedSettings;
-        setSettings(normalizedSettings);
-        commitHistorySnapshot(initialSnapshot);
-        historyInitializedRef.current = true;
-
-        const pendingChanges = pendingHistoryChangesRef.current
-          .splice(0)
-          .sort((left, right) => left.revision - right.revision);
-        for (const change of pendingChanges) {
-          applyHistoryChange(change);
-        }
-
-        recordFrontendPerformanceAfterPaint("historyReady", {
-          fixtureSize: historySnapshotRef.current.entries.length,
-          windowLabel: "main",
-        });
-      } catch (error) {
-        console.error("初始化应用失败:", error);
+      } catch {
+        if (active && pageRef.current === null) setHistoryReadFailed(true);
+      } finally {
+        readingRevision = false;
       }
     };
 
-    void initializeApp();
-
-    return () => {
-      isActive = false;
-      isMountedRef.current = false;
-      unlisten?.();
+    const start = async () => {
+      const [loadedSettings] = await Promise.all([
+        getSettings(),
+        listenToHistoryChanged((change) => { if (active) applyHistoryChange(change); }).then(keepListener),
+      ]);
+      const initial = normalizeSettings(loadedSettings);
+      if (!active) return;
+      settingsRef.current = initial;
+      setSettings(initial);
+      initializedRef.current = true;
+      void refreshHistorySnapshot();
+      void listenToSettingsUpdated((updated) => {
+        if (!active) return;
+        const next = normalizeSettings(updated);
+        const previous = settingsRef.current;
+        const refresh = requiresHistoryPresentationRefresh(previous, next)
+          || previous.mainWindowItemCount !== next.mainWindowItemCount;
+        settingsRef.current = next;
+        setSettings(next);
+        if (refresh) {
+          // Drop visible rows immediately when an unmasked page is invalidated.
+          if (requiresHistoryPresentationRefresh(previous, next)) {
+            pageRef.current = null;
+            setPage(null);
+          }
+          void refreshHistorySnapshot();
+        }
+      }).then(keepListener);
+      void listenToMainWindowShown(() => void reconcileVisibleHistory()).then(keepListener);
     };
-  }, []);
-
-  useEffect(() => {
-    let unlisten: UnlistenFn | undefined;
+    void start().catch(() => { if (active) setHistoryReadFailed(true); });
 
     void listenToSensitiveHistoryRevealFailed(({ code }) => {
+      if (!active) return;
       setSensitiveRevealNotice(code);
-      if (code === "itemNotFound" || code === "classificationStale") {
-        void refreshHistorySnapshot();
-      }
-
-      if (sensitiveRevealNoticeTimerRef.current !== null) {
-        window.clearTimeout(sensitiveRevealNoticeTimerRef.current);
-      }
-      sensitiveRevealNoticeTimerRef.current = window.setTimeout(() => {
-        sensitiveRevealNoticeTimerRef.current = null;
-        setSensitiveRevealNotice(null);
-      }, 4_000);
-    }).then((unsubscribe) => {
-      unlisten = unsubscribe;
-    });
+      if (code === "itemNotFound" || code === "classificationStale") void refreshHistorySnapshot();
+      if (revealTimerRef.current !== null) window.clearTimeout(revealTimerRef.current);
+      revealTimerRef.current = window.setTimeout(() => setSensitiveRevealNotice(null), 4000);
+    }).then(keepListener);
+    const timer = window.setInterval(() => void reconcileVisibleHistory(), 1500);
 
     return () => {
-      unlisten?.();
-      if (sensitiveRevealNoticeTimerRef.current !== null) {
-        window.clearTimeout(sensitiveRevealNoticeTimerRef.current);
-        sensitiveRevealNoticeTimerRef.current = null;
-      }
-    };
-  }, []);
-
-  useEffect(() => {
-    let unlisten: UnlistenFn | undefined;
-
-    void listenToSettingsUpdated((updatedSettings) => {
-      const nextSettings = normalizeSettings(updatedSettings);
-      const refreshPresentation = requiresHistoryPresentationRefresh(settingsRef.current, nextSettings);
-      settingsRef.current = nextSettings;
-      setSettings(nextSettings);
-      if (refreshPresentation) {
-        presentationRevisionRef.current += 1;
-        void refreshHistorySnapshot();
-      }
-    }).then((unsubscribe) => {
-      unlisten = unsubscribe;
-    });
-
-    return () => {
-      unlisten?.();
+      active = false;
+      activeRef.current = false;
+      initializedRef.current = false;
+      nextRequest.current++;
+      listeners.forEach((unsubscribe) => unsubscribe());
+      window.clearInterval(timer);
+      if (revealTimerRef.current !== null) window.clearTimeout(revealTimerRef.current);
     };
   }, []);
 
   return {
     applyHistoryChange,
     clearSearchQueryAfterHistorySelection,
-    filteredHistory,
-    hasHistory: history.length > 0,
+    hasHistory: (page?.result.totalCount ?? 0) > 0,
     historyGroups,
-    historyRevision: historySnapshot.revision,
-    pinnedHistoryCount: history.filter((item) => item.isPinned).length,
+    historyReadFailed,
+    historyQuerySettled: page?.query === searchQuery,
+    historyRevision: page?.result.revision ?? 0,
+    pinnedHistoryCount: page?.result.pinnedCount ?? 0,
     searchQuery,
     sensitiveRevealNotice,
     setSearchQuery,

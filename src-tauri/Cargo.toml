@@ -1,6 +1,6 @@
 [package]
 name = "mclip"
-version = "0.2.0"
+version = "1.0.0"
 description = "Cross-platform clipboard history app built with Tauri"
 authors = ["Watson"]
 edition = "2021"
@@ -9,6 +9,9 @@ default-run = "mclip"
 [lib]
 name = "m_clip_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
+
+[features]
+sqlite-history = ["dep:rusqlite"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -28,6 +31,7 @@ tauri-plugin-single-instance = "2"
 semver = "1.0"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
 regex = "1.11"
+rusqlite = { version = "0.37", features = ["bundled"], optional = true }
 tauri-plugin-dialog = "2.7.3"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]

@@ -25,6 +25,7 @@ import {
   pasteClipboard,
   openImageViewer,
   requestHistoryPreviewClose,
+  getHistoryDetail,
   showHistoryPreviewDetailWindow,
   updateHistoryPreviewConnectorRow,
   updateHistoryPreviewDetailWindow,
@@ -144,7 +145,7 @@ export function HistoryPreviewWindow() {
     let isActive = true;
     let unlisten: (() => void) | undefined;
 
-    // preview 窗口不主动读取历史，由主窗口通过事件推送当前分组数据。
+    // 主窗口推送当前分组；hover 后才按 ID 读取完整详情。
     void listenToHistoryPreviewUpdated((payload) => {
       const shouldActivatePendingKeyboardItem =
         payload.kind === "group" &&
@@ -411,17 +412,25 @@ export function HistoryPreviewWindow() {
 
         const performanceInteractionId = createPerformanceInteractionId("previewdetail");
 
-        await ensureAuxiliaryWindowReady("preview-detail");
+        const [, detail] = await Promise.all([
+          ensureAuxiliaryWindowReady("preview-detail"),
+          getHistoryDetail(requestedItem.id, requestedPreview.historyRevision),
+        ]);
 
         if (disposed || hoveredItemIdRef.current !== requestedItem.id) {
           return;
         }
 
+        if (!detail) {
+          await hideHistoryPreviewDetailWindow();
+          return;
+        }
+        const item = { ...detail, position: requestedItem.position, renderId: requestedItem.renderId };
         await updateHistoryPreviewDetailWindow({
           autoPaste: requestedPreview.autoPaste,
           appearanceTheme: requestedPreview.appearanceTheme,
           historyRevision: requestedPreview.historyRevision,
-          item: requestedItem,
+          item,
           kind: "item",
           language: requestedPreview.language,
           maskSensitiveContent: requestedPreview.maskSensitiveContent,
@@ -441,7 +450,7 @@ export function HistoryPreviewWindow() {
 
         const placement = await showHistoryPreviewDetailWindow(
           detailAnchorTop,
-          getItemPreviewHeight(requestedItem, requestedPreview.textQuickActions),
+          getItemPreviewHeight(item, requestedPreview.textQuickActions),
           GROUP_PREVIEW_DETAIL_WINDOW_WIDTH,
           performanceInteractionId,
         );
@@ -457,8 +466,9 @@ export function HistoryPreviewWindow() {
         });
         await notifyHistoryPreviewPlacementUpdated(placement.group);
       })
-      .catch((error) => {
-        console.error("更新历史分组详情预览失败:", error);
+      .catch(async (error) => {
+        if (!disposed) await hideHistoryPreviewDetailWindow();
+        if (error !== "historyRevisionStale") console.error("更新历史分组详情预览失败");
       });
     return () => {
       disposed = true;

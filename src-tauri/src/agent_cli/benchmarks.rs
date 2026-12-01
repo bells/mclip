@@ -2,7 +2,6 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::hint::black_box;
-use std::path::Path;
 use std::time::Instant;
 
 use super::{run_context, run_list, run_search};
@@ -84,11 +83,27 @@ fn synthetic_hot_paths() {
     measure("hash", || {
         hash_hex(black_box(b"clipboard signature fixture"))
     });
+    let source = super::HistoryStore::Json("unused".into());
+    let snapshot = super::StoredHistory {
+        entries: history.clone(),
+        revision: crate::history_store::HistoryStoreRevision::Json(
+            crate::history::HistoryFileFingerprint {
+                exists: false,
+                byte_len: 0,
+                content_hash: None,
+            },
+        ),
+    };
     measure("search500", || {
-        run_search(black_box(&history), &search_args).unwrap()
+        run_search(&source, black_box(&snapshot), &search_args).unwrap()
     });
     measure("listJson500", || {
-        run_list(Path::new("unused"), black_box(&history), &list_args).unwrap()
+        run_list(
+            &super::HistoryStore::Json("unused".into()),
+            black_box(&history),
+            &list_args,
+        )
+        .unwrap()
     });
     measure("context5", || {
         run_context(black_box(&history), &context_args).unwrap()

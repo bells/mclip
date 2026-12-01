@@ -12,7 +12,7 @@
 - 官网：Astro 6，目录 `site/`
 - 打包发布：GitHub Actions + `tauri-apps/tauri-action`
 
-当前源码与公开稳定版均为 `0.2.0`；`v0.2.0` 已于 2026-09-19 发布。应用版本以根目录 `package.json` 为真相，Tauri 通过 `src-tauri/tauri.conf.json` 的 `"version": "../package.json"` 读取；Cargo、官网 package、前端版本回退值与官网结构化版本也要同步。发布状态与原生验收仍是独立证据。
+当前候选源码版本为 `1.0.0`；公开稳定版 `v0.2.0` 已于 2026-09-19 发布。应用版本以根目录 `package.json` 为真相，Tauri 通过 `src-tauri/tauri.conf.json` 的 `"version": "../package.json"` 读取；Cargo、官网 package、前端版本回退值与官网结构化版本也要同步。发布状态与原生验收仍是独立证据。
 
 ## 文档与代码上下文
 
@@ -200,10 +200,10 @@ src-tauri/tests/
 
 主要职责：
 
-- 启动时并行读取设置和带 revision 的历史 snapshot。
-- 监听后端 `history-changed` 事件，按 `upsert/remove/clear/replace` delta 更新；revision 不连续时重新读取 snapshot。
+- 启动时读取设置，再请求带 revision 的首屏历史页。
+- 监听后端 `history-changed` 的 revision，刷新当前查询页并丢弃过期响应。主窗口可见期间检查外部 revision。
 - 监听后端 `settings-updated` 事件刷新语言和偏好设置。
-- 根据搜索词计算 `filteredHistory`。
+- Rust 统一匹配桌面和 CLI 搜索，按需加载分组页与条目详情。
 - 按设置计算主窗口显示条数和历史分组条数，主窗口默认 10，历史分组默认 50。
 - 维护 `previewHistoryGroupIndex`、`previewHistoryItemId`、`previewAnchorRow` 和 async request revision。
 - 调用 `adjust_window_height_to_content`，由 Rust 按显示器工作区限制主窗口高度。
@@ -213,7 +213,7 @@ src-tauri/tests/
 
 维护注意：
 
-- `searchQueryRef` 用来避免事件回调拿到旧搜索词闭包。
+- `queryRef` 保存当前搜索词；异步历史页需核对请求序号与 revision。
 - `previewHistoryGroupIndex`、`previewHistoryItemId` 和 `previewAnchorRow` 必须一起维护。
 - 关闭 preview 时要清理延迟关闭 timer。
 - 异步 show 完成前必须核对 request revision 和当前 active item，避免旧请求把已关闭或已切换的详情重新打开。
@@ -279,7 +279,7 @@ preview 必须保持独立窗口：
 
 ## 剪贴板监听
 
-文件：`src-tauri/src/clipboard.rs`
+文件：`src-tauri/src/clipboard.rs`。托盘暂停由 `capture_pause.rs` 持久化到同目录 `capture-state.json`，启动先加载状态，恢复建立序号或签名基线，写入前复核 generation。
 
 平台策略：
 
@@ -305,6 +305,8 @@ Windows 监听注意：
 - 发布版 `src-tauri/src/main.rs` 使用 `windows_subsystem = "windows"`，不要改回会显示控制台的行为。
 
 ## 历史与设置
+
+普通构建使用具备跨进程写锁的 JSON。开启 Rust `sqlite-history` 的候选构建使用独立 SQLite 和资产目录，桌面与同版本 CLI 共用；`--history-path` 与 `MCLIP_HISTORY_PATH` 仍明确指向 JSON。主窗口用 `query_history_page`，独立预览按稳定 ID 读取详情并核对 revision。候选启用和证据见 [v1.0.0 验收](openspec/changes/prepare-v1-0-0-release/verification.md)。
 
 历史文件：
 
@@ -354,7 +356,7 @@ Windows 监听注意：
 
 - 统一通过 `write_text_atomically`。
 - 先写临时文件再 rename，降低文件损坏概率。
-- Windows rename 覆盖已有文件不稳定，当前会先删除目标文件再 rename。
+- 同目录写入并同步临时文件后一步替换，写入失败应保留旧文件。
 
 ## 权限、透明窗口与安全
 

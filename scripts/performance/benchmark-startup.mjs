@@ -27,12 +27,15 @@ function percentile(values, percentileValue) {
   return sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * percentileValue / 100) - 1)];
 }
 
-async function waitForMilestone(tracePath, milestone, timeoutMs = 15_000) {
+async function waitForMilestone(tracePath, milestone, clock) {
   const startedAt = performance.now();
-  while (performance.now() - startedAt < timeoutMs) {
+  while (performance.now() - startedAt < 15_000) {
     try {
       const trace = await readFile(tracePath, "utf8");
-      if (trace.includes(`"milestone":"${milestone}"`)) {
+      if (trace.split(/\r?\n/).some((line) =>
+        line.endsWith("}") && line.includes(`"milestone":"${milestone}"`)
+        && (!clock || line.includes(`"clock":"${clock}"`)),
+      )) {
         return trace;
       }
     } catch {
@@ -88,7 +91,6 @@ async function runOnce({ binary, count, fixtureRoot, tracePath }) {
     const externalHistoryReadyMs = performance.now() - externalStartedAt;
     const launcherError = await launcherCompletion;
     if (launcherError) throw launcherError;
-    await new Promise((resolve) => setTimeout(resolve, 50));
     const milestones = trace.trim().split(/\r?\n/).map((line) => JSON.parse(line));
     const trayReady = milestones.find(
       (entry) => entry.clock === "rust" && entry.milestone === "trayReady",
@@ -99,10 +101,21 @@ async function runOnce({ binary, count, fixtureRoot, tracePath }) {
     if (!trayReady || !historyReady) {
       throw new Error("startup trace is missing trayReady or historyReady");
     }
+    // Startup can issue show before the main route subscribes. Measure a
+    // correlated paint after history is ready without changing cold metrics.
+    await triggerSingleInstanceMainShow(binary, performanceEnvironment);
+    const paintTrace = await waitForMilestone(tracePath, "mainPainted", "rust");
+    const paintRecords = paintTrace.trim().split(/\r?\n/).map((line) => JSON.parse(line));
+    const painted = paintRecords.findLast((entry) => entry.clock === "rust" && entry.milestone === "mainPainted");
+    const request = painted && paintRecords.find((entry) =>
+      entry.clock === "rust" && entry.milestone === "mainShowRequest" && entry.interactionId === painted.interactionId,
+    );
+    if (!request) throw new Error("startup trace is missing a correlated main paint");
     return {
       externalHistoryReadyMs,
       frontendHistoryReadyMs: historyReady.elapsedMs,
       rustTrayReadyMs: trayReady.elapsedMs,
+      mainShowToPaintMs: painted.elapsedMs - request.elapsedMs,
     };
   } finally {
     await stopPerformanceApp(binary, child);
@@ -146,7 +159,7 @@ for (let index = 0; index < total; index += 1) {
 }
 
 const metrics = {};
-for (const key of ["rustTrayReadyMs", "frontendHistoryReadyMs", "externalHistoryReadyMs"]) {
+for (const key of ["rustTrayReadyMs", "frontendHistoryReadyMs", "externalHistoryReadyMs", "mainShowToPaintMs"]) {
   const values = measured.map((entry) => entry[key]);
   metrics[key] = {
     medianMs: percentile(values, 50),

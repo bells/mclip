@@ -19,6 +19,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 
 use crate::auto_paste::{activate_paste_target_on_main_thread, AutoPasteTargetState};
+use crate::capture_pause::{CaptureBaseline, CaptureCursor, CaptureGate};
 #[cfg(target_os = "linux")]
 use crate::desktop_capabilities::DesktopCapabilityState;
 use crate::desktop_state::DesktopStateRepository;
@@ -215,47 +216,74 @@ fn read_clipboard_snapshot_for_source(
     })
 }
 
-// 统一处理平台监听得到的新内容：去重、写入历史、通知前端刷新。
-fn process_clipboard_snapshot(
-    app_handle: &AppHandle,
-    last_signature: &mut String,
-    captured: CapturedClipboardSnapshot,
-) {
-    let CapturedClipboardSnapshot {
-        snapshot,
-        source_app,
-    } = captured;
-    if !record_changed_clipboard_signature(last_signature, &snapshot.signature) {
-        return;
+pub(crate) fn capture_baseline(app_handle: &AppHandle) -> CaptureBaseline {
+    if let Some(token) = platform_capture_token() {
+        return CaptureBaseline::SystemToken(token);
     }
-
-    match process_new_history_item(app_handle, snapshot.item, source_app) {
-        Ok(Some(change)) => {
-            if let Err(error) = emit_history_change(app_handle, &change) {
-                log_error(
-                    app_handle,
-                    "clipboard",
-                    &format!("failed to emit history update: {error}"),
-                );
-            }
-        }
-        Ok(None) => {}
-        Err(error) => {
-            log_error(
-                app_handle,
-                "clipboard",
-                &format!("failed to process clipboard history: {error}"),
-            );
-        }
-    }
+    let Ok(types) = configured_history_types(app_handle) else {
+        return CaptureBaseline::Unknown;
+    };
+    #[cfg(target_os = "linux")]
+    let current = app_handle
+        .try_state::<LinuxClipboardBroker>()
+        .and_then(|broker| broker.read_snapshot(types).ok().flatten());
+    #[cfg(not(target_os = "linux"))]
+    let current = read_clipboard_snapshot(&types);
+    current
+        .map(|snapshot| CaptureBaseline::Signature(hash_hex(snapshot.signature.as_bytes())))
+        .unwrap_or(CaptureBaseline::Unknown)
 }
 
-fn record_changed_clipboard_signature(last_signature: &mut String, signature: &str) -> bool {
-    if signature == last_signature {
-        return false;
+fn platform_capture_token() -> Option<i64> {
+    #[cfg(target_os = "macos")]
+    return macos_pasteboard::general_pasteboard_change_count();
+    #[cfg(target_os = "windows")]
+    return windows_clipboard_watcher::clipboard_sequence_number();
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    None
+}
+
+fn prime_capture_baseline(app_handle: &AppHandle) {
+    app_handle
+        .state::<CaptureGate>()
+        .prime(|| capture_baseline(app_handle));
+}
+
+fn check_clipboard(
+    app_handle: &AppHandle,
+    cursor: &mut CaptureCursor,
+    read: impl FnOnce(HistoryTypes) -> Option<CapturedClipboardSnapshot>,
+) {
+    let gate = app_handle.state::<CaptureGate>();
+    let Some(ticket) = gate.ticket() else { return };
+    let token = platform_capture_token();
+    if !cursor.is_new_state(&ticket, token) {
+        return;
     }
-    signature.clone_into(last_signature);
-    true
+    #[cfg(target_os = "macos")]
+    if token.is_some() {
+        thread::sleep(Duration::from_millis(CLIPBOARD_CHANGE_SETTLE_DELAY_MS));
+    }
+    let Some(captured) = configured_history_types(app_handle).ok().and_then(read) else {
+        return;
+    };
+    let signature = hash_hex(captured.snapshot.signature.as_bytes());
+    let written = cursor.commit_capture(&signature, || {
+        gate.if_current(&ticket, || {
+            process_new_history_item(
+                app_handle,
+                &captured.snapshot.item,
+                captured.source_app.clone(),
+            )
+        })
+    });
+    match written {
+        Some(Ok(Some(change))) if emit_history_change(app_handle, &change).is_err() => {
+            log_error(app_handle, "clipboard", "historyNotificationFailed");
+        }
+        Some(Err(_)) => log_error(app_handle, "clipboard", "historyCaptureWriteFailed"),
+        _ => {}
+    }
 }
 
 pub(crate) fn write_history_item_to_clipboard(history_item: HistoryEntry) -> Result<(), String> {
@@ -699,29 +727,6 @@ fn clipboard_snapshot_from_candidates(
         })
 }
 
-#[cfg(not(target_os = "linux"))]
-fn read_clipboard_signature(enabled_types: &HistoryTypes) -> String {
-    read_clipboard_snapshot(enabled_types)
-        .map(|snapshot| snapshot.signature)
-        .unwrap_or_default()
-}
-
-#[cfg(any(target_os = "macos", test))]
-fn read_snapshot_after_change_token_update<T>(
-    last_change_token: &mut i64,
-    current_change_token: Option<i64>,
-    read_snapshot: impl FnOnce() -> Option<T>,
-) -> Option<T> {
-    match current_change_token {
-        Some(change_token) if change_token == *last_change_token => None,
-        Some(change_token) => {
-            *last_change_token = change_token;
-            read_snapshot()
-        }
-        None => read_snapshot(),
-    }
-}
-
 fn read_clipboard_text_with(clipboard: &mut Clipboard) -> Result<String, String> {
     clipboard.get_text().map_err(|error| error.to_string())
 }
@@ -1109,109 +1114,34 @@ pub fn initialize_linux_clipboard_broker(app_handle: &AppHandle) -> Result<(), S
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(not(target_os = "windows"))]
 fn spawn_platform_clipboard_watcher(app_handle: AppHandle) {
     thread::spawn(move || {
-        let mut last_signature = String::new();
-        if let (Ok(history_types), Some(broker)) = (
-            configured_history_types(&app_handle),
-            app_handle.try_state::<LinuxClipboardBroker>(),
-        ) {
-            last_signature = broker
-                .read_snapshot(history_types)
-                .ok()
-                .flatten()
-                .map(|snapshot| snapshot.signature)
-                .unwrap_or_default();
-        }
-
+        prime_capture_baseline(&app_handle);
+        let mut cursor = CaptureCursor::default();
         loop {
-            if let Ok(history_types) = configured_history_types(&app_handle) {
-                if let Some(broker) = app_handle.try_state::<LinuxClipboardBroker>() {
-                    let captured = read_current_clipboard_snapshot_with(&app_handle, || {
-                        broker.read_snapshot(history_types).ok().flatten()
+            check_clipboard(&app_handle, &mut cursor, |history_types| {
+                #[cfg(target_os = "linux")]
+                return app_handle
+                    .try_state::<LinuxClipboardBroker>()
+                    .and_then(|broker| {
+                        read_current_clipboard_snapshot_with(&app_handle, || {
+                            broker.read_snapshot(history_types).ok().flatten()
+                        })
                     });
-                    if let Some(snapshot) = captured {
-                        process_clipboard_snapshot(&app_handle, &mut last_signature, snapshot);
-                    }
-                }
-            }
-
-            thread::sleep(Duration::from_millis(CLIPBOARD_POLL_INTERVAL_MS));
-        }
-    });
-}
-
-#[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
-fn spawn_platform_clipboard_watcher(app_handle: AppHandle) {
-    thread::spawn(move || {
-        let mut last_signature = configured_history_types(&app_handle)
-            .map(|history_types| read_clipboard_signature(&history_types))
-            .unwrap_or_default();
-
-        loop {
-            if let Ok(history_types) = configured_history_types(&app_handle) {
-                if let Some(snapshot) = read_current_clipboard_snapshot(&app_handle, &history_types)
-                {
-                    process_clipboard_snapshot(&app_handle, &mut last_signature, snapshot);
-                }
-            }
-
+                #[cfg(not(target_os = "linux"))]
+                read_current_clipboard_snapshot(&app_handle, &history_types)
+            });
             thread::sleep(Duration::from_millis(CLIPBOARD_POLL_INTERVAL_MS));
         }
     });
 }
 
 #[cfg(target_os = "macos")]
-mod macos_clipboard_watcher {
-    //! macOS 没有等价于 Windows WM_CLIPBOARDUPDATE 的公开全局事件。
-    //! 这里轻量轮询 NSPasteboard.changeCount，只有计数变化时才读取完整剪贴板。
-
+mod macos_pasteboard {
     use std::ffi::{c_char, c_void};
-    use std::thread;
-    use std::time::Duration;
 
-    use tauri::AppHandle;
-
-    use super::{
-        configured_history_types, process_clipboard_snapshot, read_clipboard_signature,
-        read_current_clipboard_snapshot, read_snapshot_after_change_token_update,
-        CLIPBOARD_CHANGE_SETTLE_DELAY_MS, CLIPBOARD_POLL_INTERVAL_MS,
-    };
-
-    pub fn spawn(app_handle: AppHandle) {
-        thread::spawn(move || {
-            let mut last_signature = configured_history_types(&app_handle)
-                .map(|history_types| read_clipboard_signature(&history_types))
-                .unwrap_or_default();
-            let mut last_change_token = general_pasteboard_change_count().unwrap_or_default();
-
-            loop {
-                let current_change_token = general_pasteboard_change_count();
-                if current_change_token
-                    .map(|change_token| change_token != last_change_token)
-                    .unwrap_or(false)
-                {
-                    thread::sleep(Duration::from_millis(CLIPBOARD_CHANGE_SETTLE_DELAY_MS));
-                }
-
-                if let Some(snapshot) = read_snapshot_after_change_token_update(
-                    &mut last_change_token,
-                    current_change_token,
-                    || {
-                        let history_types = configured_history_types(&app_handle).ok()?;
-                        read_current_clipboard_snapshot(&app_handle, &history_types)
-                    },
-                ) {
-                    process_clipboard_snapshot(&app_handle, &mut last_signature, snapshot);
-                }
-
-                thread::sleep(Duration::from_millis(CLIPBOARD_POLL_INTERVAL_MS));
-            }
-        });
-    }
-
-    fn general_pasteboard_change_count() -> Option<i64> {
+    pub(super) fn general_pasteboard_change_count() -> Option<i64> {
         unsafe {
             let pasteboard_class = objc_getClass(c"NSPasteboard".as_ptr());
             if pasteboard_class.is_null() {
@@ -1249,11 +1179,6 @@ mod macos_clipboard_watcher {
     }
 }
 
-#[cfg(target_os = "macos")]
-fn spawn_platform_clipboard_watcher(app_handle: AppHandle) {
-    macos_clipboard_watcher::spawn(app_handle);
-}
-
 #[cfg(target_os = "windows")]
 mod windows_clipboard_watcher {
     //! Windows 剪贴板事件监听。
@@ -1268,7 +1193,7 @@ mod windows_clipboard_watcher {
     use tauri::AppHandle;
 
     use super::{
-        process_clipboard_snapshot, read_clipboard_signature, read_current_clipboard_snapshot,
+        check_clipboard, prime_capture_baseline, read_current_clipboard_snapshot, CaptureCursor,
     };
     use crate::diagnostics::log_error;
 
@@ -1348,6 +1273,8 @@ mod windows_clipboard_watcher {
         fn def_window_proc_w(hwnd: Hwnd, message: u32, wparam: Wparam, lparam: Lparam) -> Lresult;
         #[link_name = "DispatchMessageW"]
         fn dispatch_message_w(message: *const Msg) -> Lresult;
+        #[link_name = "GetClipboardSequenceNumber"]
+        fn get_clipboard_sequence_number() -> u32;
         #[link_name = "GetMessageW"]
         fn get_message_w(message: *mut Msg, hwnd: Hwnd, min_filter: u32, max_filter: u32) -> Bool;
         #[link_name = "RegisterClassW"]
@@ -1356,6 +1283,11 @@ mod windows_clipboard_watcher {
         fn remove_clipboard_format_listener(hwnd: Hwnd) -> Bool;
         #[link_name = "TranslateMessage"]
         fn translate_message(message: *const Msg) -> Bool;
+    }
+
+    pub(super) fn clipboard_sequence_number() -> Option<i64> {
+        let sequence = unsafe { get_clipboard_sequence_number() };
+        (sequence != 0).then_some(i64::from(sequence))
     }
 
     static CLIPBOARD_EVENT_SENDER: OnceLock<Mutex<Option<Sender<()>>>> = OnceLock::new();
@@ -1386,9 +1318,8 @@ mod windows_clipboard_watcher {
             return Err("AddClipboardFormatListener failed".to_string());
         }
 
-        let mut last_signature = super::configured_history_types(&app_handle)
-            .map(|history_types| read_clipboard_signature(&history_types))
-            .unwrap_or_default();
+        prime_capture_baseline(&app_handle);
+        let mut cursor = CaptureCursor::default();
         let mut message = Msg::default();
 
         loop {
@@ -1405,13 +1336,9 @@ mod windows_clipboard_watcher {
 
             // window_proc 只负责把系统事件转成 channel 信号；实际读取剪贴板放在消息循环里做。
             while event_receiver.try_recv().is_ok() {
-                if let Ok(history_types) = super::configured_history_types(&app_handle) {
-                    if let Some(snapshot) =
-                        read_current_clipboard_snapshot(&app_handle, &history_types)
-                    {
-                        process_clipboard_snapshot(&app_handle, &mut last_signature, snapshot);
-                    }
-                }
+                check_clipboard(&app_handle, &mut cursor, |types| {
+                    read_current_clipboard_snapshot(&app_handle, &types)
+                });
             }
         }
 
@@ -1526,8 +1453,7 @@ mod tests {
         auto_paste_permission_status_from_parts, clipboard_file_list_paths,
         clipboard_snapshot_from_candidates, macos_auto_paste_access_result,
         macos_auto_paste_permission_settings_url, normalize_suspicious_clipboard_alpha,
-        read_clipboard_snapshot_for_source, read_snapshot_after_change_token_update,
-        record_changed_clipboard_signature, source_capture_decision, text_to_history_item,
+        read_clipboard_snapshot_for_source, source_capture_decision, text_to_history_item,
         ClipboardSnapshot, LINUX_CLIPBOARD_REQUEST_CAPACITY, LINUX_CLIPBOARD_RESPONSE_TIMEOUT,
         LINUX_CLI_OWNERSHIP_HANDOFF_TIMEOUT,
     };
@@ -1743,21 +1669,6 @@ mod tests {
     }
 
     #[test]
-    fn linux_polling_only_accepts_a_changed_signature_for_history_processing() {
-        let mut last_signature = "same".to_string();
-
-        assert!(!record_changed_clipboard_signature(
-            &mut last_signature,
-            "same"
-        ));
-        assert!(record_changed_clipboard_signature(
-            &mut last_signature,
-            "changed"
-        ));
-        assert_eq!(last_signature, "changed");
-    }
-
-    #[test]
     fn linux_broker_request_queue_and_response_wait_are_bounded() {
         let (sender, _receiver) =
             std::sync::mpsc::sync_channel::<()>(LINUX_CLIPBOARD_REQUEST_CAPACITY);
@@ -1771,62 +1682,6 @@ mod tests {
         ));
         assert_eq!(LINUX_CLIPBOARD_RESPONSE_TIMEOUT, Duration::from_secs(2));
         assert_eq!(LINUX_CLI_OWNERSHIP_HANDOFF_TIMEOUT, Duration::from_secs(2));
-    }
-
-    #[test]
-    fn unchanged_clipboard_change_token_skips_snapshot_read() {
-        let mut last_change_token = 7;
-        let mut read_count = 0;
-        let snapshot =
-            read_snapshot_after_change_token_update(&mut last_change_token, Some(7), || {
-                read_count += 1;
-                Some(ClipboardSnapshot {
-                    signature: "new-text".to_string(),
-                    item: NewHistoryItem::Text("hello".to_string()),
-                })
-            });
-
-        assert!(snapshot.is_none());
-        assert_eq!(read_count, 0);
-        assert_eq!(last_change_token, 7);
-    }
-
-    #[test]
-    fn changed_clipboard_change_token_reads_snapshot_once() {
-        let mut last_change_token = 7;
-        let mut read_count = 0;
-        let snapshot =
-            read_snapshot_after_change_token_update(&mut last_change_token, Some(8), || {
-                read_count += 1;
-                Some(ClipboardSnapshot {
-                    signature: "new-text".to_string(),
-                    item: NewHistoryItem::Text("hello".to_string()),
-                })
-            })
-            .unwrap();
-
-        assert_eq!(snapshot.signature, "new-text");
-        assert_eq!(read_count, 1);
-        assert_eq!(last_change_token, 8);
-    }
-
-    #[test]
-    fn unavailable_clipboard_change_token_falls_back_to_snapshot_read() {
-        let mut last_change_token = 7;
-        let mut read_count = 0;
-        let snapshot =
-            read_snapshot_after_change_token_update(&mut last_change_token, None, || {
-                read_count += 1;
-                Some(ClipboardSnapshot {
-                    signature: "fallback-text".to_string(),
-                    item: NewHistoryItem::Text("hello".to_string()),
-                })
-            })
-            .unwrap();
-
-        assert_eq!(snapshot.signature, "fallback-text");
-        assert_eq!(read_count, 1);
-        assert_eq!(last_change_token, 7);
     }
 
     #[test]

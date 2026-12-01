@@ -521,7 +521,7 @@ fn classified_text_is_masked_by_default_and_revealed_only_explicitly() {
     for args in [
         vec!["--history-path", path, "list", "--json"],
         vec!["--history-path", path, "get", "--index", "1", "--json"],
-        vec!["--history-path", path, "search", "SYNTHETIC", "--json"],
+        vec!["--history-path", path, "search", "••••••••", "--json"],
         vec!["--history-path", path, "context", "--json"],
     ] {
         let output = run_cli(&args);
@@ -543,7 +543,7 @@ fn classified_text_is_masked_by_default_and_revealed_only_explicitly() {
             "--history-path",
             path,
             "search",
-            "SYNTHETIC",
+            "••••••••",
             "--format",
             "markdown",
         ],
@@ -969,4 +969,234 @@ fn pin_settings_and_metadata_are_scoped_compatible_and_masked() {
     ]);
     assert!(String::from_utf8_lossy(&revealed.stdout).contains("BEGIN PRIVATE KEY"));
     fs::remove_dir_all(history_path.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn history_writes_preserve_all_concurrent_cli_adds() {
+    let history = missing_history_fixture("concurrent-add");
+    let writers = (0..24)
+        .map(|i| {
+            Command::new(cli_path())
+                .arg("--history-path")
+                .arg(&history)
+                .args(["add", "--json", &format!("synthetic writer {i}")])
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap()
+        })
+        .collect::<Vec<_>>();
+    for writer in writers {
+        let output = writer.wait_with_output().unwrap();
+        assert!(output.status.success(), "{:?}", output);
+    }
+    assert_eq!(read_history(&history).as_array().unwrap().len(), 24);
+    fs::remove_dir_all(history.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn history_writes_report_commit_if_image_cleanup_fails() {
+    let history = write_history_fixture("committed-before-cleanup");
+    let assets = history.with_file_name("history-assets");
+    fs::create_dir(&assets).unwrap();
+    fs::write(assets.join("images"), b"blocks the image directory").unwrap();
+
+    let output = run_cli(&[
+        "--history-path",
+        history.to_str().unwrap(),
+        "add",
+        "synthetic committed text",
+    ]);
+    assert_eq!(
+        read_history(&history)[0]["text"],
+        "synthetic committed text"
+    );
+    assert!(output.status.success(), "{:?}", output);
+    fs::remove_dir_all(history.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn history_writes_time_out_without_touching_committed_history() {
+    let history = write_history_fixture("write-contention");
+    let before = fs::read(&history).unwrap();
+    let guard = fs::File::create(history.with_file_name(".history.json.lock")).unwrap();
+    guard.lock().unwrap();
+    let output = run_cli(&[
+        "--history-path",
+        history.to_str().unwrap(),
+        "add",
+        "synthetic blocked text",
+    ]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("historyBusy"));
+    assert_eq!(fs::read(&history).unwrap(), before);
+    drop(guard);
+    fs::remove_dir_all(history.parent().unwrap()).unwrap();
+}
+
+#[cfg(all(feature = "sqlite-history", debug_assertions))]
+#[test]
+fn sqlite_default_cli_concurrent_migration_writes_and_export_leave_legacy_isolated() {
+    let history = write_history_fixture("sqlite-concurrent-migration");
+    let before = fs::read(&history).unwrap();
+    let root = history.parent().unwrap();
+    let cli = || {
+        let mut process = Command::new(cli_path());
+        process
+            .env("MCLIP_APP_CONFIG_DIR", root)
+            .env_remove("MCLIP_HISTORY_PATH");
+        process
+    };
+    let writers = (0..16)
+        .map(|i| {
+            cli()
+                .args(["add", "--json", &format!("synthetic SQLite writer {i}")])
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap()
+        })
+        .collect::<Vec<_>>();
+    for writer in writers {
+        let output = writer.wait_with_output().unwrap();
+        assert!(output.status.success(), "{output:?}");
+    }
+    assert_eq!(fs::read(&history).unwrap(), before);
+    let list = cli()
+        .args(["list", "--limit", "100", "--json"])
+        .output()
+        .unwrap();
+    assert!(list.status.success(), "{list:?}");
+    let entries: serde_json::Value = serde_json::from_slice(&list.stdout).unwrap();
+    assert_eq!(entries.as_array().unwrap().len(), 19);
+
+    let compatibility = cli()
+        .env("MCLIP_HISTORY_PATH", &history)
+        .args(["add", "old JSON branch"])
+        .output()
+        .unwrap();
+    assert!(compatibility.status.success(), "{compatibility:?}");
+    let export_root = root.join("recovery");
+    let export = cli()
+        .args(["export-v02", "--directory"])
+        .arg(&export_root)
+        .output()
+        .unwrap();
+    assert!(export.status.success(), "{export:?}");
+    assert_eq!(read_history(&export_root.join("history.json")), entries);
+    assert_eq!(read_history(&history).as_array().unwrap().len(), 4);
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn cli_latest_uses_copy_time_type_and_stable_order_instead_of_pin_order() {
+    let history = write_history_fixture("latest");
+    let path = history.to_str().unwrap();
+    let mut entries = read_history(&history).as_array().unwrap().clone();
+    entries[2]["isPinned"] = true.into();
+    entries[2]["pinnedAt"] = 1_781_234_567_999_u64.into();
+    fs::write(&history, serde_json::to_vec(&entries).unwrap()).unwrap();
+
+    let latest = run_cli(&["--history-path", path, "get", "--latest", "--json"]);
+    assert!(latest.status.success(), "{latest:?}");
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&latest.stdout).unwrap()["id"],
+        "text-panic"
+    );
+    let files = run_cli(&[
+        "--history-path",
+        path,
+        "get",
+        "--latest",
+        "--kind",
+        "files",
+        "--json",
+    ]);
+    assert!(files.status.success(), "{files:?}");
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&files.stdout).unwrap()["id"],
+        "files-report"
+    );
+    for args in [&["--index", "1"][..], &["--id", "text-panic"][..]] {
+        let conflict = run_cli(&[&["--history-path", path, "get", "--latest"][..], args].concat());
+        assert_eq!(conflict.status.code(), Some(2));
+    }
+    assert_eq!(
+        run_cli(&["--history-path", path, "get", "--latest", "--kind", "image"])
+            .status
+            .code(),
+        Some(1),
+    );
+
+    entries[2]["lastCopiedAt"] = entries[0]["lastCopiedAt"].clone();
+    fs::write(&history, serde_json::to_vec(&entries).unwrap()).unwrap();
+    let tied = run_cli(&["--history-path", path, "get", "--latest", "--json"]);
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&tied.stdout).unwrap()["id"],
+        REMEMBER_DOCS_ID
+    );
+    fs::remove_dir_all(history.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn cli_search_requires_explicit_local_reveal_to_match_classified_body() {
+    let history = missing_history_fixture("search-sensitive");
+    let path = history.to_str().unwrap();
+    let secret = "-----BEGIN PRIVATE KEY-----\nUNIQUE_SYNTHETIC_BODY";
+    assert!(run_cli_with_stdin(&["--history-path", path, "add"], secret)
+        .status
+        .success());
+    let args = [
+        "--history-path",
+        path,
+        "search",
+        "unique_synthetic_body",
+        "--json",
+    ];
+    let masked = run_cli(&args);
+    assert!(masked.status.success());
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&masked.stdout).unwrap(),
+        serde_json::json!([])
+    );
+    let revealed = run_cli(&[&args[..], &["--reveal-secrets"]].concat());
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&revealed.stdout).unwrap()[0]["text"],
+        secret
+    );
+    fs::remove_dir_all(history.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn cli_lookup_and_transform_pipeline_is_history_read_only() {
+    let history = missing_history_fixture("transform-pipeline");
+    let path = history.to_str().unwrap();
+    assert!(
+        run_cli_with_stdin(&["--history-path", path, "add"], "{\"sample\": [1,2]}")
+            .status
+            .success()
+    );
+    let before = fs::read(&history).unwrap();
+    let output = run_cli(&["--history-path", path, "search", "sample", "--json"]);
+    assert!(output.status.success(), "{output:?}");
+    let entries: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let id = entries[0]["id"].as_str().unwrap();
+    let selected = run_cli(&["--history-path", path, "get", "--id", id, "--raw"]);
+    assert!(selected.status.success(), "{selected:?}");
+    let formatted = run_cli_with_stdin(
+        &[
+            "--history-path",
+            path,
+            "transform",
+            "json-prettify",
+            "--stdin",
+        ],
+        std::str::from_utf8(&selected.stdout).unwrap(),
+    );
+    assert!(formatted.status.success(), "{formatted:?}");
+    assert!(String::from_utf8(formatted.stdout)
+        .unwrap()
+        .contains("  \"sample\": [\n"));
+    assert_eq!(fs::read(&history).unwrap(), before);
+    fs::remove_dir_all(history.parent().unwrap()).unwrap();
 }

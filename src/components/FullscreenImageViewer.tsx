@@ -6,6 +6,7 @@ import { getTranslations } from "../i18n";
 import {
   closeImageViewer,
   deleteHistoryItem,
+  getHistoryDetail,
   listenToImageViewerUpdated,
   listenToHistoryPreviewInvalidated,
   toggleImageViewerMaximize,
@@ -28,6 +29,11 @@ export function FullscreenImageViewer() {
   const [isChangingSize, setIsChangingSize] = useState(false);
   const [isMaximized, setIsMaximized] = useState(false);
   const isClosingRef = useRef(false);
+  const payloadRef = useRef<ImageViewerPayload | null>(null);
+  const applyPayload = useCallback((next: ImageViewerPayload | null) => {
+    payloadRef.current = next;
+    setPayload(next);
+  }, []);
   const translations = getTranslations(payload?.language ?? "system");
   const { isPinPending, togglePin } = usePinHistory(payload);
   useApplyAppTheme(payload?.appearanceTheme ?? "system");
@@ -42,7 +48,7 @@ export function FullscreenImageViewer() {
       setIsDeleting(false);
       setIsChangingSize(false);
       setIsMaximized(true);
-      setPayload(nextPayload);
+      applyPayload(nextPayload);
     }).then((unsubscribe) => {
       if (isActive) {
         unlisten = unsubscribe;
@@ -57,33 +63,7 @@ export function FullscreenImageViewer() {
       isActive = false;
       unlisten?.();
     };
-  }, []);
-
-  useEffect(() => {
-    let unlisten: (() => void) | undefined;
-    void listenToHistoryPreviewInvalidated((invalidation) => {
-      if (invalidation.kind !== "upsert" || invalidation.closeCurrentPreview) {
-        return;
-      }
-      setPayload((current) =>
-        current &&
-        current.item.id === invalidation.entry.id &&
-        invalidation.entry.kind === "image"
-          ? {
-              ...current,
-              item: {
-                ...invalidation.entry,
-                position: current.item.position,
-                renderId: current.item.renderId,
-              },
-            }
-          : current,
-      );
-    }).then((unsubscribe) => {
-      unlisten = unsubscribe;
-    });
-    return () => unlisten?.();
-  }, []);
+  }, [applyPayload]);
 
   const requestToggleMaximize = useCallback(async () => {
     if (isChangingSize || isClosingRef.current) {
@@ -109,15 +89,62 @@ export function FullscreenImageViewer() {
     isClosingRef.current = true;
     setIsClosing(true);
 
+    const closingPayload = payloadRef.current;
     try {
       await closeImageViewer();
-      setPayload(null);
+      if (payloadRef.current === closingPayload) {
+        applyPayload(null);
+      }
     } catch (error) {
       isClosingRef.current = false;
       setIsClosing(false);
       console.error("关闭图片查看器失败:", error);
     }
-  }, []);
+  }, [applyPayload]);
+
+  useEffect(() => {
+    let active = true;
+    let unlisten: (() => void) | undefined;
+    void listenToHistoryPreviewInvalidated((change) => {
+      const current = payloadRef.current;
+      if (!active || !current || isClosingRef.current) return;
+      if (change.kind === "clear" || (
+        (change.kind === "remove" || change.kind === "upsert") &&
+        change.removedIds.includes(current.item.id)
+      )) {
+        void requestClose();
+        return;
+      }
+      if (change.kind === "upsert" && change.entry.id === current.item.id &&
+          change.entry.kind === "image") {
+        applyPayload({
+          ...current,
+          item: { ...change.entry, position: current.item.position, renderId: current.item.renderId },
+        });
+      } else if (change.kind === "replace") {
+        void getHistoryDetail(current.item.id).then((item) => {
+          if (!active || payloadRef.current !== current || isClosingRef.current) return;
+          if (item?.kind !== "image") {
+            void requestClose();
+          } else {
+            applyPayload({
+              ...current,
+              item: { ...item, position: current.item.position, renderId: current.item.renderId },
+            });
+          }
+        }).catch(() => {
+          if (active) console.error("无法确认图片记录是否仍可用");
+        });
+      }
+    }).then((unsubscribe) => {
+      if (active) unlisten = unsubscribe;
+      else unsubscribe();
+    });
+    return () => {
+      active = false;
+      unlisten?.();
+    };
+  }, [applyPayload, requestClose]);
 
   const requestDelete = useCallback(async () => {
     if (!payload || isDeleting || isClosingRef.current) {

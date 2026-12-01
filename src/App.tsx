@@ -1,5 +1,6 @@
 // 应用根组件。根据 Tauri 当前窗口 label，在主界面和独立 preview 窗口之间切换渲染。
 
+import { useCaptureStatus } from "./hooks/useCaptureStatus";
 import {
   useCallback,
   useEffect,
@@ -61,6 +62,7 @@ function isTextEditingTarget(target: EventTarget | null) {
 }
 
 function App() {
+  const captureStatus = useCaptureStatus();
   // 主窗口负责管理完整应用状态；preview 窗口只接收主窗口发过去的展示数据。
   // useRef 保存 DOM 节点引用；改变 ref.current 不会触发组件重新渲染。
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -86,6 +88,8 @@ function App() {
     pinnedHistoryCount,
     historyGroups,
     hasHistory,
+    historyReadFailed,
+    historyQuerySettled,
     previewHistoryGroupIndex,
     previewWindowSide,
     searchQuery,
@@ -733,12 +737,21 @@ function App() {
 
         <div className={ui.mainScrollRegion(isMainScrollConstrained)} data-preview-source-scroll>
           <div className={ui.mainScrollContent} ref={contentMeasureRef}>
+            {captureStatus?.paused || captureStatus?.saveFailed ? (
+              <div className={ui.historyStatusNotice} role="status">
+                {captureStatus.paused ? <div>{t.capture.paused}</div> : null}
+                {captureStatus.saveFailed ? <div>{t.capture.saveFailed}</div> : null}
+              </div>
+            ) : null}
             {sensitiveRevealNotice ? (
               <div className={ui.historyStatusNotice} role="status">
                 {sensitiveRevealNoticeMessage}
               </div>
             ) : null}
-            <div className={ui.appBody}>
+            {historyReadFailed ? (
+              <div className={ui.historyStatusNotice} role="status">{t.history.readFailed}</div>
+            ) : null}
+            <div className={ui.appBody} data-history-query-settled={historyQuerySettled}>
               <HistoryList
                 hasHistory={hasHistory}
                 isKeyboardNavigating={isKeyboardNavigating}

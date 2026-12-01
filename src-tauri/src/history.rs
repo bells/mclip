@@ -2,10 +2,10 @@
 
 use std::cmp::Ordering;
 use std::collections::HashSet;
-use std::fs;
+use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -14,10 +14,11 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::desktop_state::{
     DesktopHistoryMutation, DesktopHistorySnapshot, DesktopStateRepository,
 };
+use crate::history_query::{HistoryPage, HistoryQuery};
 use crate::performance::performance_config_dir_override;
 use crate::sensitive_content::{classify_text, masked_text, SecretType};
 use crate::settings::{resolve_app_language, AppLanguage, ResolvedAppLanguage};
-use crate::storage::write_text_atomically;
+use crate::storage::{write_bytes_atomically, write_text_atomically};
 
 pub const HISTORY_CHANGED_EVENT: &str = "history-changed";
 pub const HISTORY_PREVIEW_INVALIDATED_EVENT: &str = "history-preview-invalidated";
@@ -398,6 +399,78 @@ pub async fn get_history_snapshot(app_handle: AppHandle) -> Result<HistorySnapsh
 }
 
 #[tauri::command]
+pub(crate) async fn query_history_page(
+    window: tauri::WebviewWindow,
+    query: HistoryQuery,
+) -> Result<HistoryPage, String> {
+    if window.label() != MAIN_WINDOW_LABEL {
+        return Err("historyWindowUnavailable".into());
+    }
+    let repository = window.state::<DesktopStateRepository>().inner().clone();
+    tauri::async_runtime::spawn_blocking(move || repository.history_page(&query))
+        .await
+        .map_err(|_| "historyReadFailed".to_string())?
+}
+
+#[tauri::command]
+pub(crate) async fn get_history_detail(
+    window: tauri::WebviewWindow,
+    id: String,
+    expected_revision: Option<u64>,
+) -> Result<Option<HistoryEntry>, String> {
+    let repository = window.state::<DesktopStateRepository>().inner().clone();
+    let from_viewer = window.label() == "image-viewer";
+    if !from_viewer && !matches!(window.label(), MAIN_WINDOW_LABEL | PREVIEW_WINDOW_LABEL) {
+        return Err("historyWindowUnavailable".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        if from_viewer {
+            return repository
+                .find_history_item(&id)
+                .map(|entry| entry.filter(|item| matches!(item, HistoryEntry::Image { .. })));
+        }
+        repository.history_detail(&id, expected_revision.ok_or("historyRevisionRequired")?)
+    })
+    .await
+    .map_err(|_| "historyReadFailed".to_string())?
+}
+
+#[tauri::command]
+pub async fn get_visible_history_revision(
+    window: tauri::WebviewWindow,
+) -> Result<Option<u64>, String> {
+    if window.label() != MAIN_WINDOW_LABEL {
+        return Err("historyWindowUnavailable".into());
+    }
+    if !window
+        .is_visible()
+        .map_err(|_| "historyWindowUnavailable")?
+    {
+        return Ok(None);
+    }
+    let repository = window.state::<DesktopStateRepository>().inner().clone();
+    let (revision, external) =
+        tauri::async_runtime::spawn_blocking(move || repository.history_revision())
+            .await
+            .map_err(|_| "historyReadFailed".to_string())??;
+    if let Some(base_revision) = external {
+        let invalidation = HistoryPreviewInvalidation::Replace {
+            base_revision,
+            revision,
+            close_current_preview: true,
+        };
+        if emit_history_preview_invalidation(window.app_handle(), &invalidation).is_err() {
+            crate::diagnostics::log_error(
+                window.app_handle(),
+                "history",
+                "historyNotificationFailed",
+            );
+        }
+    }
+    Ok(Some(revision))
+}
+
+#[tauri::command]
 pub async fn reveal_sensitive_history_text(
     app_handle: AppHandle,
     id: String,
@@ -486,7 +559,7 @@ pub async fn reclassify_sensitive_history(
             .map_err(|_| "sensitiveHistoryReclassificationWorkerFailed".to_string())??;
     let change = history_change_for_replace(&mutation);
     if let Some(change) = &change {
-        emit_history_change(&app_handle, change)?;
+        notify_committed_history_change(&app_handle, change, true);
     }
     Ok(change_for_command_response(&app_handle, change))
 }
@@ -499,7 +572,7 @@ pub async fn clear_history(app_handle: AppHandle) -> Result<Option<HistoryChange
         .map_err(|error| error.to_string())??;
     let change = history_change_for_clear(&mutation);
     if let Some(change) = &change {
-        emit_history_change(&app_handle, change)?;
+        notify_committed_history_change(&app_handle, change, true);
     }
     Ok(change_for_command_response(&app_handle, change))
 }
@@ -515,7 +588,7 @@ pub async fn clear_history_keep_pinned(
             .map_err(|error| error.to_string())??;
     let change = history_change_for_remove(&mutation);
     if let Some(change) = &change {
-        emit_history_change(&app_handle, change)?;
+        notify_committed_history_change(&app_handle, change, true);
     }
     Ok(change_for_command_response(&app_handle, change))
 }
@@ -541,8 +614,7 @@ pub async fn set_history_item_pinned(
     let change = history_change_for_upsert_id(&mutation, &id);
     let change = change.or_else(|| history_change_for_remove(&mutation));
     if let Some(change) = &change {
-        emit_history_change_with_preview_policy(&app_handle, change, false)
-            .map_err(|message| HistoryCommandError::from_message(message, &language))?;
+        notify_committed_history_change(&app_handle, change, false);
     }
     Ok(change_for_command_response(&app_handle, change))
 }
@@ -567,8 +639,7 @@ pub async fn toggle_history_item_pinned(
     let change = history_change_for_upsert_id(&mutation, &id);
     let change = change.or_else(|| history_change_for_remove(&mutation));
     if let Some(change) = &change {
-        emit_history_change_with_preview_policy(&app_handle, change, false)
-            .map_err(|message| HistoryCommandError::from_message(message, &language))?;
+        notify_committed_history_change(&app_handle, change, false);
     }
     Ok(change_for_command_response(&app_handle, change))
 }
@@ -593,8 +664,7 @@ pub async fn replace_history_text(
     .map_err(|message| HistoryCommandError::from_message(message, &language))?;
     let change = history_change_for_upsert_id(&mutation, &id);
     if let Some(change) = &change {
-        emit_history_change_with_preview_policy(&app_handle, change, false)
-            .map_err(|message| HistoryCommandError::from_message(message, &language))?;
+        notify_committed_history_change(&app_handle, change, false);
     }
     Ok(change_for_command_response(&app_handle, change))
 }
@@ -611,14 +681,14 @@ pub async fn delete_history_item(
             .map_err(|error| error.to_string())??;
     let change = history_change_for_remove(&mutation);
     if let Some(change) = &change {
-        emit_history_change(&app_handle, change)?;
+        notify_committed_history_change(&app_handle, change, true);
     }
     Ok(change_for_command_response(&app_handle, change))
 }
 
 pub fn process_new_history_item(
     app_handle: &AppHandle,
-    new_item: NewHistoryItem,
+    new_item: &NewHistoryItem,
     source_app: Option<String>,
 ) -> Result<Option<HistoryChange>, String> {
     let repository = app_handle.state::<DesktopStateRepository>();
@@ -629,10 +699,11 @@ pub fn process_new_history_item(
     }
 
     let copied_at = current_timestamp_millis();
-    let new_entry = create_history_entry(app_handle, new_item, copied_at, source_app)?;
-    let entry_id = new_entry.id().to_string();
-    let mutation =
-        repository.merge_history_entry(new_entry, settings.max_history_count as usize)?;
+    let entry_id = history_id(&new_item.dedupe_key());
+    let mutation = repository.merge_history_entry_with(
+        || create_history_entry(app_handle, new_item, copied_at, source_app),
+        settings.max_history_count as usize,
+    )?;
 
     Ok(history_change_for_upsert_id(&mutation, &entry_id))
 }
@@ -642,9 +713,19 @@ pub fn trim_history_to_max(app_handle: &AppHandle, max_history_count: usize) -> 
         .state::<DesktopStateRepository>()
         .trim_history(max_history_count)?;
     if let Some(change) = history_change_for_remove(&mutation) {
-        emit_history_change(app_handle, &change)?;
+        notify_committed_history_change(app_handle, &change, true);
     }
     Ok(())
+}
+
+fn notify_committed_history_change(
+    app_handle: &AppHandle,
+    change: &HistoryChange,
+    close_current_preview: bool,
+) {
+    if emit_history_change_with_preview_policy(app_handle, change, close_current_preview).is_err() {
+        crate::diagnostics::log_error(app_handle, "history", "historyNotificationFailed");
+    }
 }
 
 pub fn emit_history_change(app_handle: &AppHandle, change: &HistoryChange) -> Result<(), String> {
@@ -666,24 +747,32 @@ fn emit_history_change_with_preview_policy(
         .emit_to(MAIN_WINDOW_LABEL, HISTORY_CHANGED_EVENT, &presented_change)
         .map_err(|error| error.to_string())?;
 
-    for label in [PREVIEW_WINDOW_LABEL, "preview-detail", "image-viewer"] {
-        if app_handle.get_webview_window(label).is_none() {
-            continue;
-        }
-        let mut invalidation = HistoryPreviewInvalidation::from(&presented_change);
-        if let HistoryPreviewInvalidation::Upsert {
-            close_current_preview: should_close,
-            ..
-        } = &mut invalidation
-        {
-            *should_close = close_current_preview;
-        }
-        app_handle
-            .emit_to(label, HISTORY_PREVIEW_INVALIDATED_EVENT, invalidation)
-            .map_err(|error| error.to_string())?;
+    let mut invalidation = HistoryPreviewInvalidation::from(&presented_change);
+    if let HistoryPreviewInvalidation::Upsert {
+        close_current_preview: should_close,
+        ..
+    } = &mut invalidation
+    {
+        *should_close = close_current_preview;
     }
+    emit_history_preview_invalidation(app_handle, &invalidation)
+}
 
-    Ok(())
+fn emit_history_preview_invalidation(
+    app_handle: &AppHandle,
+    invalidation: &HistoryPreviewInvalidation,
+) -> Result<(), String> {
+    let mut result = Ok(());
+    for label in [PREVIEW_WINDOW_LABEL, "preview-detail", "image-viewer"] {
+        if app_handle.get_webview_window(label).is_some()
+            && app_handle
+                .emit_to(label, HISTORY_PREVIEW_INVALIDATED_EVENT, invalidation)
+                .is_err()
+        {
+            result = Err("historyNotificationFailed".into());
+        }
+    }
+    result
 }
 
 fn change_for_command_response(
@@ -889,19 +978,22 @@ fn removed_history_ids(mutation: &DesktopHistoryMutation) -> Vec<String> {
         .collect()
 }
 
+#[cfg(test)]
 pub fn load_history_from_path(path: &Path) -> Result<Vec<HistoryEntry>, String> {
     load_history_file(path).map(|loaded| loaded.history)
 }
 
 pub fn load_history_file(path: &Path) -> Result<LoadedHistoryFile, String> {
-    if !path.exists() {
-        return Ok(LoadedHistoryFile {
-            history: Vec::new(),
-            fingerprint: HistoryFileFingerprint::missing(),
-        });
-    }
-
-    let bytes = fs::read(path).map_err(|error| error.to_string())?;
+    let bytes = match fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(LoadedHistoryFile {
+                history: Vec::new(),
+                fingerprint: HistoryFileFingerprint::missing(),
+            });
+        }
+        Err(error) => return Err(error.to_string()),
+    };
     let content = std::str::from_utf8(&bytes).map_err(|error| error.to_string())?;
 
     Ok(LoadedHistoryFile {
@@ -937,9 +1029,77 @@ pub fn history_file_fingerprint(path: &Path) -> Result<HistoryFileFingerprint, S
     })
 }
 
+#[cfg(test)]
 pub fn persist_history_to_path(path: &Path, history: &[HistoryEntry]) -> Result<(), String> {
     let content = serde_json::to_string_pretty(history).map_err(|error| error.to_string())?;
     write_text_atomically(path, &content)
+}
+
+/// Keep the same lock file across commits, including when history.json moves or
+/// is deleted. The operating system releases the lock when a writer exits.
+pub(crate) struct JsonHistoryWrite<'a> {
+    history_path: &'a Path,
+    _lock: File,
+}
+
+impl<'a> JsonHistoryWrite<'a> {
+    pub(crate) fn begin(history_path: &'a Path) -> Result<Self, String> {
+        let parent = history_path
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+        fs::create_dir_all(parent).map_err(|_| "historyUnavailable")?;
+        let name = history_path.file_name().ok_or("historyUnavailable")?;
+        let mut lock_name = std::ffi::OsString::from(".");
+        lock_name.push(name);
+        lock_name.push(".lock");
+        let lock = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(parent.join(lock_name))
+            .map_err(|_| "historyUnavailable")?;
+        let deadline = Instant::now() + Duration::from_secs(2);
+        loop {
+            match lock.try_lock() {
+                Ok(()) => {
+                    return Ok(Self {
+                        history_path,
+                        _lock: lock,
+                    })
+                }
+                Err(TryLockError::WouldBlock) if Instant::now() < deadline => {
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+                Err(TryLockError::WouldBlock) => return Err("historyBusy".into()),
+                Err(TryLockError::Error(_)) => return Err("historyUnavailable".into()),
+            }
+        }
+    }
+
+    pub(crate) fn commit(
+        &self,
+        history: &[HistoryEntry],
+    ) -> Result<HistoryFileFingerprint, String> {
+        let fingerprint = if history.is_empty() {
+            match fs::remove_file(self.history_path) {
+                Ok(()) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(_) => return Err("historyWriteFailed".into()),
+            }
+            HistoryFileFingerprint::missing()
+        } else {
+            let content =
+                serde_json::to_string_pretty(history).map_err(|_| "historyEncodeFailed")?;
+            write_text_atomically(self.history_path, &content).map_err(|_| "historyWriteFailed")?;
+            fingerprint_for_bytes(content.as_bytes())
+        };
+        if cleanup_unused_image_assets_for_history_path(self.history_path, history).is_err() {
+            crate::diagnostics::log_error_initialized("history", "historyImageCleanupDeferred");
+        }
+        Ok(fingerprint)
+    }
 }
 
 pub fn merge_text_history_item(
@@ -1032,65 +1192,21 @@ pub fn replace_text_history_item_result(
     })
 }
 
-pub fn remove_history_item_by_id(
-    history: Vec<HistoryEntry>,
-    id: &str,
-) -> (Vec<HistoryEntry>, bool) {
-    remove_history_item(history, id)
-}
-
-pub fn set_history_item_pinned_from_path(
-    path: &Path,
-    id: &str,
-    is_pinned: bool,
-    max_history_count: usize,
-    max_pinned_items: usize,
-) -> Result<(Vec<HistoryEntry>, bool), PinMutationError> {
-    let history = load_history_from_path(path)?;
-    let result = set_history_item_pinned_result(
-        history,
-        id,
-        is_pinned,
-        current_timestamp_millis(),
-        max_history_count,
-        max_pinned_items,
-    )?;
-    if !result.changed {
-        return Ok((result.history, is_pinned));
-    }
-    persist_history_transaction_for_path(path, &result.history)?;
-    Ok((result.history, is_pinned))
-}
-
-pub fn clear_history_keep_pinned_from_path(path: &Path) -> Result<Vec<HistoryEntry>, String> {
-    let result = clear_history_keep_pinned_result(load_history_from_path(path)?);
-    persist_history_transaction_for_path(path, &result.history)?;
-    Ok(result.history)
-}
-
-fn persist_history_transaction_for_path(
-    path: &Path,
-    history: &[HistoryEntry],
-) -> Result<(), String> {
-    if history.is_empty() {
-        clear_history_from_path(path)
-    } else {
-        persist_history_to_path(path, history)?;
-        cleanup_unused_image_assets_for_history_path(path, history)
-    }
-}
-
-pub fn clear_history_from_path(path: &Path) -> Result<(), String> {
-    if path.exists() {
-        fs::remove_file(path).map_err(|error| error.to_string())?;
-    }
-
-    remove_history_assets_for_history_path(path)
-}
-
 pub fn cleanup_unused_image_assets_for_history_path(
     history_path: &Path,
     history: &[HistoryEntry],
+) -> Result<(), String> {
+    cleanup_unreferenced_image_paths(
+        history_path,
+        history
+            .iter()
+            .filter_map(|item| item.image_path().map(PathBuf::from)),
+    )
+}
+
+pub(crate) fn cleanup_unreferenced_image_paths(
+    history_path: &Path,
+    paths: impl Iterator<Item = PathBuf>,
 ) -> Result<(), String> {
     let image_dir = history_assets_dir_for_history_path(history_path).join("images");
 
@@ -1098,9 +1214,7 @@ pub fn cleanup_unused_image_assets_for_history_path(
         return Ok(());
     }
 
-    let used_paths: HashSet<PathBuf> = history
-        .iter()
-        .filter_map(|item| item.image_path().map(PathBuf::from))
+    let used_paths: HashSet<PathBuf> = paths
         .map(|path| path.canonicalize().unwrap_or(path))
         .collect();
 
@@ -1114,16 +1228,6 @@ pub fn cleanup_unused_image_assets_for_history_path(
         {
             fs::remove_file(path).map_err(|error| error.to_string())?;
         }
-    }
-
-    Ok(())
-}
-
-fn remove_history_assets_for_history_path(history_path: &Path) -> Result<(), String> {
-    let assets_dir = history_assets_dir_for_history_path(history_path);
-
-    if assets_dir.exists() {
-        fs::remove_dir_all(assets_dir).map_err(|error| error.to_string())?;
     }
 
     Ok(())
@@ -1157,10 +1261,6 @@ pub(crate) fn history_path(app_handle: &AppHandle) -> Result<PathBuf, String> {
     Ok(app_config_dir(app_handle)?.join("history.json"))
 }
 
-fn image_assets_dir(app_handle: &AppHandle) -> Result<PathBuf, String> {
-    Ok(history_assets_dir_for_history_path(&history_path(app_handle)?).join("images"))
-}
-
 fn app_config_dir(app_handle: &AppHandle) -> Result<PathBuf, String> {
     if let Some(config_dir) = performance_config_dir_override()? {
         return Ok(config_dir);
@@ -1177,33 +1277,38 @@ fn app_config_dir(app_handle: &AppHandle) -> Result<PathBuf, String> {
         .map_err(|error| error.to_string())
 }
 
-fn image_asset_path(app_handle: &AppHandle, content_hash: &str) -> Result<PathBuf, String> {
-    Ok(image_assets_dir(app_handle)?.join(format!("{content_hash}.png")))
+fn image_asset_path(app_handle: &AppHandle, content_hash: &str) -> PathBuf {
+    app_handle
+        .state::<DesktopStateRepository>()
+        .image_dir()
+        .join(format!("{content_hash}.png"))
 }
 
 fn create_history_entry(
     app_handle: &AppHandle,
-    item: NewHistoryItem,
+    item: &NewHistoryItem,
     copied_at: u64,
     source_app: Option<String>,
 ) -> Result<HistoryEntry, String> {
     let id = history_id(&item.dedupe_key());
 
     match item {
-        NewHistoryItem::Text(text) => {
-            Ok(create_text_entry(text, copied_at, copied_at, source_app, 1))
-        }
+        NewHistoryItem::Text(text) => Ok(create_text_entry(
+            text.clone(),
+            copied_at,
+            copied_at,
+            source_app,
+            1,
+        )),
         NewHistoryItem::Image {
             png_bytes,
             width,
             height,
             content_hash,
         } => {
-            let image_path = image_asset_path(app_handle, &content_hash)?;
-            if let Some(parent) = image_path.parent() {
-                fs::create_dir_all(parent).map_err(|error| error.to_string())?;
-            }
-            fs::write(&image_path, &png_bytes).map_err(|error| error.to_string())?;
+            let image_path = image_asset_path(app_handle, content_hash);
+            write_bytes_atomically(&image_path, png_bytes)
+                .map_err(|_| "historyImageWriteFailed")?;
 
             Ok(HistoryEntry::Image {
                 common: HistoryEntryCommon {
@@ -1217,16 +1322,16 @@ fn create_history_entry(
                     pinned_at: None,
                 },
                 image_path: image_path.to_string_lossy().into_owned(),
-                width,
-                height,
+                width: *width,
+                height: *height,
                 byte_size: png_bytes.len() as u64,
-                content_hash,
+                content_hash: content_hash.clone(),
             })
         }
         NewHistoryItem::Files(file_paths) => Ok(HistoryEntry::Files {
             common: HistoryEntryCommon {
                 id,
-                display_text: files_display_text(&file_paths),
+                display_text: files_display_text(file_paths),
                 first_copied_at: copied_at,
                 last_copied_at: copied_at,
                 source_app,
@@ -1234,7 +1339,7 @@ fn create_history_entry(
                 is_pinned: false,
                 pinned_at: None,
             },
-            file_paths,
+            file_paths: file_paths.clone(),
         }),
     }
 }
@@ -1502,7 +1607,7 @@ pub fn hash_hex(bytes: &[u8]) -> String {
     format!("{digest:x}")
 }
 
-fn current_timestamp_millis() -> u64 {
+pub(crate) fn current_timestamp_millis() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|duration| duration.as_millis() as u64)

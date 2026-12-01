@@ -22,7 +22,7 @@ test("group preview reports rendered natural height to the main controller", asy
   assert.match(commandSource, /"resize_history_preview_window"/);
   assert.match(
     controllerSource,
-    /const previewHeight = getGroupPreviewHeight\(previewHistory\)/,
+    /previewHeight = getGroupPreviewHeight\(items\)/,
   );
   assert.match(
     controllerSource,
@@ -33,7 +33,7 @@ test("group preview reports rendered natural height to the main controller", asy
     /const previewHeight\s*=\s*measuredGroupPreview/,
   );
   const fallbackHeightStart = controllerSource.indexOf(
-    "const previewHeight = getGroupPreviewHeight",
+    "previewHeight = getGroupPreviewHeight",
   );
   const groupShowStart = controllerSource.lastIndexOf(
     "const previewGroup = historyGroups.find",

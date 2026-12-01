@@ -3,6 +3,7 @@ import { getDisplayLocale } from "../utils/language";
 import type { AppTranslations } from "./en";
 
 export const zhCnTranslations = {
+    capture: { paused: "剪贴板记录已暂停", saveFailed: "无法保存采集状态，请从托盘菜单重试。" },
     about: {
       copyDiagnostics: "复制诊断信息",
       copyDiagnosticsError: "复制失败，请打开日志目录后手动反馈。",
@@ -44,6 +45,7 @@ export const zhCnTranslations = {
       searchPlaceholder: "搜索剪贴板历史...",
     },
     history: {
+      readFailed: "无法读取剪贴板历史，请重新打开窗口重试。",
       empty: "等待复制内容...",
       groupAriaLabel: "更早的剪贴板历史",
       groupPreviewKicker: "历史分组",

@@ -49,7 +49,7 @@ test("one pnpm workspace lock governs the application and website", async () => 
   assert.equal(existsSync("site/pnpm-lock.yaml"), false);
 });
 
-test("v0.2.0 product version is synchronized across every source mirror", async () => {
+test("candidate source version and public download metadata stay consistent", async () => {
   const [
     rootPackageSource,
     sitePackageSource,
@@ -73,12 +73,12 @@ test("v0.2.0 product version is synchronized across every source mirror", async 
   const sitePackage = JSON.parse(sitePackageSource);
   const tauri = JSON.parse(tauriSource);
 
-  assert.equal(rootPackage.version, "0.2.0");
+  assert.equal(rootPackage.version, "1.0.0");
   assert.equal(sitePackage.version, rootPackage.version);
-  assert.match(cargoManifest, /^version = "0\.2\.0"$/m);
-  assert.match(cargoLock, /name = "mclip"\r?\nversion = "0\.2\.0"/);
+  assert.match(cargoManifest, /^version = "1\.0\.0"$/m);
+  assert.match(cargoLock, /name = "mclip"\r?\nversion = "1\.0\.0"/);
   assert.equal(tauri.version, "../package.json");
-  assert.match(constants, /DEFAULT_APP_VERSION = "0\.2\.0"/);
+  assert.match(constants, /DEFAULT_APP_VERSION = "1\.0\.0"/);
   assert.match(siteLayout, /softwareVersion: "0\.2\.0"/);
   assert.match(llms, /Current stable version: 0\.2\.0/);
   assert.equal(existsSync("package-lock.json"), false);

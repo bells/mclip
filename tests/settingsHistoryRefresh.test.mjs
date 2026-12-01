@@ -19,14 +19,17 @@ test('mask toggles discard stale in-flight snapshots and refetch latest presenta
     '../constants': {DEFAULT_SETTINGS:initialSettings},
     '../services/ipc/commands': {
       getSettings: async()=>initialSettings,
-      getHistorySnapshot: ()=>new Promise(resolve=>reads.push(resolve)),
+      getVisibleHistoryRevision: async()=>null,
+      queryHistoryPage: ()=>new Promise(resolve=>reads.push(resolve)),
     },
     '../services/ipc/events': {
       listenToHistoryChanged: async callback=>{events.history=callback; return ()=>{};},
+      listenToMainWindowShown: async()=>()=>{},
       listenToSettingsUpdated: async callback=>{events.settings=callback; return ()=>{};},
       listenToSensitiveHistoryRevealFailed: async()=>()=>{},
     },
-    '../utils/history': {filterHistoryItems:x=>x,getVisibleHistoryItems:x=>x,getHistoryGroups:()=>[],splitPinnedHistoryItems:unpinned=>({unpinned})},
+    '../utils/history': {getHistoryGroups:()=>[]},
+    '../utils/historyQuery': {parseHistoryQuery:text=>({text}),toHistoryListItems:page=>page.entries},
     '../utils/searchInteraction': {getSearchQueryAfterHistorySelection:()=>''},
     '../utils/settings': {normalizeSettings:x=>x,requiresHistoryPresentationRefresh:(a,b)=>a.maskSensitiveContent!==b.maskSensitiveContent},
     '../services/performance': {recordFrontendPerformanceAfterPaint:()=>{}},
@@ -34,7 +37,8 @@ test('mask toggles discard stale in-flight snapshots and refetch latest presenta
     '../utils/sensitiveContent': {maskSensitiveHistoryItems:x=>x},
   };
   const exports = {};
-  vm.runInNewContext(compiled,{exports,require:name=>{assert.ok(imports[name],name);return imports[name];},console});
+  const window = {setInterval:()=>0,clearInterval:()=>{}};
+  vm.runInNewContext(compiled,{exports,require:name=>{assert.ok(imports[name],name);return imports[name];},console,window});
   exports.useClipboardDataController({onLikelyClipboardInsert:()=>{}});
   const cleanups = effects.map(effect=>effect());
   await flush();
@@ -48,14 +52,14 @@ test('mask toggles discard stale in-flight snapshots and refetch latest presenta
   assert.equal(reads.length,2,'masking changes retain a single in-flight read');
   reads[1]({revision:1,entries:[{text:'stale unmasked fixture'}]});
   await flush();
-  assert.deepEqual(states[0].value.entries,[],'outdated unmasked result must never be committed');
+  assert.equal(states[0].value,null,'outdated unmasked result must never be committed');
   assert.equal(reads.length,3,'latest masking state gets a fresh request');
   reads[2]({revision:1,entries:[{text:'masked fixture'}]});
   await flush();
-  assert.equal(states[0].value.entries[0].text,'masked fixture');
+  assert.equal(states[0].value.result.entries[0].text,'masked fixture');
   events.settings({...initialSettings,maskSensitiveContent:false});
   cleanups.forEach(cleanup=>cleanup?.());
   reads[3]({revision:2,entries:[{text:'after unmount'}]});
   await flush();
-  assert.equal(states[0].value.entries[0].text,'masked fixture');
+  assert.equal(states[0].value,null,'disposed page request cannot set rows');
 });

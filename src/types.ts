@@ -40,7 +40,7 @@ export type PerformanceMilestoneName =
   | "textTransformComplete";
 
 export type PerformancePageAction =
-  | "openAbout" | "openPreferences" | "openQuickAction"
+  | "openAbout" | "openPreferences" | "openQuickAction" | "mainSearch"
   | "preferencesGeneral" | "preferencesAppearance" | "preferencesHistory"
   | "preferencesPrivacy" | "preferencesTextActions" | "preferencesCli"
   | "preferencesSearch" | "preferencesSave";
@@ -274,6 +274,11 @@ export interface HistoryMutationError {
   code: "historyMutationFailed";
   message: string;
 }
+
+export interface CaptureStatus {
+  paused: boolean;
+  saveFailed: boolean;
+}
 export type HistoryCommandError = PinLimitError | HistoryMutationError;
 export type PinFailureNotice =
   | Omit<PinLimitError, "message">
@@ -332,6 +337,24 @@ export type HistoryListItem = HistoryEntry & {
   renderId: string;
   position: number;
 };
+
+export interface HistoryQuery {
+  text: string;
+  kind?: HistoryKind;
+  pinned?: boolean;
+  offset: number;
+  limit: number;
+  expectedRevision?: number;
+}
+
+export interface HistoryPage {
+  revision: number;
+  entries: Array<HistoryEntry & { position: number }>;
+  totalCount: number;
+  pinnedCount: number;
+  matchedOrdinaryCount: number;
+  nextOffset: number | null;
+}
 
 export type HistoryGroupInfo = {
   endPosition: number;

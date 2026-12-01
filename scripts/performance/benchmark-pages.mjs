@@ -23,8 +23,9 @@ fixture.settings.language="en";
 await writeFile(path.join(fixture.fixtureRoot,"settings.json"),JSON.stringify(fixture.settings));
 const tracePath=path.join(root,"trace.jsonl");
 const environment={MCLIP_PERF_CONFIG_DIR:fixture.fixtureRoot,MCLIP_PERF_FIXTURE_SIZE:String(options.count),MCLIP_PERF_MODE:"1",MCLIP_PERF_TRACE_PATH:tracePath};
-const allowedActions=["about","preferences","preferences-general","preferences-appearance","preferences-save","preferences-history","preferences-privacy","preferences-text-actions","preferences-cli","preferences-search","quick-action"];
-const actions=options.actions ? options.actions.split(",") : allowedActions;
+const defaultActions=["about","preferences","preferences-general","preferences-appearance","preferences-save","preferences-history","preferences-privacy","preferences-text-actions","preferences-cli","preferences-search","quick-action"];
+const allowedActions=[...defaultActions,"main-search"];
+const actions=options.actions ? options.actions.split(",") : defaultActions;
 if (!actions.length || actions.some(action=>!allowedActions.includes(action)) || new Set(actions).size!==actions.length) throw new Error("Invalid page actions");
 const samples=Object.fromEntries(actions.map(action=>[action,[]]));
 const firstUse={};
@@ -47,20 +48,31 @@ function summarize(values) {
 }
 const resourceSeconds=Number(options["resource-seconds"]??0);
 if (!Number.isInteger(resourceSeconds) || resourceSeconds<0 || resourceSeconds>300) throw new Error("Invalid resource interval");
-const resources={scope:"mclip host process only; WebKit helpers are not attributed; fixture disables clipboard watcher",intervalSeconds:resourceSeconds};
+const resources={scope:"mclip process and its descendants by PPID; system WebKit helpers may be outside this tree; fixture disables clipboard watcher",intervalSeconds:resourceSeconds};
 async function hostResource() {
   const {stdout:pid}=await exec("pgrep",["-x","mclip"]);
   if (!/^\d+$/.test(pid.trim())) throw new Error("Resource sampling requires one mclip process");
-  const {stdout}=await exec("ps",["-p",pid.trim(),"-o","time=,rss="]);
-  const [time,rss]=stdout.trim().split(/\s+/);
-  const cpuSeconds=time.split(":").reduce((total,part)=>total*60+Number(part),0);
-  return {wallMs:performance.now(),cpuSeconds,rssKiB:Number(rss)};
+  const {stdout}=await exec("ps",["-ax","-o","pid=,ppid=,time=,rss="]);
+  const processes=stdout.trim().split("\n").map(line=>line.trim().split(/\s+/));
+  const processIds=new Set([pid.trim()]);
+  let previousSize=0;
+  while (processIds.size!==previousSize) {
+    previousSize=processIds.size;
+    for (const [child,parent] of processes) {
+      if (processIds.has(parent)) processIds.add(child);
+    }
+  }
+  const family=processes.filter(([child])=>processIds.has(child));
+  if (!family.length) throw new Error("mclip exited during resource sampling");
+  const cpuSeconds=family.reduce((sum,[,,time])=>sum+time.split(":").reduce((total,part)=>total*60+Number(part),0),0);
+  const rssKiB=family.reduce((sum,[,,,rss])=>sum+Number(rss),0);
+  return {wallMs:performance.now(),cpuSeconds,rssKiB,processes:family.length};
 }
 async function idleResource() {
   const start=await hostResource();
   await new Promise(resolve=>setTimeout(resolve,resourceSeconds*1000));
   const end=await hostResource();
-  return {startRssKiB:start.rssKiB,endRssKiB:end.rssKiB,cpuPercent:(end.cpuSeconds-start.cpuSeconds)/(end.wallMs-start.wallMs)*100000,elapsedMs:end.wallMs-start.wallMs};
+  return {startRssKiB:start.rssKiB,endRssKiB:end.rssKiB,startProcesses:start.processes,endProcesses:end.processes,cpuPercent:(end.cpuSeconds-start.cpuSeconds)/(end.wallMs-start.wallMs)*100000,elapsedMs:end.wallMs-start.wallMs};
 }
 const child=spawnPerformanceApp(options.binary,environment);
 try {
@@ -68,6 +80,10 @@ try {
   if(resourceSeconds) {
     await until(rows=>rows.some(r=>r.clock==="rust"&&r.milestone==="pageProbeReady"&&r.windowLabel==="main"),"mainProbeReady");
     resources.initialHiddenIdle=await idleResource();
+  }
+  if (actions.includes("main-search")) {
+    await exec(options.binary,[],{env:{...process.env,...environment},timeout:5000});
+    await until(rows=>rows.some(r=>r.clock==="rust"&&r.milestone==="historyReady"&&r.windowLabel==="main"),"historyReady");
   }
   const activeStart=resourceSeconds?await hostResource():null;
   for(let round=0;round<1+options.warmups+options.runs;round++) {
@@ -81,7 +97,8 @@ try {
         if(!completion) return null;
         if(completion.outcome!=="success" || completion.windowLabel!==request.windowLabel) throw new Error(`page probe failed: ${action}`);
         const dispatch=rows.find(r=>r.clock==="rust"&&r.milestone==="pageDispatchReady"&&r.interactionId===request.interactionId);
-        return {responseMs:completion.elapsedMs-request.elapsedMs,dispatchMs:dispatch.elapsedMs-request.elapsedMs,snapshotReads:rows.slice(start).filter(r=>r.clock==="rust"&&r.milestone==="historySnapshotRead").length};
+        const frontend=rows.find(r=>r.clock==="frontend"&&r.milestone==="pagePainted"&&r.interactionId===request.interactionId);
+        return {responseMs:completion.elapsedMs-request.elapsedMs,dispatchMs:dispatch.elapsedMs-request.elapsedMs,inputToPaintMs:action==="main-search"?frontend.elapsedMs:undefined,snapshotReads:rows.slice(start).filter(r=>r.clock==="rust"&&r.milestone==="historySnapshotRead").length};
       },action);
       if(round===0) firstUse[action]=metric;
       else if(round>options.warmups) samples[action].push(metric);
@@ -95,7 +112,7 @@ try {
   }
   const report={resources,platform:`${process.platform}-${process.arch}`,fixtureSize:options.count,runs:options.runs,warmups:options.warmups,
     evidence:"native release WebKit, actual React controls, synthetic fixture; request to visible-window double-rAF receipt; system clipboard watcher disabled; no copy/replace/install operations",
-    firstUse,metrics:Object.fromEntries(actions.map(action=>[action,{response:summarize(samples[action].map(r=>r.responseMs)),dispatch:summarize(samples[action].map(r=>r.dispatchMs)),snapshotReads:samples[action].map(r=>r.snapshotReads)}]))};
+    firstUse,metrics:Object.fromEntries(actions.map(action=>[action,{response:summarize(samples[action].map(r=>r.responseMs)),dispatch:summarize(samples[action].map(r=>r.dispatchMs)),inputToPaint:action==="main-search"?summarize(samples[action].map(r=>r.inputToPaintMs)):undefined,snapshotReads:samples[action].map(r=>r.snapshotReads)}]))};
   await writeFile(options.output??path.join(root,"pages.json"),JSON.stringify(report,null,2)+"\n");
   process.stdout.write(JSON.stringify({firstUse,medians:Object.fromEntries(actions.map(a=>[a,report.metrics[a].response.medianMs]))},null,2)+"\n");
 } finally { await stopPerformanceApp(options.binary,child); }

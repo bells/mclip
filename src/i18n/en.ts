@@ -2,6 +2,7 @@ import { APP_NAME } from "../constants";
 import { getDisplayLocale } from "../utils/language";
 
 export const enTranslations = {
+    capture: { paused: "Clipboard capture is paused", saveFailed: "Could not save capture settings. Try again from the tray menu." },
     about: {
       copyDiagnostics: "Copy Diagnostics",
       copyDiagnosticsError: "Copy failed. Open the logs folder and report manually.",
@@ -43,6 +44,7 @@ export const enTranslations = {
       searchPlaceholder: "Search clipboard history...",
     },
     history: {
+      readFailed: "Could not read clipboard history. Reopen the window to try again.",
       empty: "Waiting for copied content...",
       groupAriaLabel: "Older clipboard history",
       groupPreviewKicker: "History Group",

@@ -8,6 +8,7 @@ import {
 } from "@tauri-apps/api/event";
 
 import type {
+  CaptureStatus,
   AppSettings,
   PinFailureNotice,
   HistoryChange,
@@ -232,6 +233,10 @@ export function listenToHistoryPreviewInvalidated(
       handler(event.payload);
     },
   );
+}
+
+export function listenToCaptureStatus(handler: (status: CaptureStatus) => void): Promise<UnlistenFn> {
+  return listen<CaptureStatus>("capture-status-updated", ({ payload }) => handler(payload));
 }
 
 export function listenToSettingsUpdated(

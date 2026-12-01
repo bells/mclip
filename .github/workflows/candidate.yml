@@ -1,0 +1,67 @@
+name: v1.0.0 Candidate Packages
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [v1.0.0]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: candidate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest
+            platform: macos-arm64
+            bundles: app,dmg
+          - runner: windows-2022
+            platform: windows-x64
+            bundles: msi,nsis
+          - runner: ubuntu-24.04
+            platform: linux-x64
+            bundles: deb,appimage
+    runs-on: ${{ matrix.runner }}
+    env:
+      CANDIDATE_PLATFORM: ${{ matrix.platform }}
+      CANDIDATE_BUNDLES: ${{ matrix.bundles }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Install Linux desktop dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libappindicator3-dev librsvg2-dev patchelf libfuse2
+      - run: pnpm install --frozen-lockfile
+      - name: Verify candidate source
+        shell: bash
+        run: |
+          pnpm run check
+          node --test tests/*.test.mjs
+          cargo test --locked --manifest-path src-tauri/Cargo.toml --features sqlite-history
+          cargo clippy --locked --manifest-path src-tauri/Cargo.toml --features sqlite-history --all-targets -- -D warnings
+      - name: Build SQLite candidate
+        shell: bash
+        run: pnpm run tauri:build --features sqlite-history --bundles "$CANDIDATE_BUNDLES"
+      - name: Gather packages, matching CLI and checksums
+        run: node scripts/collect-candidate-assets.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mclip-candidate-${{ matrix.platform }}-${{ github.sha }}
+          path: candidate-assets/
+          if-no-files-found: error

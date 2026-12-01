@@ -7,7 +7,9 @@ import {
   ITEM_PREVIEW_WIDTH,
 } from "../constants";
 import {
+  getHistoryDetail,
   hideHistoryPreviewWindow,
+  queryHistoryPage,
   isPointerOverHistoryPreviewWindow,
   resizeHistoryPreviewWindow,
   showHistoryPreviewWindow,
@@ -26,7 +28,7 @@ import {
   updateHistoryPreviewWindow,
 } from "../services/ipc/events";
 import type { AppSettings, HistoryGroupInfo, HistoryListItem } from "../types";
-import { getHistoryGroupItems } from "../utils/history";
+import { parseHistoryQuery, toHistoryListItems } from "../utils/historyQuery";
 import { createPerformanceInteractionId } from "../services/performance";
 import { ensureAuxiliaryWindowReady } from "../services/auxiliaryWindows";
 import {
@@ -50,7 +52,8 @@ import {
 const PREVIEW_CLOSE_DELAY_MS = 500;
 
 type UseHistoryPreviewControllerArgs = {
-  filteredHistory: HistoryListItem[];
+  visibleHistory: HistoryListItem[];
+  searchQuery: string;
   historyGroups: HistoryGroupInfo[];
   historyRevision: number;
   onMainWindowShown: () => void;
@@ -64,7 +67,6 @@ type UseHistoryPreviewControllerResult = {
   hidePreviewWindow: () => Promise<void>;
   openHistoryGroupPreview: (groupIndex: number, anchorRow: HTMLElement) => void;
   openHistoryItemPreview: (item: HistoryListItem, anchorRow: HTMLElement) => void;
-  previewHistory: HistoryListItem[];
   previewHistoryGroupIndex: number | null;
   previewWindowSide: PreviewWindowSide | null;
   resetSelectionPreviewDismissal: () => void;
@@ -72,7 +74,8 @@ type UseHistoryPreviewControllerResult = {
 };
 
 export function useHistoryPreviewController({
-  filteredHistory,
+  visibleHistory,
+  searchQuery,
   historyGroups,
   historyRevision,
   onMainWindowShown,
@@ -93,28 +96,12 @@ export function useHistoryPreviewController({
   const activePreviewTargetRef = useRef<string | null>(null);
   const onMainWindowShownRef = useRef(onMainWindowShown);
 
-  const previewHistory = useMemo(
-    () => {
-      if (previewHistoryGroupIndex === null) {
-        return [];
-      }
-
-      const previewGroup = historyGroups.find(
-        (group) => group.index === previewHistoryGroupIndex,
-      );
-
-      return previewGroup
-        ? getHistoryGroupItems(filteredHistory, previewGroup)
-        : [];
-    },
-    [filteredHistory, historyGroups, previewHistoryGroupIndex],
-  );
   const previewHistoryItem = useMemo(
     () =>
       previewHistoryItemId === null
         ? null
-        : filteredHistory.find((item) => item.id === previewHistoryItemId) ?? null,
-    [filteredHistory, previewHistoryItemId],
+        : visibleHistory.find((item) => item.id === previewHistoryItemId) ?? null,
+    [visibleHistory, previewHistoryItemId],
   );
 
   function clearScheduledPreviewClose() {
@@ -367,8 +354,18 @@ export function useHistoryPreviewController({
       const request = beginPreviewOpenRequest(previewDismissalStateRef.current);
       const performanceInteractionId = createPerformanceInteractionId("preview");
 
-      void ensureAuxiliaryWindowReady("preview")
-        .then(async () => {
+      let detailItem: HistoryListItem | undefined;
+      void Promise.all([
+        ensureAuxiliaryWindowReady("preview"),
+        getHistoryDetail(previewHistoryItem.id, historyRevision),
+      ]).then(async ([, detail]) => {
+          if (!detail) {
+            if (canCompletePreviewOpenRequest(previewDismissalStateRef.current, request)) {
+              clearPreviewState();
+            }
+            return;
+          }
+          detailItem = { ...detail, position: previewHistoryItem.position, renderId: previewHistoryItem.renderId };
           if (!canCompletePreviewOpenRequest(previewDismissalStateRef.current, request)) {
             return;
           }
@@ -376,7 +373,7 @@ export function useHistoryPreviewController({
             autoPaste: settings.autoPaste,
             appearanceTheme: settings.appearanceTheme,
             historyRevision,
-            item: previewHistoryItem,
+            item: detailItem,
             kind: "item",
             language: settings.language,
             maskSensitiveContent: settings.maskSensitiveContent,
@@ -389,9 +386,10 @@ export function useHistoryPreviewController({
             return;
           }
 
+          if (!detailItem) return;
           const placement = await showHistoryPreviewWindow(
             getItemPreviewAnchorTop(previewAnchorRow.getBoundingClientRect().top),
-            getItemPreviewHeight(previewHistoryItem, settings.textQuickActions),
+            getItemPreviewHeight(detailItem, settings.textQuickActions),
             ITEM_PREVIEW_WIDTH,
             ITEM_PREVIEW_WIDTH,
             performanceInteractionId,
@@ -406,7 +404,10 @@ export function useHistoryPreviewController({
           trackRow(previewAnchorRow, performanceInteractionId);
         })
         .catch((error) => {
-          console.error("显示历史条目预览失败:", error);
+          if (canCompletePreviewOpenRequest(previewDismissalStateRef.current, request)) {
+            clearPreviewState();
+          }
+          if (error !== "historyRevisionStale") console.error("显示历史条目预览失败");
         });
       return stopTracking;
     }
@@ -415,7 +416,7 @@ export function useHistoryPreviewController({
       (group) => group.index === previewHistoryGroupIndex,
     );
 
-    if (!previewAnchorRow || !previewGroup || previewHistory.length === 0) {
+    if (!previewAnchorRow || !previewGroup) {
       cancelPendingPreviewOpenRequests();
       void hideHistoryPreviewWindow().catch((error) => {
         console.error("隐藏历史分组预览失败:", error);
@@ -428,20 +429,34 @@ export function useHistoryPreviewController({
     }
 
     const request = beginPreviewOpenRequest(previewDismissalStateRef.current);
-    const previewHeight = getGroupPreviewHeight(previewHistory);
+    let previewHeight: number | undefined;
     const performanceInteractionId = createPerformanceInteractionId("preview");
 
-    void ensureAuxiliaryWindowReady("preview")
-      .then(async () => {
+    void Promise.all([
+      ensureAuxiliaryWindowReady("preview"),
+      queryHistoryPage({
+        ...parseHistoryQuery(searchQuery),
+        pinned: false,
+        offset: previewGroup.startPosition - 1,
+        limit: previewGroup.endPosition - previewGroup.startPosition + 1,
+        expectedRevision: historyRevision,
+      }),
+    ]).then(async ([, page]) => {
         if (!canCompletePreviewOpenRequest(previewDismissalStateRef.current, request)) {
           return;
         }
+        const items = toHistoryListItems(page);
+        if (items.length === 0) {
+          clearPreviewState();
+          return;
+        }
+        previewHeight = getGroupPreviewHeight(items);
         await updateHistoryPreviewWindow({
           autoPaste: settings.autoPaste,
           appearanceTheme: settings.appearanceTheme,
           group: previewGroup,
           historyRevision,
-          items: previewHistory,
+          items,
           kind: "group",
           language: settings.language,
           maskSensitiveContent: settings.maskSensitiveContent,
@@ -455,6 +470,7 @@ export function useHistoryPreviewController({
           return;
         }
 
+        if (previewHeight === undefined) return;
         const placement = await showHistoryPreviewWindow(
           getGroupPreviewAnchorTop(previewAnchorRow.getBoundingClientRect().top),
           previewHeight,
@@ -472,14 +488,17 @@ export function useHistoryPreviewController({
         trackRow(previewAnchorRow, performanceInteractionId);
       })
       .catch((error) => {
-        console.error("显示历史分组预览失败:", error);
+        if (canCompletePreviewOpenRequest(previewDismissalStateRef.current, request)) {
+          clearPreviewState();
+        }
+        if (error !== "historyRevisionStale") console.error("显示历史分组预览失败");
       });
     return stopTracking;
   }, [
     historyGroups,
     historyRevision,
     previewAnchorRow,
-    previewHistory,
+    searchQuery,
     previewHistoryItem,
     previewHistoryGroupIndex,
     settings.appearanceTheme,
@@ -538,7 +557,6 @@ export function useHistoryPreviewController({
     hidePreviewWindow: hideHistoryPreviewWindow,
     openHistoryGroupPreview,
     openHistoryItemPreview,
-    previewHistory,
     previewHistoryGroupIndex,
     previewWindowSide,
     resetSelectionPreviewDismissal,
