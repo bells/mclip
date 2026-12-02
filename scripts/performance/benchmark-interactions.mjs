@@ -25,6 +25,7 @@ function parseArguments(argv) {
       case "--runs": options.runs = Number(value); index += 1; break;
       case "--warmups": options.warmups = Number(value); index += 1; break;
       case "--verify-external-image-delete": options.verifyExternalImageDelete = true; break;
+      case "--verify-group-page": options.verifyGroupPage = true; break;
       default: break;
     }
   }
@@ -246,6 +247,7 @@ const performanceEnvironment = {
 const child = spawnPerformanceApp(options.binary, performanceEnvironment);
 let appOwnerPid = null;
 let externalImageDeletionMs;
+let groupPageWindowHeight;
 
 const samples = {
   fileDetailShellMs: [],
@@ -274,6 +276,10 @@ try {
   );
   const startupLauncherError = await startupLauncher;
   if (startupLauncherError) throw startupLauncherError;
+  if (!(await findWindow(helper, null, "mclip"))) {
+    // The first show can occur before the WebView is ready to retain focus.
+    await triggerSingleInstance(options.binary);
+  }
   let mainWindow = await waitForWindow(helper, null, "mclip", true);
   appOwnerPid = mainWindow.ownerPid;
   const total = options.warmups + options.runs;
@@ -344,6 +350,23 @@ try {
     }
     process.stderr.write(`interaction run ${index + 1}/${total}\n`);
   }
+  if (options.verifyGroupPage) {
+    await moveToMainHeader(helper, await waitForWindow(helper, appOwnerPid, "mclip", true));
+    await runInteraction({
+      completionMilestones: ["mainPainted"],
+      requestMilestone: "mainShowRequest",
+      tracePath,
+      trigger: () => triggerSingleInstance(options.binary),
+      windowLabel: "main",
+    });
+    await helperCommand(helper, "arrows", "down", String(fixture.settings.mainWindowItemCount + 1));
+    const group = await waitForWindow(helper, appOwnerPid, "mclip preview", true);
+    if (group.height < 280) throw new Error("expected the paged history group window");
+    const main = await waitForWindow(helper, appOwnerPid, "mclip", true);
+    await helperCommand(helper, "arrows", group.x > main.x ? "right" : "left", "1");
+    await waitForWindow(helper, appOwnerPid, "mclip preview detail", true);
+    groupPageWindowHeight = group.height;
+  }
 } finally {
   await stopPerformanceApp(options.binary, child);
 }
@@ -363,6 +386,7 @@ const report = {
   fixtureSize: options.count,
   measuredRuns: options.runs,
   externalImageDeletionMs,
+  groupPageWindowHeight,
   metrics,
   platform: `${platform()}-${process.arch}`,
   warmupRuns: options.warmups,

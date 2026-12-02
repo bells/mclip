@@ -54,7 +54,7 @@ func postMouse(_ type: CGEventType, x: Double, y: Double) {
 
 let arguments = Array(CommandLine.arguments.dropFirst())
 guard let command = arguments.first else {
-    fputs("expected windows, move, click, or escape\n", stderr)
+    fputs("expected windows, move, click, escape, or arrows\n", stderr)
     exit(2)
 }
 
@@ -86,6 +86,21 @@ case "escape":
         .post(tap: .cghidEventTap)
     CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: false)?
         .post(tap: .cghidEventTap)
+case "arrows":
+    let keys: [String: CGKeyCode] = ["down": 125, "left": 123, "right": 124]
+    guard let direction = arguments[safe: 1], let keyCode = keys[direction],
+          let repetition = arguments[safe: 2].flatMap(Int.init),
+          (1...30).contains(repetition) else {
+        fputs("arrows requires a recognized direction and repeat count\n", stderr)
+        exit(2)
+    }
+    for _ in 0..<repetition {
+        CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: true)?
+            .post(tap: .cghidEventTap)
+        CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: false)?
+            .post(tap: .cghidEventTap)
+        usleep(100_000)
+    }
 default:
     fputs("unknown command: \(command)\n", stderr)
     exit(2)

@@ -1,24 +1,36 @@
 # mclip v1.0.0 候选包与原生验收
 
-记录日期 2026-11-30。源码候选和本地构建版本为 1.0.0。官网公开下载及结构化数据指向已发布的 v0.2.0。正式发布的 tag、正式下载资产、公开文案及结构化版本由发布授权控制。
+最后更新于 2026-12-02。候选版本为 1.0.0，公开稳定版为 v0.2.0。本轮验收 ad-hoc／未签名候选。正式发布的 tag、下载资产和官网版本由发布授权控制。
+
+## 当前候选下载
+
+流水线 `46886908380` 的三个作业均成功，提交为 `a8c2d7c64be5131d0e78c7cbefd363cbbfbfb561`。本机核验三份归档的 GitHub SHA-256、三个 `build.json` 和八个制品文件的 SHA-256。三个 runner 实际执行独立 CLI，版本均为 1.0.0。[构建详情](https://github.com/bells/mclip/actions/runs/46886908380)
+
+| 平台 | 安装包及 CLI | Actions 下载 |
+| --- | --- | --- |
+| macOS ARM64 | DMG、`mclip-cli-darwin-arm64` | [macOS](https://github.com/bells/mclip/actions/runs/46886908380/artifacts/15609285931) |
+| Windows x64 | MSI、NSIS EXE、`mclip-cli-windows-x64.exe` | [Windows](https://github.com/bells/mclip/actions/runs/46886908380/artifacts/15606258784) |
+| Linux x86_64 | DEB、AppImage、`mclip-cli-linux-x64` | [Linux](https://github.com/bells/mclip/actions/runs/46886908380/artifacts/15606248210) |
+
+Windows MSI 模板为 `x64;0`，独立 CLI 为 PE32+ x64。NSIS 安装器启动器和独立 CLI 均无 PE 签名目录。Linux DEB 声明 `1.0.0` 与 `amd64`，内置 CLI 与独立 CLI 字节相同。AppImage 为 x86-64 type 2。
 
 ## 当前验收矩阵
 
 | 平台／会话 | 已有证据 | 待验场景 |
 | --- | --- | --- |
-| macOS ARM64，27.2.1（26B131） | 本地 1.0.0 DMG、CLI、SHA-256、ad-hoc 签名、原生 WebKit 的隔离历史启动与搜索 | Developer ID／公证、下载安装及升级、三种图标、托盘按钮与快捷键、混合缩放、文件回填、真实暂停、自启 |
-| Windows x64 | SQLite 候选全部 Rust 目标交叉检查 | MSI/NSIS 安装、WebView2、真实 x64／模拟状态、托盘与混合 DPI、文件粘贴、代码签名／SmartScreen、升级和占用错误 |
-| Linux x86_64 X11／XWayland | 构建流程已配置 | DEB/AppImage、原生托盘入口、文件／图片／文本、CLI 退出后所有权、暂停与恢复、自启及多屏 |
+| macOS ARM64，27.2.1（26B131） | 同批 DMG 只读挂载、ad-hoc 签名完整性、隔离全新启动、v0.2.0 升级及两条回退路径、原生 WebKit 窗口烟测、托盘左键开关、全局快捷键、右键暂停与重启恢复 | Developer ID／公证、三种图标、混合缩放、文件回填、真实剪贴板采集暂停、自启 |
+| Windows x64 | 原生 CI 与 SQLite 候选构建通过，MSI、NSIS 与 CLI SHA-256 已核对 | Watson 验收安装升级、WebView2、真实 x64／模拟状态、托盘与混合 DPI、文件粘贴、SmartScreen、自启及失败恢复 |
+| Linux x86_64 X11／XWayland | 原生 CI 与 SQLite 候选构建通过，DEB、AppImage 与 CLI SHA-256 已核对 | Watson 验收 DEB/AppImage 安装升级、托盘、三种剪贴板类型、CLI 退出后所有权、暂停与恢复、自启及多屏 |
 | Linux x86_64 Wayland | 纯 Wayland 来源排除不可用的已有产品约束仍适用 | 指定 compositor 名称和版本，分别记录三个剪贴板类型、托盘、全局唤起、暂停、自动粘贴、CLI 与自启 |
 
-macOS 原生样本使用合成历史配置，禁用真实采集及自启副作用。Windows 交叉编译与 Linux 构建流程属于源码与制品证据。DevID、公证和 Windows 代码签名需由负责人提供权限或确认签名范围。
+macOS 原生样本使用合成历史配置，真实采集和自动登录启动留待设备验证。Windows 和 Linux 的 CI 在对应系统 runner 上验证源码和打包。Windows 代码签名、macOS Developer ID 和公证属于正式发布门禁。
 
 ## 数据升级和回退
 
 1. 停止旧桌面与正在写入的旧 CLI。备份旧配置中的 `history.json`、`settings.json`、`history-assets/`。SQLite 候选按原样保留旧库与旧图片，默认目录新建 `history-v1/`。
 2. 候选桌面与同版本 CLI 共用迁移激活。首次打开失败可先修复原配置后重试。缺失图片会保留对应记录并显示降级。迁移成功后，显式旧 JSON 路径与 SQLite 默认库的写入独立。
 3. 回退前关闭桌面和写入进程，备份完整 `history-v1/` 与设置。回到升级前状态时使用原备份。需要保留升级后新增记录时，先在隔离的、尚不存在的目录使用 SQLite 版 `mclip-cli export-v02 --directory PATH`，运行旧版 `mclip-cli --history-path PATH/history.json list --json` 验证导出。导出记录的图片采用绝对路径，整目录移动时需同步重写引用。旧应用按自己的容量规则裁剪。
-4. 两个恢复路径都在临时数据中执行。真实发行版安装后恢复还须做三平台演练。
+4. 2026-12-02 已用公开 v0.2.0 和正式构建配置的 macOS 候选 DMG，在临时安装位置完成两条恢复路径。Windows 与 Linux 仍须使用各自的安装包演练。
 
 ## 软件构建
 
@@ -30,3 +42,67 @@ macOS 原生样本使用合成历史配置，禁用真实采集及自启副作�
 - 本地 macOS ARM64 `45a23fe` 候选 DMG SHA-256 为 `d53219aaacb9da057f156672cad3b2bb77d394f2b94d26db8c0283f6f56d0fb7`。内置和独立 CLI 均为 1.0.0；独立 CLI SHA-256 为 `e8b7543479b7a69b78923eb8d2bd726a6d2424af19034e118bb180717c59921a`。
 - 只读挂载 DMG 后复制 app 到临时目录，签名完整性核验通过。以隔离的 200 条合成历史启动真实 app，验证主窗口、文本／文件／图片独立预览、图片查看器，以及 CLI 删图后的 viewer 关闭。[单次原生记录](../../../performance/v1.0.0-candidate-macos-smoke.json)
 - GitHub Actions 在现有开发分支生成候选制品。[首轮构建](https://github.com/bells/mclip/actions/runs/46651256656)
+- macOS 的 Gatekeeper 执行评估拒绝当前 ad-hoc app，本机当前可用代码签名身份数为 0。键盘分页分组与独立详情通过隔离候选烟测。复跑开发分支见 [候选构建 46653398021](https://github.com/bells/mclip/actions/runs/46653398021)。
+
+## 首批同一提交的候选下载
+
+候选流水线 `46653398021` 的三平台作业均通过。三个下载的制品清单使用同一源提交 `3a718487a6a6306833c1c698fddbd47ed07a9407` 和 `sqlite-history`。打包时在对应 runner 上运行独立 CLI，均确认版本 `1.0.0`。[构建详情](https://github.com/bells/mclip/actions/runs/46653398021)
+
+2026-12-02 本地逐一复核 `build.json` 和全部 8 个文件的 SHA-256。三个目录均与上述提交、平台、版本和存储配置一致。
+
+| 平台 | 包与独立 CLI | Actions 下载 |
+| --- | --- | --- |
+| macOS ARM64 | `mclip_1.0.0_aarch64.dmg`、`mclip-cli-darwin-arm64` | [macOS](https://github.com/bells/mclip/actions/runs/46653398021/artifacts/15493535405) |
+| Windows x64 | `mclip_1.0.0_x64_en-US.msi`、`mclip_1.0.0_x64-setup.exe`、`mclip-cli-windows-x64.exe` | [Windows](https://github.com/bells/mclip/actions/runs/46653398021/artifacts/15490453028) |
+| Linux x86_64 | `mclip_1.0.0_amd64.deb`、`mclip_1.0.0_amd64.AppImage`、`mclip-cli-linux-x64` | [Linux](https://github.com/bells/mclip/actions/runs/46653398021/artifacts/15491348273) |
+
+Linux DEB 元数据为 `mclip` `1.0.0` `amd64`，包内 CLI 和独立 CLI 的 SHA-256 相同。AppImage 头部为 x86-64 type 2。Windows MSI 模板为 `x64;0`，NSIS 包为 PE32 启动器，独立 CLI 为 PE32+ x64。
+
+## 2026-12-02 macOS 同批候选原生验收
+
+- 在 macOS ARM64 27.2.1（26B131）核验同批 DMG 及独立 CLI，SHA-256 分别为 `252c0257a2d4ec6edad0f2a8a48f51298f0d0a19ff3c968c5eebe3e0db17fa32` 和 `41d9c1c754825b62bd7c43c76630c44c2662f3fa8d091bd620ff525a1adb1dc7`。DMG 内部校验、只读挂载和 `codesign --verify --deep --strict` 通过。桌面及内置 CLI 为 ARM64 1.0.0，独立 CLI 运行版本为 1.0.0。签名为 ad-hoc，Gatekeeper 执行评估返回 3（`rejected`）。
+- 把实际 DMG 内的 app 复制到临时目录。在空配置上，桌面托盘与主 WebView 就绪，SQLite 历史初始为 0 条。公开 v0.2.0 DMG 的 SHA-256 与 GitHub Release 一致，旧版桌面和 CLI 在原安装位置读入 25 条合成数据。
+- 关闭旧版，替换临时安装位置的 app 后，候选桌面启动时迁移 25 个原 ID、1 条置顶和 8 个图片引用。通过候选 CLI 新增 1 条并导出。旧 JSON、设置和旧图片字节均保持原样。重新装回 v0.2.0 后，旧桌面和 CLI 分别读回原备份的 25 条和导出目录的 26 条，导出图片仍可读取。
+- 用同批 DMG 内的桌面和 CLI，在 200 条合成历史上复验主窗口、三种详情、图片查看器及独立分组详情。键盘打开了 466 pt 的分页分组。CLI 删除正在查看的图片后，自动化在 467 ms 观察到图片查看器关闭。这是单次原生功能烟测。
+- 原生托盘左键可唤起主窗口，完整的 `Command+Shift+V` 系统按键序列可隐藏及再次唤起。右键菜单可暂停，重启后显示继续入口，继续操作也写入持久化状态。
+- 测试使用隔离配置，系统级应用目录、真实剪贴板和登录启动项未参与演练。升级脚本以规范化后的路径检查图片资产归属，兼容同一临时路径的 `/var` 与 `/private/var` 表示。
+
+## 2026-12-02 托盘修复及候选重跑
+
+首批候选在 macOS 上可复现菜单栏左键关窗后立即重开。临时诊断构建确认，AppKit 在托盘回调收到鼠标按下前发出主窗口失焦，失焦回调先隐藏窗口，鼠标释放回调再将其打开。
+
+修复仅在 macOS 检测左键按住 mclip 的菜单栏按钮时保留窗口，由原有释放回调完成开关。`pnpm run check`、SQLite 测试和 clippy 通过。修复提交 `a8c2d7c64be5131d0e78c7cbefd363cbbfbfb561` 已推送到开发分支。[三平台候选流水线](https://github.com/bells/mclip/actions/runs/46886908380)
+
+从该提交本机生成的 ad-hoc DMG 已通过内部校验、只读挂载、代码签名完整性和 1.0.0 CLI 校验。DMG SHA-256 为 `2f1bb21f545ec10e84aa8b74ce6d46c1ec386355ecd276550ec5a16d5414cf30`。从 DMG 取出的 app 复跑空配置、25 条升级、25／26 条回退、托盘关闭与暂停恢复，结果通过。另复验原生图片查看器置顶与 9 个 CLI 写入并发执行。[并发验证](../make-history-writes-reliable/verification.md)
+
+同一流水线的 macOS DMG SHA-256 为 `d7b5157c0152b38a2b8d70c6891a5e1e47b2bf18de6b3349c2a67483ec3f8887`。只读挂载后检查桌面和内置 CLI 均为 ARM64 1.0.0，独立 CLI 也为 1.0.0，ad-hoc 签名完整性校验通过，Gatekeeper 执行评估仍返回 `rejected`。使用此 DMG 的空配置启动、升级回退、托盘开关、`Command+Shift+V` 开关、暂停重启、并发置顶和 CLI 写入再次通过。单次 200 条合成历史烟测中，键盘打开 466 pt 分页分组及独立详情，外部 CLI 删图后在约 915 ms 观察到查看器关闭。
+
+## Windows 与 Linux 原生验收交接
+
+Watson 于 2026-12-01 确认由自己执行 Windows 与 Linux 原生验收。本轮使用 ad-hoc／未签名候选，单独记录系统信任提示。用当前候选的平台制品，核对 `build.json`、SHA-256 与 `mclip-cli --version`（1.0.0）。
+
+Windows 在解压的目录中用 PowerShell 校验全部制品并运行 CLI。
+
+```powershell
+Get-ChildItem *.sha256 | ForEach-Object {
+    $expected, $name = (Get-Content -Raw $_.FullName).Trim() -split '\s+', 2
+    if ((Get-FileHash -Algorithm SHA256 -LiteralPath $name).Hash -ne $expected) {
+        throw "SHA-256 mismatch for $name"
+    }
+}
+.\mclip-cli-windows-x64.exe --version
+```
+
+Linux 在解压的目录中校验文件，然后给独立 CLI 与 AppImage 添加执行权限。
+
+```sh
+sha256sum -c -- ./*.sha256 &&
+  chmod +x mclip-cli-linux-x64 mclip_1.0.0_amd64.AppImage &&
+  ./mclip-cli-linux-x64 --version
+```
+
+1. 在测试账户用 v0.2.0 准备合成文本、图片、文件和置顶记录。退出旧桌面及 CLI 写入，备份旧历史、设置和图片，再用候选升级复验。确认源文件保留，候选新增内容可导出给 v0.2.0。
+2. Windows 验收 MSI 和 EXE、WebView2、托盘按钮及全局唤起、跨屏混合 DPI、三种内容回填、自启与 SmartScreen。记录系统架构。若使用 ARM64 上的 x64 模拟，单独记下这一条件。
+3. Linux 验收 DEB 与 AppImage，记录桌面、会话类型与 Wayland compositor。检查托盘打开入口、三种内容、CLI 进程退出后粘贴、全局唤起、自启和预览定位。
+4. 两端复验暂停后重启仍保持、期间复制不入库、恢复后第一次新变化可采集、手动使用已有历史仍可用。窗口可见时用同候选 CLI 插入记录并删除正在查看的图片，确认桌面更新。搜索用两字中文、标识符中段、置顶和类型筛选。
+5. 回传平台、版本、会话、包类型、构建 SHA 和通过／失败场景。内容及路径使用合成值。

@@ -62,5 +62,10 @@
   },
   "platform": "darwin-arm64",
   "warmupRuns": 0,
-  "sourceCommit": "45a23fea0d6630edf03932542427f4b1135836d7"
+  "sourceCommit": "45a23fea0d6630edf03932542427f4b1135836d7",
+  "groupPageSmoke": {
+    "groupPageWindowHeight": 430,
+    "fixtureSize": 200,
+    "measuredRuns": 1
+  }
 }

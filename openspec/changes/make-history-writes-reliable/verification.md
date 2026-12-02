@@ -65,3 +65,15 @@
 2026-12-01 从 GitHub Release 下载 v0.2.0 macOS ARM64 CLI 并验证同版 SHA-256。旧 CLI 在隔离目录读取旧备份 200 条。v1.0.0 导入后增加 1 条，再导出；旧 CLI 读回全部 201 个 ID、66 个可访问的图片引用，新记录可读，原 JSON 字节不变。macOS 只读目标目录回归证明恢复写权限后可重试，无需改动旧文件。
 
 Linux 首轮并发测试有写入在 2 秒内未取得锁并返回 `historyBusy`。测试现核对首批所有成功提交与读回完全一致，同时逐项重试明确被锁拒绝的调用；忙超时测试仍独立存在。
+
+## 2026-12-01 三平台构建与迁移恢复
+
+- 同一提交 `3a718487a6a6306833c1c698fddbd47ed07a9407` 的 macOS ARM64、Windows x64、Linux x86_64 候选构建全部通过。三个原生 runner 均执行默认和 `sqlite-history` 的 Rust 测试及 clippy。Windows runner 的文件占用回归打开禁止替换的读句柄，确认原文件可读、释放后重试成功。macOS 和 Linux runner 验证候选目录解除只读后迁移成功。[候选流水线](https://github.com/bells/mclip/actions/runs/46653398021)
+- macOS ARM64 `45a23fe` 候选使用 10,000 条混合压力样本。迁移 WAL 写到 362,592 bytes 时对 CLI 发出 SIGKILL。重试前的数据库版本仍为 0，历史表未激活，旧 JSON 字节不变。重跑后 10,000 个 ID 全部恢复，`PRAGMA integrity_check` 返回 `ok`。此项属于故障注入，支持容量仍为 1,000 条普通历史。
+- 空间耗尽通过 SQLite `max_page_count` 注入，损坏 JSON 和缺失图片通过合成样本复验。系统安装升级及双端实际并写仍按 [原生验收矩阵](../prepare-v1-0-0-release/verification.md) 跟踪。
+
+2026-12-02 使用公开 macOS v0.2.0 和提交 `3a71848` 的同批候选 DMG，在临时安装位置完成隔离升级及回退。桌面首次启动迁移 25 条历史，保留所有 ID、1 条置顶和 8 个图片引用，旧历史、设置和图片字节保持原样。候选 CLI 新增 1 条后，旧桌面和 CLI 在原备份与新版导出中分别读回 25 和 26 条。[macOS 升级记录](../prepare-v1-0-0-release/verification.md#2026-12-02-macos-同批候选原生验收)
+
+同日在 macOS ARM64 `a8c2d7c` 本机 DMG 上验证桌面与 CLI 并写。临时 SQLite 写事务建立同步点，在候选的原生图片查看器点击置顶，同时启动 9 个 CLI 写进程。释放写事务后，桌面置顶和 9 个 CLI 调用均提交，8 条新增内容全部保留，重复内容仍用原 ID。补写一条后验证保留上限为 20 条普通记录，另有 1 条置顶。验收使用合成历史，剪贴板监听关闭。
+
+同一提交的 Actions DMG 通过相同并写测试和隔离升级、两条回退路径。三平台均已生成 SQLite 候选，目前继续等待 Windows、Linux 的安装升级和真实剪贴板验收，再决定是否在正式发布中启用 SQLite。[当前候选](../prepare-v1-0-0-release/verification.md#当前候选下载)

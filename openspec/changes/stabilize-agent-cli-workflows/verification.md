@@ -13,3 +13,5 @@ printf '%s\n' "$formatted"
 ```
 
 如果明确需要写回，可将最后一行替换为 `printf '%s' "$formatted" | mclip-cli copy --stdin`。开启采集的桌面端可能记录这次剪贴板写入。
+
+2026-12-01 三平台候选的 CLI 集成门禁通过，打包步骤在每个平台实际运行 `mclip-cli --version` 得到 `1.0.0`。Linux 上 CLI 退出后的剪贴板所有权和可粘贴时长继续随原生会话验收。[同一提交的候选与验收步骤](../prepare-v1-0-0-release/verification.md)
