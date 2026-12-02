@@ -331,6 +331,29 @@ struct ScreenPlacementBounds {
 }
 
 #[cfg(target_os = "macos")]
+pub(crate) fn is_left_mouse_press_on_macos_tray<R: Runtime>(
+    window: &tauri::Window<R>,
+    tray: &TrayIcon<R>,
+) -> bool {
+    if NSEvent::pressedMouseButtons() & 1 == 0 {
+        return false;
+    }
+    let (Ok(cursor), Ok(Some(rect))) = (window.cursor_position(), tray.rect()) else {
+        return false;
+    };
+    let position = rect.position.to_physical::<f64>(1.0);
+    let size = rect.size.to_physical::<f64>(1.0);
+    is_physical_point_in_rect(
+        cursor.x,
+        cursor.y,
+        position.x,
+        position.y,
+        size.width,
+        size.height,
+    )
+}
+
+#[cfg(target_os = "macos")]
 pub fn macos_tray_window_anchor<R: Runtime>(
     tray: &TrayIcon<R>,
     event_position: PhysicalPosition<f64>,

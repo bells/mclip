@@ -80,8 +80,6 @@ use crate::settings::{
 };
 use crate::source_app::get_source_app_detection_status;
 use crate::text_transform::{get_applicable_text_transform_actions, transform_text};
-#[cfg(target_os = "macos")]
-use crate::window::macos_tray_window_anchor;
 use crate::window::{
     adjust_window_height, adjust_window_height_to_content, close_image_viewer,
     configure_main_window, get_history_preview_pointer_position,
@@ -93,6 +91,8 @@ use crate::window::{
     toggle_image_viewer_maximize, toggle_main_window, TrayWindowAnchor, WindowPlacement,
     IMAGE_VIEWER_WINDOW_LABEL,
 };
+#[cfg(target_os = "macos")]
+use crate::window::{is_left_mouse_press_on_macos_tray, macos_tray_window_anchor};
 
 const SHOW_GUARD_MS: u64 = 450;
 const TOGGLE_WINDOW_SHORTCUT: &str = "CommandOrControl+Shift+V";
@@ -868,6 +868,16 @@ pub fn run() {
                             image_viewer_visible,
                         )
                     {
+                        // AppKit can report focus loss before the tray receives mouseDown.
+                        // Keep the window visible until the tray's mouseUp toggles it.
+                        #[cfg(target_os = "macos")]
+                        if window
+                            .app_handle()
+                            .tray_by_id(TRAY_ICON_ID)
+                            .is_some_and(|tray| is_left_mouse_press_on_macos_tray(window, &tray))
+                        {
+                            return;
+                        }
                         let _ = hide_main_window(window.app_handle());
                     }
                 }
