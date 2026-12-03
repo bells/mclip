@@ -51,6 +51,7 @@ export function normalizeSettings(settings: AppSettings): AppSettings {
     ...DEFAULT_SETTINGS,
     ...settings,
     autoCheckUpdates: settings.autoCheckUpdates === true,
+    windowShortcut: settings.windowShortcut || DEFAULT_SETTINGS.windowShortcut,
     enabledHistoryTypes,
     language: APP_LANGUAGES.includes(settings.language)
       ? settings.language

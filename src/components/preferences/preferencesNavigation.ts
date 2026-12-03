@@ -93,11 +93,12 @@ const DESTINATION_DEFINITIONS: readonly DestinationDefinition[] = [
 const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
   setting("history.pin-limit", "history", "maxPinnedItemsLabel", "maxPinnedItemsDescription", ["pin", "置顶", "ピン留め"]),
   setting("general.language", "appearance", "languageLabel", "languageDescription", ["locale", "语言", "language", "言語"]),
+  setting("general.window-shortcut", "general", "windowShortcutLabel", "windowShortcutDescription", ["hotkey", "快捷键", "ショートカット"]),
   setting("general.launch-at-login", "general", "launchAtLoginLabel", "launchAtLoginDescription", ["startup", "login"]),
   setting("general.auto-paste", "general", "autoPasteLabel", "autoPasteDescription", ["paste", "accessibility"]),
   setting("general.auto-check-updates", "general", "autoCheckUpdatesLabel", "autoCheckUpdatesDescription", ["update", "更新", "アップデート"]),
   setting("general.check-updates", "general", "updateCheck", "updateCheckDescription", ["update", "更新", "アップデート"]),
-  setting("general.desktop-capabilities", "general", "desktopCapabilitiesGroupLabel", "desktopCapabilitiesDescription", ["linux", "wayland", "x11", "tray", "shortcut"]),
+  setting("general.desktop-capabilities", "general", "desktopCapabilitiesGroupLabel", "desktopCapabilitiesDescription", ["linux", "wayland", "x11", "tray"]),
   setting("appearance.theme", "appearance", "appearanceThemeLabel", "appearanceThemeDescription", ["light", "dark", "system", "主题", "theme", "テーマ"]),
   setting("appearance.menu-bar-icon", "appearance", "menuBarIconStyleLabel", "menuBarIconStyleDescription", ["tray", "status bar"]),
   setting("appearance.brand", "appearance", "showMainWindowBrandLabel", "showMainWindowBrandDescription", ["logo", "brand"]),

@@ -35,6 +35,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   },
   language: "system",
   launchAtLogin: false,
+  windowShortcut: "CommandOrControl+Shift+V",
   maxHistoryCount: 200,
   maxPinnedItems: DEFAULT_MAX_PINNED_ITEMS,
   menuBarIconStyle: "light",

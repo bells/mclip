@@ -29,7 +29,7 @@
 ### 主要功能
 
 - 托盘常驻，点击托盘图标显示或隐藏主窗口。
-- 全局快捷键 `CommandOrControl+Shift+V` 唤起或隐藏主窗口。
+- 全局快捷键默认 `CommandOrControl+Shift+V`，用于显示或隐藏主窗口，可在「偏好设置 → 行为」更改或恢复默认。
 - 支持文本、图片、文件三类剪贴板历史；文件历史可回填为系统文件列表，方便继续粘贴文件本身。
 - 历史记录本地保存，重复内容会合并并移动到最前。
 - 支持将常用文本、图片和文件置顶；置顶记录固定显示在普通历史之前，不占用主窗口或历史分组条数，并且不会被自动历史裁剪删除。置顶上限默认 10 条，可在历史设置中调整为 5–20；降低上限保留已有置顶。主列表置顶显示图标，普通项从 1 编号。非输入状态下数字键 1–9/0 选择前十条普通项。
@@ -248,7 +248,7 @@ These performance results come from an Apple M2 macOS release build with an anon
 ### Features
 
 - Runs from the tray or menu bar.
-- Toggle the main window with `CommandOrControl+Shift+V`.
+- Toggle the main window with `CommandOrControl+Shift+V` by default. Change or reset the shortcut in Preferences → Behavior.
 - Saves text, image, and file clipboard history. File history is restored as a system file list, so files can be pasted again as files.
 - Keeps history locally, deduplicates repeated content, and moves reused items to the top.
 - Pins frequently reused text, images, or files ahead of ordinary history. Pins do not consume main/archive counts and are protected from automatic retention; the admission limit defaults to 10 and is configurable from 5 to 20. Lowering it preserves existing pins. Pin icons replace pinned row numbers; ordinary rows start at 1. Outside text input, digits 1–9/0 select the first ten ordinary rows.

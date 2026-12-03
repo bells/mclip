@@ -9,11 +9,13 @@ use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_autostart::ManagerExt;
 
 use crate::desktop_state::DesktopStateRepository;
+use crate::diagnostics::log_error;
 use crate::history::{trim_history_to_max, HistoryKind};
 use crate::performance::performance_config_dir_override;
 use crate::storage::write_text_atomically;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 use crate::storage::write_text_atomically_if_changed;
+use crate::window_shortcut::{parse_window_shortcut, WindowShortcutState, DEFAULT_WINDOW_SHORTCUT};
 
 pub const DEFAULT_MAX_PINNED_ITEMS: usize = 10;
 pub const MIN_MAX_PINNED_ITEMS: usize = 5;
@@ -105,6 +107,8 @@ pub struct AppSettings {
     #[serde(default)]
     pub auto_paste: bool,
     pub launch_at_login: bool,
+    #[serde(default = "default_window_shortcut")]
+    pub window_shortcut: String,
     #[serde(default = "default_language")]
     pub language: AppLanguage,
     pub max_history_count: u32,
@@ -166,6 +170,7 @@ impl Default for AppSettings {
             auto_check_updates: false,
             auto_paste: false,
             launch_at_login: false,
+            window_shortcut: default_window_shortcut(),
             language: default_language(),
             max_history_count: DEFAULT_MAX_HISTORY_COUNT,
             max_pinned_items: DEFAULT_MAX_PINNED_ITEMS,
@@ -185,6 +190,9 @@ impl Default for AppSettings {
 
 impl AppSettings {
     pub fn sanitize(mut self) -> Self {
+        if parse_window_shortcut(&self.window_shortcut).is_none() {
+            self.window_shortcut = default_window_shortcut();
+        }
         self.max_pinned_items = self
             .max_pinned_items
             .clamp(MIN_MAX_PINNED_ITEMS, MAX_MAX_PINNED_ITEMS);
@@ -201,6 +209,10 @@ impl AppSettings {
             normalize_ignored_source_app_ids(std::mem::take(&mut self.ignored_source_app_ids));
         self
     }
+}
+
+fn default_window_shortcut() -> String {
+    DEFAULT_WINDOW_SHORTCUT.to_string()
 }
 
 fn default_max_pinned_items() -> usize {
@@ -349,7 +361,42 @@ pub async fn get_settings(app_handle: AppHandle) -> Result<AppSettings, String> 
 }
 
 pub fn save_settings(app_handle: AppHandle, settings: AppSettings) -> Result<AppSettings, String> {
-    persist_settings(&app_handle, settings)
+    let next_shortcut = parse_window_shortcut(&settings.window_shortcut)
+        .ok_or_else(|| "invalidWindowShortcut".to_string())?;
+    let binding = app_handle.state::<WindowShortcutState>();
+    let _save_guard = binding
+        .settings_write
+        .lock()
+        .map_err(|_| "settingsUnavailable".to_string())?;
+    let previous = app_handle.state::<DesktopStateRepository>().settings()?;
+    let changing_shortcut =
+        settings.window_shortcut != previous.window_shortcut && !binding.is_active(next_shortcut);
+
+    // Keep the old binding live until the new setting has been committed.
+    if changing_shortcut {
+        binding.register(&app_handle, next_shortcut)?;
+    }
+    let saved = persist_settings(&app_handle, settings);
+    if changing_shortcut {
+        if saved.is_ok() {
+            let old_binding = parse_window_shortcut(&previous.window_shortcut)
+                .filter(|shortcut| binding.is_active(*shortcut));
+            binding.activate(&app_handle, next_shortcut);
+            if let Some(shortcut) = old_binding {
+                binding.unregister(&app_handle, shortcut);
+            }
+        } else {
+            binding.unregister(&app_handle, next_shortcut);
+        }
+    }
+    let saved = saved?;
+    if app_handle
+        .emit(SETTINGS_UPDATED_EVENT, saved.clone())
+        .is_err()
+    {
+        log_error(&app_handle, "settings", "settingsUpdateNotificationFailed");
+    }
+    Ok(saved)
 }
 
 pub fn load_settings(app_handle: &AppHandle) -> Result<AppSettings, String> {
@@ -386,14 +433,9 @@ fn persist_settings(app_handle: &AppHandle, settings: AppSettings) -> Result<App
     let content = serde_json::to_string_pretty(&settings).map_err(|error| error.to_string())?;
     write_text_atomically(&path, &content)?;
 
-    let saved_settings = app_handle
-        .state::<DesktopStateRepository>()
-        .commit_settings(settings)?;
     app_handle
-        .emit(SETTINGS_UPDATED_EVENT, saved_settings.clone())
-        .map_err(|error| error.to_string())?;
-
-    Ok(saved_settings)
+        .state::<DesktopStateRepository>()
+        .commit_settings(settings)
 }
 
 pub(crate) fn settings_path(app_handle: &AppHandle) -> Result<PathBuf, String> {
@@ -658,6 +700,28 @@ mod tests {
         );
         assert_eq!(std::fs::read_to_string(&path).unwrap(), content);
         std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn legacy_and_invalid_window_shortcuts_use_the_default() {
+        let legacy = r#"{"launchAtLogin":false,"maxHistoryCount":200}"#;
+        let settings: AppSettings = serde_json::from_str(legacy).unwrap();
+        let mut value = serde_json::to_value(settings).unwrap();
+        assert_eq!(value["windowShortcut"], "CommandOrControl+Shift+V");
+
+        value["windowShortcut"] = "Shift+V".into();
+        let settings: AppSettings = serde_json::from_value(value.clone()).unwrap();
+        assert_eq!(
+            settings.sanitize().window_shortcut,
+            "CommandOrControl+Shift+V"
+        );
+
+        value["windowShortcut"] = "CommandOrControl+Alt+Space".into();
+        let settings: AppSettings = serde_json::from_value(value).unwrap();
+        assert_eq!(
+            settings.sanitize().window_shortcut,
+            "CommandOrControl+Alt+Space"
+        );
     }
 
     #[test]

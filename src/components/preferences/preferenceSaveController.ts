@@ -5,6 +5,7 @@ export type PreferenceFeedbackMap = Record<string, PreferenceFeedbackState>;
 export type PreferenceSaveControllerOptions<Settings> = {
   initialSettings: Settings;
   normalize: (settings: Settings) => Settings;
+  onError?: (settingId: string, error: unknown) => void;
   onFeedback: (feedback: PreferenceFeedbackMap) => void;
   onSettings: (settings: Settings) => void;
   save: (settings: Settings) => Promise<Settings>;
@@ -25,6 +26,7 @@ export function createPreferenceSaveController<Settings>(
   options: PreferenceSaveControllerOptions<Settings>,
 ): PreferenceSaveController<Settings> {
   let latestSettings = options.normalize(options.initialSettings);
+  let committedSettings = latestSettings;
   let saveQueue = Promise.resolve();
   let revision = 0;
   let pendingCount = 0;
@@ -43,7 +45,6 @@ export function createPreferenceSaveController<Settings>(
     settingId: string,
     updater: (settings: Settings) => Settings,
   ) => {
-    const previousSettings = latestSettings;
     const nextSettings = options.normalize(updater(latestSettings));
     const saveRevision = revision + 1;
 
@@ -56,21 +57,23 @@ export function createPreferenceSaveController<Settings>(
 
     const saveTask = saveQueue.then(async () => {
       try {
-        const savedSettings = options.normalize(await options.save(nextSettings));
+        const rebasedSettings = options.normalize(updater(committedSettings));
+        committedSettings = options.normalize(await options.save(rebasedSettings));
 
         if (revision === saveRevision) {
-          latestSettings = savedSettings;
-          options.onSettings(savedSettings);
+          latestSettings = committedSettings;
+          options.onSettings(latestSettings);
         }
         if (feedbackRevision.get(settingId) === saveRevision) {
           updateFeedback(settingId, "saved");
         }
-      } catch {
+      } catch (error) {
         if (revision === saveRevision) {
-          latestSettings = previousSettings;
-          options.onSettings(previousSettings);
+          latestSettings = committedSettings;
+          options.onSettings(latestSettings);
         }
         if (feedbackRevision.get(settingId) === saveRevision) {
+          options.onError?.(settingId, error);
           updateFeedback(settingId, "error");
         }
       } finally {
@@ -93,6 +96,7 @@ export function createPreferenceSaveController<Settings>(
       }
 
       latestSettings = options.normalize(settings);
+      committedSettings = latestSettings;
       options.onSettings(latestSettings);
     },
   };

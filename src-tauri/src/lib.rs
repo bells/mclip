@@ -28,6 +28,7 @@ mod storage;
 pub mod text_transform;
 mod update_check;
 mod window;
+mod window_shortcut;
 
 use std::io;
 use std::sync::{Arc, Mutex};
@@ -41,7 +42,7 @@ use tauri::{
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     App, AppHandle, Emitter, Manager, WindowEvent,
 };
-use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+use tauri_plugin_global_shortcut::ShortcutState;
 use tauri_plugin_positioner::on_tray_event;
 
 use crate::auto_paste::{remember_current_paste_target, AutoPasteTargetState};
@@ -94,9 +95,9 @@ use crate::window::{
 };
 #[cfg(target_os = "macos")]
 use crate::window::{is_left_mouse_press_on_macos_tray, macos_tray_window_anchor};
+use crate::window_shortcut::WindowShortcutState;
 
 const SHOW_GUARD_MS: u64 = 450;
-const TOGGLE_WINDOW_SHORTCUT: &str = "CommandOrControl+Shift+V";
 const TRAY_ICON_ID: &str = "main";
 const APP_MENU_BAR_ICON_BYTES: &[u8] = include_bytes!("../icons/128x128@2x.png");
 const LIGHT_MENU_BAR_ICON_BYTES: &[u8] = include_bytes!("../icons/menu-bar-icon-light.png");
@@ -649,36 +650,19 @@ fn main_window_placement_from_tray(app_handle: &AppHandle) -> WindowPlacement {
     }
 }
 
-fn register_global_shortcuts(app: &App, show_guard_until: Arc<Mutex<Option<Instant>>>) {
-    let result = app.global_shortcut().on_shortcut(
-        TOGGLE_WINDOW_SHORTCUT,
-        move |app_handle, _shortcut, event| {
-            if event.state == ShortcutState::Pressed {
-                remember_current_paste_target(app_handle);
-                protect_next_focus_loss(&show_guard_until);
-                let placement = main_window_placement_from_tray(app_handle);
-                if let Err(error) = toggle_main_window(app_handle, placement) {
-                    log_error(
-                        app_handle,
-                        "shortcut",
-                        &format!("failed to toggle main window from shortcut: {error}"),
-                    );
-                }
-            }
-        },
-    );
-
-    if let Err(error) = result {
-        app.state::<DesktopCapabilityState>()
-            .record_global_shortcut_result(false);
+fn toggle_main_window_from_shortcut(
+    app_handle: &AppHandle,
+    show_guard_until: &Arc<Mutex<Option<Instant>>>,
+) {
+    remember_current_paste_target(app_handle);
+    protect_next_focus_loss(show_guard_until);
+    let placement = main_window_placement_from_tray(app_handle);
+    if let Err(error) = toggle_main_window(app_handle, placement) {
         log_error(
-            app.handle(),
+            app_handle,
             "shortcut",
-            &format!("failed to register global shortcut {TOGGLE_WINDOW_SHORTCUT}: {error}"),
+            &format!("failed to toggle main window from shortcut: {error}"),
         );
-    } else {
-        app.state::<DesktopCapabilityState>()
-            .record_global_shortcut_result(true);
     }
 }
 
@@ -810,6 +794,7 @@ pub fn run() {
         .manage(AuxiliaryWindowRegistry::default())
         .manage(PreviewFocusLossGuard::default())
         .manage(DesktopCapabilityState::detect())
+        .manage(WindowShortcutState::default())
         .manage(update_check::UpdateChecker::default())
         .manage(performance_recorder)
         .on_window_event({
@@ -893,7 +878,18 @@ pub fn run() {
                 handle_single_instance_launch(app_handle, &args, &cwd, &show_guard_until);
             }
         }))
-        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin({
+            let show_guard_until = Arc::clone(&show_guard_until);
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(move |app, shortcut, event| {
+                    if event.state == ShortcutState::Pressed
+                        && app.state::<WindowShortcutState>().is_active(*shortcut)
+                    {
+                        toggle_main_window_from_shortcut(app, &show_guard_until);
+                    }
+                })
+                .build()
+        })
         .plugin(tauri_plugin_positioner::init());
     #[cfg(target_os = "linux")]
     let builder = builder.plugin(
@@ -984,7 +980,6 @@ pub fn run() {
 
                 initialize_diagnostics(app.handle())?;
                 configure_main_window(app.handle());
-                register_global_shortcuts(app, Arc::clone(&show_guard_until));
 
                 let startup_settings = settings_loader
                     .join()
@@ -997,6 +992,8 @@ pub fn run() {
                         );
                         AppSettings::default()
                     });
+                app.state::<WindowShortcutState>()
+                    .register_at_startup(app.handle(), &startup_settings.window_shortcut);
                 let desktop_history_path =
                     history_path(app.handle()).map_err(std::io::Error::other)?;
                 app.manage(CaptureGate::load(
@@ -1078,19 +1075,15 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use std::str::FromStr;
-
     use crate::settings::{AppLanguage, MenuBarIconStyle};
 
     use serde_json::Value;
-    use tauri_plugin_global_shortcut::Shortcut;
 
     use super::{
         menu_bar_icon_for_platform, menu_bar_icon_is_template_for_platform,
         should_hide_main_window_on_focus_loss, single_instance_launch_action, tray_click_action,
         tray_menu_labels, tray_show_main_label, tray_tooltip, PreviewFocusLossGuard,
-        SingleInstanceLaunchAction, TrayClickAction, TrayIconPlatform, TOGGLE_WINDOW_SHORTCUT,
-        TRAY_POSITION_AUTOSAVE_NAME,
+        SingleInstanceLaunchAction, TrayClickAction, TrayIconPlatform, TRAY_POSITION_AUTOSAVE_NAME,
     };
     use crate::auxiliary_window_contract::{auxiliary_window_descriptor, LogicalWindowSize};
     use crate::performance::{
@@ -1216,11 +1209,6 @@ mod tests {
         assert!([AppLanguage::ZhCn, AppLanguage::En, AppLanguage::Ja]
             .iter()
             .any(|language| tray_menu_labels(language) == system));
-    }
-
-    #[test]
-    fn toggle_window_shortcut_can_be_parsed() {
-        assert!(Shortcut::from_str(TOGGLE_WINDOW_SHORTCUT).is_ok());
     }
 
     #[test]

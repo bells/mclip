@@ -81,6 +81,7 @@ import {
 import { PreferencesSettingsCenter } from "./preferences/PreferencesSettingsCenter";
 import { PreferencesPages } from "./preferences/PreferencesPages";
 import { UpdateCheckRow } from "./preferences/UpdateCheckRow";
+import { WINDOW_SHORTCUT_SETTING_ID, WindowShortcutRow } from "./preferences/WindowShortcutRow";
 import {
   createPreferencesDestinations,
   preferenceFocusTargetId,
@@ -448,6 +449,7 @@ function SettingsSwitchItem({
 export function PreferencesWindow() {
   // settingsDraft 保留了旧命名，但现在每次控件变更都会立即写入后端。
   const [settingsDraft, setSettingsDraft] = useState<AppSettings>(DEFAULT_SETTINGS);
+  const [shortcutRegistrationError, setShortcutRegistrationError] = useState(false);
   const [activeDestinationId, setActiveDestinationId] =
     useState<PreferencesDestinationId>("general");
   const [settingsError, setSettingsError] = useState("");
@@ -566,6 +568,11 @@ export function PreferencesWindow() {
     preferenceSaveControllerRef.current = createPreferenceSaveController({
       initialSettings: DEFAULT_SETTINGS,
       normalize: normalizeSettings,
+      onError: (settingId, error) => {
+        if (settingId === WINDOW_SHORTCUT_SETTING_ID) {
+          setShortcutRegistrationError(error === "windowShortcutUnavailable");
+        }
+      },
       onFeedback: setPreferenceFeedback,
       onSettings: syncSettingsState,
       save: saveSettings,
@@ -756,6 +763,19 @@ export function PreferencesWindow() {
       ...current,
       launchAtLogin: !current.launchAtLogin,
     }), "general.launch-at-login");
+  };
+
+  const changeWindowShortcut = async (windowShortcut: string) => {
+    setSettingsError("");
+    await preferenceSaveControllerRef.current?.apply(WINDOW_SHORTCUT_SETTING_ID, (current) => ({
+      ...current,
+      windowShortcut,
+    }));
+    try {
+      setDesktopCapabilities(await getDesktopCapabilities());
+    } catch (error) {
+      console.error("刷新桌面能力状态失败:", error);
+    }
   };
 
   const toggleAutoPaste = async () => {
@@ -1115,6 +1135,15 @@ export function PreferencesWindow() {
                 title={t.generalTab}
               >
                 <SettingsGroup label={t.behaviorGroupLabel}>
+                  <WindowShortcutRow
+                    feedback={preferenceFeedback[WINDOW_SHORTCUT_SETTING_ID]}
+                    hasRegistrationError={shortcutRegistrationError}
+                    isMacOs={isMacOs}
+                    isUnavailable={desktopCapabilities?.globalShortcut.status === "unavailable"}
+                    onChange={(shortcut) => void changeWindowShortcut(shortcut)}
+                    translations={t}
+                    value={settingsDraft.windowShortcut}
+                  />
                   <SettingsSwitchItem
                     checked={settingsDraft.launchAtLogin}
                     description={t.launchAtLoginDescription}

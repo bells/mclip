@@ -142,6 +142,7 @@ export type AppSettings = {
   enabledHistoryTypes: EnabledHistoryTypes;
   language: AppLanguage;
   launchAtLogin: boolean;
+  windowShortcut: string;
   maxHistoryCount: number;
   maxPinnedItems: number;
   menuBarIconStyle: MenuBarIconStyle;
