@@ -86,6 +86,12 @@ test("preferences metadata keeps stable grouped destinations and searchable priv
     navigation.filterPreferenceSettings(settings, "  JSON  ").map(({ id }) => id),
     ["text-actions.json"],
   );
+  assert.deepEqual(
+    navigation.filterPreferenceSettings(settings, "update")
+      .map(({ destinationId, id }) => [destinationId, id])
+      .sort(),
+    [["general", "general.auto-check-updates"], ["general", "general.check-updates"]],
+  );
   assert.equal(navigation.filterPreferenceSettings(settings, "").length, 0);
   assert.ok(settings.every((entry) => !("value" in entry)));
   assert.ok(settings.every((entry) => !entry.aliases.includes("clipboard content")));

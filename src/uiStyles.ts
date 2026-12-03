@@ -273,6 +273,9 @@ export const ui = {
     "px-0.5 text-[11px] font-bold text-[var(--mclip-meta)]",
   preferenceGroupBody:
     "rounded-[var(--mclip-radius-md)] border border-[var(--mclip-line)] bg-[var(--mclip-control-bg)]",
+  preferenceSection:
+    "border-b border-[var(--mclip-line)] last:border-b-0 [&>*]:border-b-0",
+  preferenceSectionActions: "flex flex-wrap items-center gap-2 px-4 pb-3",
   preferenceRow:
     "grid min-h-[66px] grid-cols-[minmax(0,1fr)_auto] items-center gap-5 border-b border-[var(--mclip-line)] px-4 py-3 last:border-b-0",
   preferenceRowCopy: "grid min-w-0 gap-0.5",
@@ -313,7 +316,7 @@ export const ui = {
   windowControlMinimize: "bg-[#ffbd2e]",
   windowControlMaximize: "bg-[#28c840]",
   aboutContent:
-    "mclip-scrollbar flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pb-7 pt-5 text-center text-[var(--mclip-ink-soft)]",
+    "mclip-scrollbar flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-5 text-center text-[var(--mclip-ink-soft)]",
   aboutHero:
     "grid justify-items-center gap-3",
   aboutHeroIdentity:
@@ -326,16 +329,12 @@ export const ui = {
     "text-[14px] font-bold leading-5 text-[var(--mclip-meta)]",
   aboutDescription:
     "m-0 mx-auto max-w-[600px] text-[14px] font-medium leading-6 text-[var(--mclip-ink-dim)]",
-  aboutPrimaryActions: "mt-6 grid grid-cols-2 gap-3",
-  aboutUpdateActions: "mt-3 grid gap-3",
-  aboutUpdateActionsSplit: "mt-3 grid grid-cols-2 gap-3",
-  aboutDiagnosticsActions: "mt-auto grid grid-cols-3 gap-3 pt-9",
-  aboutButton,
+  aboutPrimaryActions: "mt-4 grid grid-cols-2 gap-3",
+  aboutDiagnosticsActions: "mt-3 grid grid-cols-3 gap-3",
   aboutAccentButton: `${aboutButton} text-[var(--mclip-accent-cool)]`,
-  aboutDiagnosticsButton: `${aboutButton} min-h-[52px] px-3`,
+  aboutDiagnosticsButton: aboutButton,
   aboutStatus:
     "min-h-5 pt-2 text-[12px] font-semibold leading-5 text-[var(--mclip-accent-cool)]",
-  updateStatusError: "text-[var(--mclip-danger)]",
 
   settingsWindowPanel: "h-full",
   settingsContent: "grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)_auto] gap-3",
@@ -412,7 +411,7 @@ export const ui = {
   cliCommandRow: "grid grid-cols-[1fr_auto] items-center gap-2",
   cliCommand:
     "mclip-scrollbar overflow-x-auto whitespace-nowrap rounded-[var(--mclip-radius-sm)] border border-[var(--mclip-line-strong)] bg-[var(--mclip-surface)] px-2 py-1.5 text-[11px] text-[var(--mclip-ink)]",
-  settingsActionButton: compactButton,
+  settingsActionButton: `${focusRing} ${compactButton}`,
   cliActionButton: compactButton,
   cliCopyButton: compactButton,
   historySensitiveText: "flex min-w-0 items-center gap-1.5",

@@ -101,6 +101,8 @@ impl Default for TextQuickActionSettings {
 #[serde(rename_all = "camelCase")]
 pub struct AppSettings {
     #[serde(default)]
+    pub auto_check_updates: bool,
+    #[serde(default)]
     pub auto_paste: bool,
     pub launch_at_login: bool,
     #[serde(default = "default_language")]
@@ -161,6 +163,7 @@ impl HistoryTypes {
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
+            auto_check_updates: false,
             auto_paste: false,
             launch_at_login: false,
             language: default_language(),
@@ -655,6 +658,24 @@ mod tests {
         );
         assert_eq!(std::fs::read_to_string(&path).unwrap(), content);
         std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn automatic_update_checks_are_opt_in_for_existing_and_new_settings() {
+        let legacy = r#"{"launchAtLogin":false,"maxHistoryCount":200}"#;
+        let settings: AppSettings = serde_json::from_str(legacy).unwrap();
+        assert_eq!(
+            serde_json::to_value(settings).unwrap()["autoCheckUpdates"],
+            false
+        );
+        let mut settings = serde_json::to_value(AppSettings::default()).unwrap();
+        assert_eq!(settings["autoCheckUpdates"], false);
+        settings["autoCheckUpdates"] = true.into();
+        let enabled: AppSettings = serde_json::from_value(settings).unwrap();
+        assert_eq!(
+            serde_json::to_value(enabled).unwrap()["autoCheckUpdates"],
+            true
+        );
     }
 
     #[test]

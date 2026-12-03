@@ -4,8 +4,6 @@ import type { AppSettings } from "./types";
 
 export const APP_NAME = "mclip";
 export const DEFAULT_APP_VERSION = "1.0.0";
-export const GITHUB_LATEST_RELEASE_API_URL =
-  "https://api.github.com/repos/bells/mclip/releases/latest";
 export const ITEM_PREVIEW_WIDTH = 304;
 export const GROUP_PREVIEW_WIDTH = 320;
 // Group details use the same visual and native width as main-item details so
@@ -28,6 +26,7 @@ export const MAX_IGNORED_SOURCE_APP_COUNT = 100;
 export const MAX_SOURCE_APP_IDENTIFIER_LENGTH = 255;
 
 export const DEFAULT_SETTINGS: AppSettings = {
+  autoCheckUpdates: false,
   autoPaste: false,
   enabledHistoryTypes: {
     files: true,

@@ -2317,6 +2317,7 @@ dependencies = [
  "tauri-plugin-global-shortcut",
  "tauri-plugin-positioner",
  "tauri-plugin-single-instance",
+ "tokio",
  "windows-sys 0.60.2",
  "x11rb",
 ]

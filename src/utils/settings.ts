@@ -50,6 +50,7 @@ export function normalizeSettings(settings: AppSettings): AppSettings {
   return {
     ...DEFAULT_SETTINGS,
     ...settings,
+    autoCheckUpdates: settings.autoCheckUpdates === true,
     enabledHistoryTypes,
     language: APP_LANGUAGES.includes(settings.language)
       ? settings.language

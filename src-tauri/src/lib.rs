@@ -26,6 +26,7 @@ mod source_app;
 mod sqlite_history;
 mod storage;
 pub mod text_transform;
+mod update_check;
 mod window;
 
 use std::io;
@@ -272,6 +273,7 @@ async fn save_settings(
     })
     .await
     .map_err(|error| error.to_string())??;
+    app_handle.state::<update_check::UpdateChecker>().wake();
     configure_tray_tooltip(&app_handle, &saved_settings.language);
     configure_tray_menu(&app_handle, &saved_settings.language);
     configure_tray_icon(&app_handle, &saved_settings.menu_bar_icon_style);
@@ -808,6 +810,7 @@ pub fn run() {
         .manage(AuxiliaryWindowRegistry::default())
         .manage(PreviewFocusLossGuard::default())
         .manage(DesktopCapabilityState::detect())
+        .manage(update_check::UpdateChecker::default())
         .manage(performance_recorder)
         .on_window_event({
             let show_guard_until = Arc::clone(&show_guard_until);
@@ -915,6 +918,7 @@ pub fn run() {
             quit_app,
             get_settings,
             save_settings,
+            update_check::check_for_updates,
             get_cli_install_status,
             install_cli,
             get_history_snapshot,
@@ -1058,6 +1062,7 @@ pub fn run() {
                     });
                 }
                 log_info(app.handle(), "app", "mclip started");
+                update_check::start_automatic_checks(app.handle().clone());
 
                 #[cfg(debug_assertions)]
                 if std::env::var("MCLIP_SMOKE_WINDOW").as_deref() == Ok("preferences") {

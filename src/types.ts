@@ -137,6 +137,7 @@ export type CliInstallState =
   | "unknown";
 
 export type AppSettings = {
+  autoCheckUpdates: boolean;
   autoPaste: boolean;
   enabledHistoryTypes: EnabledHistoryTypes;
   language: AppLanguage;
@@ -153,6 +154,11 @@ export type AppSettings = {
   ignoredSourceAppIds: string[];
   textQuickActions: TextQuickActionSettings;
 };
+
+export type UpdateCheckResult =
+  | { kind: "available"; latestVersion: string }
+  | { kind: "upToDate"; currentVersion: string }
+  | { kind: "notFound" };
 
 export type CliInstallStatus = {
   executableName: string;

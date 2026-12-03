@@ -113,15 +113,15 @@ pub const AUXILIARY_WINDOW_DESCRIPTORS: [AuxiliaryWindowDescriptor; 6] = [
         url: "index.html",
         size: LogicalWindowSize {
             width: 360.0,
-            height: 360.0,
+            height: 280.0,
         },
         min_size: Some(LogicalWindowSize {
             width: 360.0,
-            height: 360.0,
+            height: 280.0,
         }),
         max_size: Some(LogicalWindowSize {
             width: 360.0,
-            height: 360.0,
+            height: 280.0,
         }),
         transparent: true,
         focusable: true,
@@ -411,7 +411,7 @@ mod tests {
                 "about",
                 LogicalWindowSize {
                     width: 360.0,
-                    height: 360.0,
+                    height: 280.0,
                 },
             ),
             (

@@ -80,6 +80,7 @@ import {
 } from "./preferences/preferenceSaveController";
 import { PreferencesSettingsCenter } from "./preferences/PreferencesSettingsCenter";
 import { PreferencesPages } from "./preferences/PreferencesPages";
+import { UpdateCheckRow } from "./preferences/UpdateCheckRow";
 import {
   createPreferencesDestinations,
   preferenceFocusTargetId,
@@ -1124,59 +1125,77 @@ export function PreferencesWindow() {
                     settingId="general.launch-at-login"
                   />
 
-                  <SettingsSwitchItem
-                    checked={settingsDraft.autoPaste}
-                    description={t.autoPasteDescription}
-                    disabled={
-                      isCheckingAutoPastePermission ||
-                      desktopCapabilities?.autoPaste.status === "unavailable"
-                    }
-                    feedback={preferenceFeedback["general.auto-paste"]}
-                    feedbackLabels={feedbackLabels}
-                    label={t.autoPasteLabel}
-                    onClick={() => void toggleAutoPaste()}
-                    settingId="general.auto-paste"
-                  >
-                    {isMacOs && !autoPastePermissionStatus?.isGranted ? (
-                      <span className={ui.settingsNote}>
-                        {t.autoPastePermissionNote}
-                      </span>
-                    ) : null}
-                    {isMacOs && autoPastePermissionStatus ? (
-                      <span
-                        className={`${ui.settingsNote} ${
-                          autoPastePermissionStatus.isGranted
-                            ? ui.settingsNoteOk
-                            : ui.settingsNoteWarning
-                        }`}
-                      >
-                        {autoPastePermissionStatus.isGranted
-                          ? t.autoPastePermissionGranted
-                          : t.autoPastePermissionStatus(autoPastePermissionStatus.appPath)}
-                      </span>
-                    ) : null}
-                  </SettingsSwitchItem>
+                  <div className={ui.preferenceSection}>
+                    <SettingsSwitchItem
+                      checked={settingsDraft.autoPaste}
+                      description={t.autoPasteDescription}
+                      disabled={
+                        isCheckingAutoPastePermission ||
+                        desktopCapabilities?.autoPaste.status === "unavailable"
+                      }
+                      feedback={preferenceFeedback["general.auto-paste"]}
+                      feedbackLabels={feedbackLabels}
+                      label={t.autoPasteLabel}
+                      onClick={() => void toggleAutoPaste()}
+                      settingId="general.auto-paste"
+                    >
+                      {isMacOs && !autoPastePermissionStatus?.isGranted ? (
+                        <span className={ui.settingsNote}>
+                          {t.autoPastePermissionNote}
+                        </span>
+                      ) : null}
+                      {isMacOs && autoPastePermissionStatus ? (
+                        <span
+                          className={`${ui.settingsNote} ${
+                            autoPastePermissionStatus.isGranted
+                              ? ui.settingsNoteOk
+                              : ui.settingsNoteWarning
+                          }`}
+                        >
+                          {autoPastePermissionStatus.isGranted
+                            ? t.autoPastePermissionGranted
+                            : t.autoPastePermissionStatus(autoPastePermissionStatus.appPath)}
+                        </span>
+                      ) : null}
+                    </SettingsSwitchItem>
 
-                  {isMacOs ? (
-                    <div className={ui.settingsSwitchActions}>
-                      <button
-                        className={ui.settingsActionButton}
-                        onClick={openAutoPastePermission}
-                        type="button"
-                      >
-                        {t.autoPastePermissionAction}
-                      </button>
+                    {isMacOs ? (
+                      <div className={ui.preferenceSectionActions}>
+                        <button
+                          className={ui.settingsActionButton}
+                          onClick={openAutoPastePermission}
+                          type="button"
+                        >
+                          {t.autoPastePermissionAction}
+                        </button>
 
-                      <button
-                        className={ui.settingsActionButton}
-                        disabled={isCheckingAutoPastePermission}
-                        onClick={() => void refreshAutoPastePermissionStatus()}
-                        type="button"
-                      >
-                        {t.autoPastePermissionRefreshAction}
-                      </button>
-                    </div>
-                  ) : null}
+                        <button
+                          className={ui.settingsActionButton}
+                          disabled={isCheckingAutoPastePermission}
+                          onClick={() => void refreshAutoPastePermissionStatus()}
+                          type="button"
+                        >
+                          {t.autoPastePermissionRefreshAction}
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
+
+                  <div className={ui.preferenceSection}>
+                    <SettingsSwitchItem
+                      checked={settingsDraft.autoCheckUpdates}
+                      description={t.autoCheckUpdatesDescription}
+                      feedback={preferenceFeedback["general.auto-check-updates"]}
+                      feedbackLabels={feedbackLabels}
+                      label={t.autoCheckUpdatesLabel}
+                      onClick={() => applySettingsPatch((current) => ({
+                        ...current,
+                        autoCheckUpdates: !current.autoCheckUpdates,
+                      }), "general.auto-check-updates")}
+                      settingId="general.auto-check-updates"
+                    />
+                    <UpdateCheckRow translations={t} />
+                  </div>
                 </SettingsGroup>
 
                 {desktopCapabilities?.platform === "linux" ? (

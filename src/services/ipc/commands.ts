@@ -18,6 +18,7 @@ import type {
   TextTransformAction,
   TextTransformRequest,
   TextTransformResult,
+  UpdateCheckResult,
 } from "../../types";
 import { normalizeSensitiveHistoryRevealError } from "../../utils/sensitiveContent";
 
@@ -63,6 +64,10 @@ export function resolveIgnoredSourceApps(identifiers: string[]) {
 
 export function saveSettings(settings: AppSettings) {
   return invoke<AppSettings>("save_settings", { settings });
+}
+
+export function checkForUpdates() {
+  return invoke<UpdateCheckResult>("check_for_updates");
 }
 
 export function getCliInstallStatus() {

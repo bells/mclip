@@ -32,6 +32,7 @@ The desktop shell provides:
 - Revisioned snapshot/delta history updates and a bounded 32 MiB single-flight image cache, reducing work in hidden windows without changing the local-only data boundary.
 - A local `mclip-cli` Agent Mode plus version-aware, SHA-256-verified, recoverable desktop and public installation.
 - A searchable Preferences Settings Center with Behavior, Appearance, History, Privacy, Text Actions, and Agent CLI destinations. Language, theme, tray icon, branding and row numbers live in Appearance; History contains save types, retention limits and main/group display counts. Controls save immediately, serialize pending changes, and show failures with rollback.
+- In the v1.0.0 candidate, Behavior offers manual checks and opt-in daily background checks for stable GitHub releases. A new version can be downloaded from the release page.
 - Local sensitive-text classification and fixed display masking, explicit reveal/copy of originals, and capture exclusion by stable source identity. Ignored applications are managed with a native picker and removable list; pure Wayland source exclusion remains unavailable. Masking is not encryption at rest.
 - Bounded JSON, Base64, and URL-component transformations in an independent quick-action window and CLI pipelines. Desktop results stay in memory until explicitly copied or confirmed for replacement; CLI transforms emit their result for pipeline use.
 - Chinese, English, and Japanese desktop and website copy. Follow System resolves Chinese and Japanese locales accordingly, and otherwise falls back to English; CLI commands/help/output remain English-first.
@@ -40,7 +41,7 @@ The desktop shell provides:
 
 The recorded [v0.1.1 performance protocol](performance/final-v0.1.1-runtime-performance.md) on an Apple M2 macOS release build measured tray-ready median improving from 449.12 ms to 218.51 ms (51.3%) and repeated image-viewer shell median improving from 384.62 ms to 49.37 ms (87.2%). These are historical macOS measurements, not benchmarks of every later commit. Windows artifact/device benchmarks and complete native smoke remain separate evidence requirements.
 
-The app has no accounts, cloud sync, remote clipboard storage, or uploaded usage telemetry. Diagnostics and opt-in performance measurements are local. Manual update checks and explicit CLI installation may contact GitHub; local-first does not mean the application never uses the network.
+The app has no accounts, cloud sync, remote clipboard storage, or uploaded usage telemetry. Diagnostics and opt-in performance measurements are local. Manual checks, opt-in automatic update checks, and explicit CLI installation may contact GitHub.
 
 ## Platform And Delivery Boundaries
 
