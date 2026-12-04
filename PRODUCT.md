@@ -14,9 +14,9 @@ mclip is a tray-first clipboard history tool for macOS and Windows, with a Linux
 
 ## Current Release Baseline
 
-Reviewed on 2026-09-19. [`v0.2.0`](https://github.com/bells/mclip/releases/tag/v0.2.0) is the current public release. Its tag resolves to `fb4e0f30af5da367663ddbda5b462ecf6b70cc5c`; release workflow run [35414182138](https://github.com/bells/mclip/actions/runs/35414182138) succeeded for macOS, Windows, and Linux and verified each platform CLI plus SHA-256 companion from the same Release. Native Linux sessions, macOS notarization, Windows signing, and the remaining packaged/manual scenarios stay separate evidence in [OpenSpec](openspec/README.md).
+This document describes v1.0.0. As of 2026-12-04, its tag exists and the first release run stopped at version validation. [GitHub's latest public Release](https://github.com/bells/mclip/releases/latest) remains v0.2.0. See the [v1.0.0 verification record](openspec/changes/prepare-v1-0-0-release/verification.md) for draft assets, native checks, and recovery.
 
-当前稳定版为 `v0.2.0`，已于 2026-09-19 正式发布。公开资产包含 macOS ARM64、Windows x64 和 Linux x86_64 预览包，以及三平台 CLI 与 SHA-256 校验文件。公开发布不自动补齐未完成的原生会话验收、签名或公证证据。
+本文描述 v1.0.0。2026-12-04 核对时，v1.0.0 已有标签，首次流水线停在版本校验，最新公开版仍为 v0.2.0。
 
 The desktop shell provides:
 
@@ -32,8 +32,11 @@ The desktop shell provides:
 - Revisioned snapshot/delta history updates and a bounded 32 MiB single-flight image cache, reducing work in hidden windows without changing the local-only data boundary.
 - A local `mclip-cli` Agent Mode plus version-aware, SHA-256-verified, recoverable desktop and public installation.
 - A searchable Preferences Settings Center with Behavior, Appearance, History, Privacy, Text Actions, and Agent CLI destinations. Language, theme, tray icon, branding and row numbers live in Appearance; History contains save types, retention limits and main/group display counts. Controls save immediately, serialize pending changes, and show failures with rollback.
-- In the v1.0.0 candidate, Behavior offers manual checks and opt-in daily background checks for stable GitHub releases. A new version can be downloaded from the release page.
+- Behavior offers manual checks and opt-in daily background checks for stable GitHub releases. A new version can be downloaded from the release page.
 - Behavior lets users record or reset the global shortcut that shows and hides the main window. The default is `CommandOrControl+Shift+V`. A failed registration keeps the previous shortcut.
+- The tray can pause and resume clipboard capture. The pause state persists across restarts and existing history stays accessible.
+- Search accepts short Chinese terms, partial identifiers, and content-type and pin filters. Older history loads by page. The desktop and CLI share cross-process writes to the default JSON store. The separate SQLite candidate has its own migration and rollback procedure.
+- The CLI can return the latest item of a requested kind, for example `mclip-cli get --latest --kind text --raw`.
 - Local sensitive-text classification and fixed display masking, explicit reveal/copy of originals, and capture exclusion by stable source identity. Ignored applications are managed with a native picker and removable list; pure Wayland source exclusion remains unavailable. Masking is not encryption at rest.
 - Bounded JSON, Base64, and URL-component transformations in an independent quick-action window and CLI pipelines. Desktop results stay in memory until explicitly copied or confirmed for replacement; CLI transforms emit their result for pipeline use.
 - Chinese, English, and Japanese desktop and website copy. Follow System resolves Chinese and Japanese locales accordingly, and otherwise falls back to English; CLI commands/help/output remain English-first.
@@ -47,7 +50,7 @@ The app has no accounts, cloud sync, remote clipboard storage, or uploaded usage
 ## Platform And Delivery Boundaries
 
 - macOS uses ad-hoc signing and is not notarized; Windows installers are unsigned and may need the WebView2 bootstrapper.
-- The public v0.2.0 Release includes Linux x86_64 `.deb`, AppImage, CLI, and checksum assets. Published artifacts do not prove successful installation, clipboard ownership, tray positioning, or compositor behavior. See [Linux support](docs/linux-support.md).
+- Linux x86_64 preview assets include DEB, AppImage, CLI, and checksum files. Installation, clipboard ownership, tray positioning and compositor behavior are covered by the [Linux native smoke protocol](docs/linux-support.md#native-smoke-protocol).
 - Linux capabilities are reported independently as available, degraded, or unavailable. X11/XWayland and each named Wayland compositor require their own native evidence; Linux signature-first polling remains an open implementation task.
 - Version synchronization, synthetic migration/downgrade tests, tag publication, and same-Release CLI/checksum verification are recorded for v0.2.0. Native packaged smoke and public-installer verification remain independently open; a public Release does not convert those scenarios into native passes.
 

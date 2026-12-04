@@ -23,7 +23,7 @@ test("Chinese, English, and Japanese homepages expose the core product promise",
   assert.match(ja, /Linux x86_64 プレビュー/);
 });
 
-test("site presents v0.2.0 as the current published release", async () => {
+test("site describes v1.0.0 and links installers through the public release version", async () => {
   const zh = await read("src/pages/zh/index.astro");
   const en = await read("src/pages/en/index.astro");
   const zhChangelog = await read("src/pages/zh/changelog.astro");
@@ -31,10 +31,26 @@ test("site presents v0.2.0 as the current published release", async () => {
   const ja = await read("src/pages/ja/index.astro");
   const jaChangelog = await read("src/pages/ja/changelog.astro");
   const layout = await read("src/layouts/SiteLayout.astro");
+  const releases = await read("src/releases.ts");
+  const installGuide = await read("src/components/InstallGuide.astro");
   const llms = await read("public/llms.txt");
 
-  assert.match(zh, /v0\.2\.0 已于 2026-09-19 正式发布/);
-  assert.match(en, /v0\.2\.0 was published on September 19, 2026/);
+  for (const page of [zh, en, ja]) {
+    assert.match(page, /isSiteVersionPublished \? undefined/);
+    assert.match(page, /desktopDownloads\.macDmg/);
+    assert.match(page, /desktopDownloads\.windowsExe/);
+    assert.match(page, /desktopDownloads\.windowsMsi/);
+    assert.match(page, /desktopDownloads\.linuxDeb/);
+    assert.match(page, /desktopDownloads\.linuxAppImage/);
+    assert.doesNotMatch(page, /releases\/download\//);
+  }
+  for (const changelog of [zhChangelog, enChangelog, jaChangelog]) {
+    assert.match(changelog, /id="v1\.0\.0"[\s\S]*?type:text[\s\S]*?is:pinned/);
+    assert.match(changelog, /mclip-cli get --latest --kind text --raw/);
+  }
+  assert.match(releases, /isSiteVersionPublished = siteVersion === publicReleaseVersion/);
+  assert.match(releases, /\/download\/v\$\{publicReleaseVersion\}\/mclip_\$\{publicReleaseVersion\}/);
+  assert.match(installGuide, /href=\{publicReleaseUrl\}/);
   assert.match(zhChangelog, /0\.1\.1/);
   assert.match(zhChangelog, /0\.2\.0 · 2026-09-19 正式发布/);
   assert.match(zhChangelog, /公开 Release 包含 macOS ARM64 DMG/);
@@ -48,7 +64,6 @@ test("site presents v0.2.0 as the current published release", async () => {
   assert.match(enChangelog, /System\/Light\/Dark/);
   assert.match(enChangelog, /A faster, clearer complete core experience/);
   assert.match(enChangelog, /tray-ready median improved 51\.3%/);
-  assert.match(ja, /v0\.2\.0 は 2026 年 9 月 19 日に正式公開/);
   assert.match(ja, /Windows では Git Bash/);
   assert.match(ja, /既定で 10 件、履歴設定で 5〜20 件/);
   assert.match(jaChangelog, /0\.1\.1/);
@@ -56,10 +71,10 @@ test("site presents v0.2.0 as the current published release", async () => {
   assert.match(jaChangelog, /Tailwind CSS 4/);
   assert.match(jaChangelog, /SHA-256/);
   assert.match(jaChangelog, /Windows 実機の証拠ではありません/);
-  assert.match(layout, /softwareVersion: "0\.2\.0"/);
+  assert.match(layout, /softwareVersion: siteVersion/);
+  assert.match(layout, /isSiteVersionPublished && \{\s*downloadUrl: publicReleaseUrl/);
   assert.match(layout, /Linux x86_64 \(preview\)/);
-  assert.match(llms, /Current stable version: 0\.2\.0/);
-  assert.match(llms, /Public release: v0\.2\.0, published September 19, 2026/);
+  assert.match(llms, /Documented source version: 1\.0\.0/);
   assert.match(llms, /Linux x86_64 DEB\/AppImage/);
   assert.match(llms, /independent detail window/);
   assert.match(zh, /Windows CLI 用户请在 Git Bash/);
@@ -231,7 +246,7 @@ test("layout exposes structured data for search and AI summaries", async () => {
   assert.match(layout, /FAQPage/);
   assert.match(layout, /installUrl/);
   assert.match(layout, /AI Agent clipboard context/);
-  assert.match(layout, /https:\/\/github\.com\/bells\/mclip\/releases/);
+  assert.match(layout, /releaseNotes: .+localizedPath\(lang, "\/en\/changelog\/"\)/);
   assert.match(zh, /faqItems=\{faqItems\}/);
   assert.match(en, /faqItems=\{faqItems\}/);
   assert.match(ja, /faqItems=\{faqItems\}/);

@@ -1,4 +1,6 @@
 ---
+import { publicReleaseUrl } from "../releases";
+
 interface InstallItem {
   title: string;
   body: string;
@@ -13,7 +15,7 @@ interface Props {
   intro: string;
   items: InstallItem[];
   downloadLabel: string;
-  releaseNote: string;
+  releaseNote?: string;
   releaseLabel: string;
   sourceLabel: string;
 }
@@ -42,8 +44,8 @@ const { id, title, intro, items, downloadLabel, releaseNote, releaseLabel, sourc
     }
   </div>
   <div class="release-links">
-    <p>{releaseNote}</p>
-    <a href="https://github.com/bells/mclip/releases/tag/v0.2.0">{releaseLabel}</a>
+    {releaseNote && <p>{releaseNote}</p>}
+    <a href={publicReleaseUrl}>{releaseLabel}</a>
     <a href="https://github.com/bells/mclip">{sourceLabel}</a>
   </div>
 </section>

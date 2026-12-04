@@ -10,21 +10,17 @@
 
 `mclip` 是一个常驻托盘的剪贴板历史工具。它专注于桌面日常复制场景：快速唤起、搜索、回填历史内容，并在不打断当前工作的前提下查看更早的记录。
 
-当前稳定版：[`v0.2.0`](https://github.com/bells/mclip/releases/tag/v0.2.0)，已于 2026-09-19 正式发布。公开 Release 包含 macOS ARM64 DMG、Windows x64 MSI/EXE、Linux x86_64 预览版 DEB/AppImage，以及 macOS、Windows、Linux 三平台的 `mclip-cli` 与 SHA-256 校验文件。Linux 原生桌面验证、macOS notarization 和 Windows 代码签名仍是明确的支持边界。产品现状见 [PRODUCT.md](PRODUCT.md)，开发约定见 [AGENTS.md](AGENTS.md)，规格与待验收事项见 [OpenSpec 索引](openspec/README.md)。
+本 README 描述 `v1.0.0`。下载安装请从 [GitHub 最新公开 Release](https://github.com/bells/mclip/releases/latest) 选择对应平台。开发和发布状态见 [PRODUCT.md](PRODUCT.md)、[AGENTS.md](AGENTS.md) 与 [OpenSpec 索引](openspec/README.md)。
 
-### v0.2.0 发布重点
+### v1.0.0 更新重点
 
-- 完成 Tailwind CSS 4 界面迁移，统一主窗口、preview、About、Preferences 和确认弹窗的深浅色视觉与可访问焦点状态。
-- 新增跟随系统/浅色/深色主题，以及主界面条数、历史分组条数、复制项序号、主窗口 Logo 等显示偏好。
-- 主窗口在大历史条数下固定搜索栏和底部操作区，仅滚动中间历史区域，并按显示器工作区限制窗口高度。
-- 历史分组窗口按真实内容自适应高度；hover 详情使用独立 `preview-detail` 窗口，删除入口统一放在详情标题区。
-- 文本和文件条目收紧为 28px 行高，图片条目继续保留 64px 行高与完整缩略图；搜索、键盘和鼠标共用同一个激活目标，避免重复高亮。
-- 新增独立图片查看器：复用完整详情，打开时直接最大化，可恢复为 720×520，并支持最大化、恢复、删除和 `Escape` 关闭。
-- 增强颜色代码、Emoji、长文件名和完整文件路径展示，同时保持原始复制内容不变。
-- 运行时只让主窗口进入启动关键路径，preview 家族预热，About、Preferences 和图片查看器按需创建；历史改用 revision snapshot/delta，图片读取使用 32 MiB 有界单飞缓存。Apple M2 实测托盘就绪中位数提升 51.3%，重复图片查看器打开中位数从 384.62 ms 降到 49.37 ms。
-- 新安装默认最多保存 200 条历史，可配置上限提升到 1000；`mclip-cli` 增加无需读取历史文件的 help/version，并通过版本感知、SHA-256 校验和可回滚替换安全安装/升级。
+- 历史支持用中文短词、标识符片段和 `type:text`、`type:image`、`type:files`、`is:pinned` 筛选。较早记录按页加载，桌面和 CLI 可并发写入同一份本地历史。
+- 托盘菜单可暂停或继续记录。暂停状态会在重启后恢复，期间仍可搜索、复制已有历史。
+- 「偏好设置 → 行为」可自定义或恢复全局快捷键，手动检查更新或开启默认关闭的每日自动检查。
+- 应用和托盘更新枫叶图标，保留原有图标选项。macOS 菜单栏左键切换窗口，右键打开原生菜单。
+- `mclip-cli get --latest --kind text --raw` 可输出最近一条文本的本地原文。安装脚本会校验预构建 CLI 的 SHA-256。
 
-上述性能数据来自 Apple M2、macOS release 构建、固定匿名 fixture 的 5 次预热与 20 次正式采样，不代表 Windows 真机结果；完整数据见 [`performance/final-v0.1.1-runtime-performance.md`](performance/final-v0.1.1-runtime-performance.md)。
+[完整更新日志](https://www.mclip.cn/zh/changelog/) · [v1.0.0 验收与恢复记录](openspec/changes/prepare-v1-0-0-release/verification.md)
 
 ### 主要功能
 
@@ -39,12 +35,12 @@
 - 文件列表会对过长文件名做中间省略并保留扩展名；文件详情会显示完整绝对路径和完整文件名。
 - 支持搜索、方向键选择、回车复制、`Esc` 收起窗口；搜索、键盘和鼠标导航使用统一激活目标。
 - 支持偏好设置：登录时启动、界面语言、外观主题、菜单栏图标样式、自动粘贴、最大历史条数、主界面/历史分组展示条数、复制项序号显示、主界面 Logo 显示和保存类型。
-- v1.0.0 候选版可在「偏好设置 → 行为」手动检查更新，或开启默认关闭的每日自动检查。发现新版本时可以打开 GitHub Releases 下载页。
+- 在「偏好设置 → 行为」手动检查更新，或开启默认关闭的每日自动检查。发现新版本时可以打开 GitHub Releases 下载页。
 - 支持中文、英文和日文界面，语言可选择跟随系统；`zh` locale 显示中文，`ja` locale 显示日文，其它未支持语言显示英文。`mclip-cli` 的命令名、帮助和输出仍以英文为准。
 
 ### 安装使用
 
-从 [GitHub Release v0.2.0](https://github.com/bells/mclip/releases/tag/v0.2.0) 下载对应系统的安装包：
+从 [GitHub 最新公开 Release](https://github.com/bells/mclip/releases/latest) 下载对应系统的安装包。
 
 - macOS：下载 `.dmg`，把 `mclip.app` 拖到“应用程序”后打开。
 - Windows：下载 `.msi` 或 `.exe` 安装包，按安装向导完成安装。
@@ -108,11 +104,11 @@ Windows CLI 用户请在 Git Bash（或兼容的 POSIX shell）中执行该命�
 
 `list --json --with-meta` 输出 `{ meta: { pinnedCount, maxPinnedItems }, data }`，计数基于筛选前完整历史；不加 `--with-meta` 仍返回数组。`--index` 指完整 CLI 列表（包含置顶），与 GUI 普通项序号不同。pin/unpin 读取所选历史同目录的 `settings.json`，缺失用默认上限，损坏时报错。
 
-v1.0.0 候选构建增加 `mclip-cli get --latest --kind text --raw` 和托盘「暂停记录／继续记录」。桌面搜索支持前缀 `type:text`、`type:image`、`type:files`、`is:pinned`。指定 `--history-path` 或 `MCLIP_HISTORY_PATH` 时只读写该 JSON 文件。默认搜索排除已分类敏感正文，显式 `--reveal-secrets` 或 `--raw` 允许本次本地原文匹配。候选验收和恢复流程见 [OpenSpec](openspec/changes/prepare-v1-0-0-release/verification.md)。
+v1.0.0 支持 `mclip-cli get --latest --kind text --raw` 和托盘「暂停记录／继续记录」。桌面搜索支持前缀 `type:text`、`type:image`、`type:files`、`is:pinned`。指定 `--history-path` 或 `MCLIP_HISTORY_PATH` 时只读写该 JSON 文件。默认搜索排除已分类敏感正文，显式 `--reveal-secrets` 或 `--raw` 允许本次本地原文匹配。候选验收和恢复流程见 [OpenSpec](openspec/changes/prepare-v1-0-0-release/verification.md)。
 
 当前 CLI 不启动桌面 UI。`--help`/`help` 输出帮助，`--version`、`-V` 和 `version` 输出与 mclip 产品 Release 一致的版本号，且这些信息命令不会读取历史文件。`agent` 会输出一个面向 AI Agent 的聚合包，包含最近历史、可用命令能力表和安全边界，默认 Markdown，也支持 `--json`；`list/search/context/agent --pinned` 只返回置顶记录；`pin` 和 `unpin` 使用稳定 ID 或当前快照的一位起始序号；`clear --yes` 仍清除全部历史并报告其中的置顶条数，`clear --yes --keep-pinned` 只清除普通历史。`add` 会把文本写入历史但不覆盖当前系统剪贴板；`copy --index|--id` 保留原有选择语义，`copy --stdin` 或隐式管道会把唯一的 UTF-8 输入写入系统剪贴板但不直接修改历史。`transform <action>` 支持 JSON 格式化/压缩、RFC 4648 Base64 和 URL component 编解码，成功 stdout 只包含结果，不读历史也不写剪贴板。桌面文本详情使用相同 Rust 变换服务，在独立结果窗口中预览；复制结果走普通剪贴板监听，替换原记录则必须确认并保留稳定 ID 与置顶状态。输入上限为 1 MiB，输出上限为 4 MiB。偏好设置会下载与当前桌面版本完全一致的 GitHub Release 资产；公开安装脚本默认下载最新公开 Release，也可通过 `MCLIP_VERSION` 固定版本。两条预构建安装路径都会先验证同 Release 的 SHA-256 资产，校验失败时保留旧 CLI。只有预构建二进制不存在时，公开脚本才回退到本地或源码构建并要求 Rust/Cargo 和 Git。
 
-v0.2.0 会在 `list`、`get`、`search`、`context` 和 `agent` 的 Text、Markdown、JSON 输出中默认遮罩已分类的敏感文本。`--raw` 和 `--reveal-secrets` 只为当前命令显式显示本地原文；`copy` 仍把用户选中的原始内容写回剪贴板，但不会在操作结果中回显。检测是有界的高置信度启发式规则，可能误报或漏报，不能替代凭证管理。
+CLI 会在 `list`、`get`、`search`、`context` 和 `agent` 的 Text、Markdown、JSON 输出中默认遮罩已分类的敏感文本。`--raw` 和 `--reveal-secrets` 只为当前命令显式显示本地原文；`copy` 仍把用户选中的原始内容写回剪贴板，但不会在操作结果中回显。检测是有界的高置信度启发式规则，可能误报或漏报，不能替代凭证管理。
 
 ### Windows 注意事项
 
@@ -142,11 +138,13 @@ xattr -dr com.apple.quarantine /Applications/mclip.app
 - `settings.json`：偏好设置。
 - `history-assets/images/`：图片历史生成的 PNG 资源。
 
+v1.0.0 的标准发布构建使用 JSON。启用 `sqlite-history` 的候选构建使用独立存储目录，升级与回退步骤见 [验收记录](openspec/changes/prepare-v1-0-0-release/verification.md#数据升级和回退)。
+
 置顶字段以兼容旧版的附加 JSON 字段保存。v0.1.1 的 serde 模型会忽略这些未知字段，因此可以读取 v0.2.0 的文件；但旧版不理解置顶保护，可能把这些记录当普通历史裁剪。降级前应先备份 `history.json` 和 `history-assets/`，需要回到新版时再恢复备份。
 
-应用本身不会上传剪贴板内容。只有在你手动点击“检查更新”时，应用会请求 GitHub Releases 的最新版本信息。Windows 安装器仅在缺少 WebView2 运行时时可能联网下载运行时组件。
+应用本身不会上传剪贴板内容。手动检查更新、启用每日自动检查后的定时查询，以及下载 CLI 均可能访问 GitHub。Windows 安装器仅在缺少 WebView2 运行时时可能联网下载运行时组件。
 
-v0.2.0 新增本地敏感内容分类、默认遮罩和可配置的来源应用排除。遮罩只保护界面与默认 CLI 输出，不是静态加密：原始文本仍以本地明文保存在 `history.json` 中，以保证复制内容逐字节一致。检测只覆盖一组版本化的高置信度模式，可能误报或漏报；来源应用识别同样是 best-effort，macOS 使用 bundle ID、Windows 使用可执行文件名、X11 使用 `WM_CLASS`，纯 Wayland 当前不可用。不要把这些能力当成密码管理器、DLP 或泄露防护保证。
+应用提供本地敏感内容分类、默认遮罩和可配置的来源应用排除。遮罩只保护界面与默认 CLI 输出，不是静态加密：原始文本仍以本地明文保存在 `history.json` 中，以保证复制内容逐字节一致。检测只覆盖一组版本化的高置信度模式，可能误报或漏报；来源应用识别同样是 best-effort，macOS 使用 bundle ID、Windows 使用可执行文件名、X11 使用 `WM_CLASS`，纯 Wayland 当前不可用。不要把这些能力当成密码管理器、DLP 或泄露防护保证。
 
 ### 本地开发
 
@@ -199,22 +197,19 @@ Vercel 部署时，根路径 `/` 由 `site/vercel.json` 在边缘层重定向到
 
 ### 发布
 
-Release 由 GitHub Actions 触发。`v0.2.0` 已按下列流程发布：
+GitHub Actions 在推送 `refs/tags/v*` 时构建三平台安装包，以及各支持架构的 `mclip-cli` 和 `.sha256`。工作流会从同一 Draft 回读并验证 CLI 校验和及版本，同时检查 Linux 预览包。发布负责人复核资产后再公开 Draft。
+
+创建新标签前同步根 `package.json`、`site/package.json`、Cargo manifest/lock 和前端版本回退值。官网结构化版本直接读取 `site/package.json`。提交前运行 `pnpm run site:test`、`pnpm run site:build` 和根目录契约测试。
+
+对于尚未创建的版本标签，从已验证的发布提交创建标签，推送完整的 `refs/tags/<tag>`，避免与同名分支混淆。用以下命令核对当前 v1.0.0 标签、公开版本和候选资产。
 
 ```bash
-git tag v0.2.0
-git push origin v0.2.0
+git ls-remote origin refs/tags/v1.0.0
+gh release view v1.0.0 --repo bells/mclip --json isDraft,assets
+gh release view --repo bells/mclip --json tagName,publishedAt
 ```
 
-发布前必须保证 tag、根 `package.json`、官网 package、Cargo package/lockfile、前端版本回退值、官网结构化版本和构建后的 `mclip-cli --version` 完全一致；产品版本为 `0.2.0` 时 tag 必须是 `v0.2.0`。根 `pnpm-lock.yaml` 只记录依赖，不包含应用版本。Release workflow 会构建 macOS/Windows 安装包、待原生验收的 Linux x86_64 预览包、受支持架构的 `mclip-cli` 及其 `.sha256`，并生成 Draft Release。发布负责人完成资产复核后再将 Draft 转为公开 Release。
-
-检查候选 Draft 或已公开 Release 的 CLI 资产：
-
-```bash
-gh release view v0.2.0 --repo bells/mclip --json isDraft,assets --jq '{isDraft, assets: [.assets[].name]}'
-```
-
-`v0.2.0` 的发布工作流 [run 35414182138](https://github.com/bells/mclip/actions/runs/35414182138) 已在 macOS、Windows 和 Linux 对应 runner 重新下载同一 Release 的 CLI，校验 SHA-256 并执行 `--version`；Linux 验证作业同时确认 `.deb` 与 AppImage 存在。当前公开 Release 共有 12 个资产。移动已有 tag 或替换远端资产仍属于单独的发布操作。
+`v1.0.0` 已有远端标签，原运行和恢复步骤见 [v1.0.0 验收记录](openspec/changes/prepare-v1-0-0-release/verification.md#正式发布流水线)。安装包公开并核验后，再更新 `site/src/releases.ts` 中的 `publicReleaseVersion` 并部署官网。
 
 ### 当前限制
 
@@ -229,21 +224,17 @@ gh release view v0.2.0 --repo bells/mclip --json isDraft,assets --jq '{isDraft, 
 
 `mclip` is a tray-first clipboard history app for everyday desktop copying. It is designed to open quickly, stay compact, search local history, and restore previous clipboard items without taking over the screen.
 
-Current stable version: [`v0.2.0`](https://github.com/bells/mclip/releases/tag/v0.2.0), published on September 19, 2026. The public release contains a macOS ARM64 DMG, Windows x64 MSI/EXE installers, Linux x86_64 preview DEB/AppImage packages, and SHA-256-verified `mclip-cli` assets for macOS, Windows, and Linux. Native Linux desktop validation, macOS notarization, and Windows code signing remain explicit support boundaries. See [PRODUCT.md](PRODUCT.md) for current behavior, [AGENTS.md](AGENTS.md) for development rules, and the [OpenSpec index](openspec/README.md) for specs and pending verification.
+This README describes `v1.0.0`. Get the installer for your platform from the [latest public GitHub Release](https://github.com/bells/mclip/releases/latest). See [PRODUCT.md](PRODUCT.md), [AGENTS.md](AGENTS.md), and the [OpenSpec index](openspec/README.md) for product behavior, development guidance, and release status.
 
-### v0.2.0 Release Highlights
+### What's new in v1.0.0
 
-- Completes the Tailwind CSS 4 UI migration across the main window, previews, About, Preferences, and confirmation surfaces, with consistent light/dark styling and visible focus states.
-- Adds System/Light/Dark appearance plus configurable main/archive counts, row numbers, and main-window branding.
-- Keeps search and footer actions fixed for large history counts, scrolls only the history region, and caps the native window to the monitor work area.
-- Sizes archive previews from rendered content, moves hover details into the independent `preview-detail` window, and keeps deletion in the detail header.
-- Tightens text and file rows to 28px while preserving 64px image rows and full thumbnails. Search, keyboard, and pointer input share one active target instead of drawing competing highlights.
-- Adds a dedicated image viewer that reuses the full detail surface, opens maximized, restores to 720×520, and supports maximize, restore, delete, and Escape-to-close.
-- Improves color-code, emoji, long-file-name, and full-path presentation without changing copied content.
-- Keeps only the main window on the startup path, warms the preview family, and creates About, Preferences, and the image viewer on demand. Revisioned snapshot/delta updates and a bounded 32 MiB single-flight image cache reduce hidden-window work. On an Apple M2, measured tray-ready median improved 51.3%, while repeated viewer-open median fell from 384.62 ms to 49.37 ms.
-- New installs keep 200 history items by default with a configurable maximum of 1000. CLI help/version stay history-independent, while version-aware SHA-256 verification and recoverable replacement protect installs and upgrades.
+- Search by short Chinese terms or partial identifiers and narrow results with `type:text`, `type:image`, `type:files`, and `is:pinned`. Older entries load by page, and the desktop app and CLI can write to the same local history concurrently.
+- Pause or resume capture from the tray. The pause state survives a restart, and you can still search and copy existing items while paused.
+- Set or reset the global shortcut in Preferences → Behavior. Check for updates manually or opt in to daily checks.
+- The app and tray have a new maple icon with existing tray icon choices preserved. On macOS, left-click the menu bar icon to toggle the window and right-click to open the native menu.
+- Use `mclip-cli get --latest --kind text --raw` to read the latest text item in its original form. The installer verifies SHA-256 for prebuilt CLI downloads.
 
-These performance results come from an Apple M2 macOS release build with an anonymized fixed fixture, 5 warm-ups, and 20 measured runs. They are not Windows device evidence; see [`performance/final-v0.1.1-runtime-performance.md`](performance/final-v0.1.1-runtime-performance.md) for the complete report.
+[Full changelog](https://www.mclip.cn/en/changelog/) · [v1.0.0 verification and recovery](openspec/changes/prepare-v1-0-0-release/verification.md)
 
 ### Features
 
@@ -258,12 +249,12 @@ These performance results come from an Apple M2 macOS release build with an anon
 - Long file names are middle-ellipsized in lists to preserve extensions, while file details show the full absolute path and full file name.
 - Supports search, arrow-key selection, Enter-to-copy, and Escape-to-hide, with one active target shared by search, keyboard, and pointer navigation.
 - Preferences include launch at login, display language, appearance theme, menu bar icon style, auto paste, maximum history count, main/group display counts, row number visibility, main-window logo visibility, and enabled content types.
-- In the v1.0.0 candidate, **Preferences → Behavior** offers manual update checks and optional daily background checks. Automatic checks are off by default. When a new version is found, you can open the GitHub Releases download page.
+- **Preferences → Behavior** offers manual update checks and optional daily background checks. Automatic checks are off by default. When a new version is found, you can open the GitHub Releases download page.
 - Supports Chinese, English, and Japanese UI. Follow System resolves `zh` locales to Chinese, `ja` locales to Japanese, and unsupported locales to English. `mclip-cli` command names, help, and output remain English-first.
 
 ### Installation
 
-Download the installer for your platform from [GitHub Release v0.2.0](https://github.com/bells/mclip/releases/tag/v0.2.0):
+Download the installer for your platform from the [latest public GitHub Release](https://github.com/bells/mclip/releases/latest).
 
 - macOS: download the `.dmg`, then drag `mclip.app` into Applications.
 - Windows: download the `.msi` or `.exe` installer and follow the setup wizard.
@@ -327,11 +318,11 @@ Windows CLI users should run this command from Git Bash or another POSIX-compati
 
 `list --json --with-meta` returns `{ meta: { pinnedCount, maxPinnedItems }, data }`, counting pins before filtering. Without `--with-meta`, JSON remains an array. CLI `--index` includes pins, unlike ordinary GUI row numbers. Pin/unpin read `settings.json` beside the selected history file, use defaults when missing, and fail safely when it is invalid.
 
-The v1.0.0 candidate adds `mclip-cli get --latest --kind text --raw` and Pause capture / Resume capture in the tray. Desktop search accepts `type:text`, `type:image`, `type:files`, and `is:pinned` prefixes. `--history-path` and `MCLIP_HISTORY_PATH` target an explicit JSON file. Standard search excludes classified secret bodies. Use `--reveal-secrets` or `--raw` to explicitly match plaintext for one invocation. See the [OpenSpec candidate and recovery record](openspec/changes/prepare-v1-0-0-release/verification.md).
+v1.0.0 supports `mclip-cli get --latest --kind text --raw` and Pause capture / Resume capture in the tray. Desktop search accepts `type:text`, `type:image`, `type:files`, and `is:pinned` prefixes. `--history-path` and `MCLIP_HISTORY_PATH` target an explicit JSON file. Standard search excludes classified secret bodies. Use `--reveal-secrets` or `--raw` to explicitly match plaintext for one invocation. See the [OpenSpec candidate and recovery record](openspec/changes/prepare-v1-0-0-release/verification.md).
 
 The current CLI does not start the desktop UI. `--help`/`help` prints help, and `--version`, `-V`, and `version` print the shared mclip product Release version without reading the history file. `agent` emits an AI-agent-ready bundle with recent history, command capabilities, and safety boundaries; it defaults to Markdown and supports `--json`. `list/search/context/agent --pinned` returns only pins; `pin` and `unpin` use a stable ID or a one-based index from the current snapshot. `clear --yes` still clears everything and reports the pinned count, while `clear --yes --keep-pinned` removes only ordinary history. `add` writes text into history without replacing the current system clipboard. `copy --index|--id` preserves selector behavior, while `copy --stdin` or implicit piped stdin writes the sole UTF-8 input to the system clipboard without directly mutating history. `transform <action>` provides JSON prettify/minify, RFC 4648 Base64, and URL-component encode/decode; successful stdout is content-only, and the command reads no history and writes no clipboard. Desktop text details use the same Rust service in an independent result window: Copy follows the normal watcher, while Replace requires confirmation and preserves the stable ID and pin state. Input is limited to 1 MiB and output to 4 MiB. Preferences downloads the GitHub Release asset for the exact desktop version; the public installer defaults to the latest published Release and accepts `MCLIP_VERSION` for a pinned install. Both prebuilt paths verify the companion SHA-256 asset before replacement and preserve the previous CLI on failure. The public script falls back to local/source builds only when a prebuilt binary is missing, so Rust/Cargo and Git are not required for the normal path.
 
-The v0.2.0 CLI masks classified sensitive text by default in Text, Markdown, and JSON output from `list`, `get`, `search`, `context`, and `agent`. `--raw` and `--reveal-secrets` explicitly reveal local plaintext for that invocation only. `copy` still writes the exact selected content to the clipboard without echoing it in the action result. Detection is a bounded, high-confidence heuristic and can produce false positives or false negatives; it is not a credential manager.
+The CLI masks classified sensitive text by default in Text, Markdown, and JSON output from `list`, `get`, `search`, `context`, and `agent`. `--raw` and `--reveal-secrets` explicitly reveal local plaintext for that invocation only. `copy` still writes the exact selected content to the clipboard without echoing it in the action result. Detection is a bounded, high-confidence heuristic and can produce false positives or false negatives; it is not a credential manager.
 
 ### Windows Notes
 
@@ -359,11 +350,13 @@ Open `mclip` again after removing the quarantine attribute.
 - `settings.json`: preferences.
 - `history-assets/images/`: PNG assets generated for image history.
 
+The standard v1.0.0 release build uses JSON. Candidate builds with `sqlite-history` use a separate storage directory. See the [verification record](openspec/changes/prepare-v1-0-0-release/verification.md#数据升级和回退) for upgrade and rollback steps.
+
 Pin metadata is stored as additive JSON fields that the v0.1.1 serde model ignores, so it can parse a v0.2.0 history file. The older app does not understand pin protection and may trim those entries as ordinary history. Before downgrading, back up both `history.json` and `history-assets/`, then restore that backup when returning to the newer version.
 
-The app does not upload clipboard contents. It requests the latest GitHub Releases version only when you manually click “Check for Updates”. On Windows, the installer may access the network only to download WebView2 when the runtime is missing.
+The app does not upload clipboard contents. Manual update checks, opt-in daily update checks, and CLI downloads may contact GitHub. On Windows, the installer may access the network only to download WebView2 when the runtime is missing.
 
-The v0.2.0 privacy controls add local sensitive-text classification, masked presentation, and configurable source-application exclusions. Masking protects the UI and default CLI output; it is not encryption at rest. Original text remains local plaintext in `history.json` so explicit copy stays byte-exact. The versioned detector intentionally covers only a small high-confidence set and can miss secrets or mask ordinary text. Source identity is also best-effort: macOS uses a bundle ID, Windows a normalized executable name, and X11 `WM_CLASS`; pure Wayland source exclusion is currently unavailable. These controls are not a password manager, DLP system, or breach-prevention guarantee.
+Privacy controls include local sensitive-text classification, masked presentation, and configurable source-application exclusions. Masking protects the UI and default CLI output; it is not encryption at rest. Original text remains local plaintext in `history.json` so explicit copy stays byte-exact. The versioned detector intentionally covers only a small high-confidence set and can miss secrets or mask ordinary text. Source identity is also best-effort: macOS uses a bundle ID, Windows a normalized executable name, and X11 `WM_CLASS`; pure Wayland source exclusion is currently unavailable. These controls are not a password manager, DLP system, or breach-prevention guarantee.
 
 ### Development
 
@@ -416,22 +409,19 @@ On Vercel, the root path `/` is redirected to `/en/` by `site/vercel.json` at th
 
 ### Release
 
-GitHub Actions creates release drafts from version tags. `v0.2.0` has been published through this flow:
+Pushing a `refs/tags/v*` tag builds desktop installers and supported `mclip-cli` binaries with SHA-256 companions. The workflow downloads the CLI assets from the same GitHub draft to check checksums and versions, and confirms that the Linux preview packages are present. The release owner reviews the draft before publishing.
+
+Before creating a tag, align the root and site packages, Cargo manifest and lockfile, and the frontend fallback version. Website structured data reads `site/package.json` directly. Run `pnpm run site:test`, `pnpm run site:build`, and the root contract tests before tagging.
+
+For a new version, create the tag from the verified release commit and push the full `refs/tags/<tag>` ref to avoid ambiguity with a same-named branch. These commands inspect the current v1.0.0 tag, draft assets, and latest public release.
 
 ```bash
-git tag v0.2.0
-git push origin v0.2.0
+git ls-remote origin refs/tags/v1.0.0
+gh release view v1.0.0 --repo bells/mclip --json isDraft,assets
+gh release view --repo bells/mclip --json tagName,publishedAt
 ```
 
-The tag, root package, site package, Cargo package/lockfile, frontend fallback, website structured version, and built `mclip-cli --version` must all match. Product version `0.2.0` must be released with tag `v0.2.0`; the shared pnpm lock records dependencies rather than the app version. The workflow builds macOS/Windows installers, Linux x86_64 preview packages pending native validation, and each supported `mclip-cli` binary with its `.sha256` companion, then creates a Draft Release for release-owner review and publication.
-
-Inspect the candidate draft or published release assets:
-
-```bash
-gh release view v0.2.0 --repo bells/mclip --json isDraft,assets --jq '{isDraft, assets: [.assets[].name]}'
-```
-
-The `v0.2.0` release workflow [run 35414182138](https://github.com/bells/mclip/actions/runs/35414182138) downloaded each CLI from the same Release on its matching OS, verified SHA-256, and ran `--version`; the Linux verification job also confirmed the `.deb` and AppImage assets. The public release contains 12 assets. Moving an existing tag or replacing remote assets remains a separate release-owner action and is never performed implicitly by an ordinary source verification.
+The remote v1.0.0 tag already exists. See the [v1.0.0 verification record](openspec/changes/prepare-v1-0-0-release/verification.md#正式发布流水线) for the original run and recovery. After the public installers have been verified, update `publicReleaseVersion` in `site/src/releases.ts` and deploy the website.
 
 ### Known Limitations
 

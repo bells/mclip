@@ -1,8 +1,8 @@
 # OpenSpec 项目索引 / Project Index
 
-候选记录 / Candidate record: 2026-11-30。源码候选为 `1.0.0`，公开稳定版为 `0.2.0`。[`v0.2.0`](https://github.com/bells/mclip/releases/tag/v0.2.0) 已发布；本文继续单独记录规格、任务、自动化、原生验收与交付证据。
+源码版本为 `1.0.0`。2026-12-04 核对时，远端标签已存在，首次发布工作流停在版本校验，最新公开版仍为 `v0.2.0`。查看 [v1.0.0 发布记录](changes/prepare-v1-0-0-release/verification.md#正式发布流水线) 和 [最新公开 Release](https://github.com/bells/mclip/releases/latest)。
 
-The source candidate is `1.0.0` and the current stable release is `0.2.0`. The public release exists, while this index keeps specification, implementation, automated checks, native acceptance, and delivery evidence separate.
+The source version is `1.0.0`. On 2026-12-04, its tag existed and the first release workflow had stopped at version validation. The latest public Release was still `v0.2.0`.
 
 ## 阅读顺序 / Reading Order
 

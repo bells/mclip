@@ -6,6 +6,7 @@ import {
   SITE_LOCALES,
   type SiteLocale,
 } from "../i18n/locales";
+import { isSiteVersionPublished, publicReleaseUrl, siteVersion } from "../releases";
 import "../styles/global.css";
 
 interface FaqItem {
@@ -34,7 +35,6 @@ const ogImage = `${site}/og-image.png`;
 const demoVideo = `${site}/videos/mclip-v0.2.0-demo.mp4`;
 const demoPoster = `${site}/videos/mclip-v0.2.0-demo-poster.png`;
 const githubUrl = "https://github.com/bells/mclip";
-const currentReleaseUrl = "https://github.com/bells/mclip/releases/tag/v0.2.0";
 const installUrl = `${site}/install.sh`;
 const publisherId = `${site}/#organization`;
 const softwareId = `${site}/#software`;
@@ -60,6 +60,9 @@ const metadataCopy: Record<
       "文本、图片和文件历史",
       "系统文件列表回填",
       "搜索与独立预览窗口",
+      "按类型与置顶状态筛选历史",
+      "从托盘暂停剪贴板记录",
+      "可自定义的全局唤起快捷键",
       "跟随系统、浅色和深色外观",
       "菜单栏与系统托盘入口",
       "AI Agent 上下文与受控操作的 mclip-cli Agent 模式",
@@ -86,6 +89,9 @@ const metadataCopy: Record<
       "Text, image, and file history",
       "System file-list restore",
       "Search and independent preview windows",
+      "History filters by type and pin status",
+      "Pause clipboard capture from the tray",
+      "Configurable global window shortcut",
       "System, light, and dark appearance",
       "Menu bar and system tray access",
       "mclip-cli Agent Mode for AI Agent context and controlled actions",
@@ -113,6 +119,9 @@ const metadataCopy: Record<
       "テキスト、画像、ファイルの履歴",
       "システムのファイル一覧として復元",
       "検索と独立したプレビューウィンドウ",
+      "種類やピン留め状態で履歴を絞り込み",
+      "トレイからクリップボードの記録を一時停止",
+      "カスタマイズ可能なグローバルショートカット",
       "システム、ライト、ダークの外観",
       "メニューバーとシステムトレイから起動",
       "AI Agent のコンテキストと制御された操作に対応する mclip-cli Agent Mode",
@@ -188,12 +197,10 @@ const jsonLdGraph = [
     name: "mclip",
     applicationCategory: "UtilitiesApplication",
     operatingSystem: ["macOS", "Windows", "Linux x86_64 (preview)"],
-    softwareVersion: "0.2.0",
-    datePublished: "2026-09-19",
+    softwareVersion: siteVersion,
     url: productUrl,
     mainEntityOfPage: canonicalUrl,
-    downloadUrl: currentReleaseUrl,
-    installUrl,
+    releaseNotes: `${site}${localizedPath(lang, "/en/changelog/")}`,
     codeRepository: githubUrl,
     description: meta.productDescription,
     image: ogImage,
@@ -202,12 +209,16 @@ const jsonLdGraph = [
     inLanguage: locale.htmlLang,
     isAccessibleForFree: true,
     publisher: { "@id": publisherId },
-    offers: {
-      "@type": "Offer",
-      price: "0",
-      priceCurrency: "USD",
-      url: currentReleaseUrl,
-    },
+    ...(isSiteVersionPublished && {
+      downloadUrl: publicReleaseUrl,
+      installUrl,
+      offers: {
+        "@type": "Offer",
+        price: "0",
+        priceCurrency: "USD",
+        url: publicReleaseUrl,
+      },
+    }),
     featureList: meta.featureList,
     keywords: meta.keywords,
   },

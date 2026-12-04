@@ -62,15 +62,13 @@ jobs:
           CARGO_PACKAGE_VERSION="$(cargo metadata --manifest-path src-tauri/Cargo.toml --no-deps --format-version 1 | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).packages.find((entry) => entry.name === 'mclip').version")"
           CARGO_LOCK_VERSION="$(awk '$0 == "name = \"mclip\"" { getline; gsub(/^version = \"|\"$/, ""); print; exit }' src-tauri/Cargo.lock)"
           FRONTEND_FALLBACK_VERSION="$(node -e "const source=require('fs').readFileSync('src/constants.ts','utf8');const match=source.match(/DEFAULT_APP_VERSION = \\\"([^\\\"]+)\\\"/);if(!match)process.exit(1);process.stdout.write(match[1])")"
-          SITE_SCHEMA_VERSION="$(node -e "const source=require('fs').readFileSync('site/src/layouts/SiteLayout.astro','utf8');const match=source.match(/softwareVersion: \\\"([^\\\"]+)\\\"/);if(!match)process.exit(1);process.stdout.write(match[1])")"
 
           for VERSION_SOURCE in \
             "package.json:$ROOT_PACKAGE_VERSION" \
             "site/package.json:$SITE_PACKAGE_VERSION" \
             "src-tauri/Cargo.toml:$CARGO_PACKAGE_VERSION" \
             "src-tauri/Cargo.lock:$CARGO_LOCK_VERSION" \
-            "src/constants.ts:$FRONTEND_FALLBACK_VERSION" \
-            "site/src/layouts/SiteLayout.astro:$SITE_SCHEMA_VERSION"
+            "src/constants.ts:$FRONTEND_FALLBACK_VERSION"
           do
             SOURCE_NAME="${VERSION_SOURCE%%:*}"
             SOURCE_VERSION="${VERSION_SOURCE#*:}"
@@ -129,39 +127,25 @@ jobs:
           tagName: v__VERSION__
           releaseName: "mclip v__VERSION__"
           releaseBody: |
-            mclip v__VERSION__ 已发布，提供 macOS 和 Windows 安装包，并生成待原生桌面验证的 Linux x86_64 预览包。它是一个本地优先的剪贴板历史工具，适合从菜单栏/托盘快速找回最近复制过的文本、图片和文件。
+            mclip v__VERSION__ 提供 macOS ARM64、Windows x64 安装包和 Linux x86_64 预览包。
 
-            mclip v__VERSION__ is now available with macOS and Windows installers plus Linux x86_64 preview packages pending native desktop verification. It is a local-first clipboard history tool for quickly bringing back recently copied text, images, and files from the menu bar or system tray.
+            mclip v__VERSION__ includes macOS ARM64 and Windows x64 installers and Linux x86_64 preview packages.
 
-            ## 本版本包含
+            ## 本版本更新
 
-            - 文本、图片、文件三类剪贴板历史，重复复制会自动更新到最新位置。
-            - 最近历史快速访问，主界面和历史分组展示条数可配置，默认分别为 10 和 50。
-            - 主窗口搜索栏和底部操作区固定，大条数历史只滚动中间内容并受显示器工作区保护。
-            - 历史分组按真实内容定高，hover 详情使用独立窗口，删除动作统一放在详情标题区。
-            - 搜索、复制、删除、清空历史，以及 `CommandOrControl+Shift+V` 全局快捷键。
-            - 常用记录可置顶；新增置顶上限默认 10 条、可调为 5–20，且置顶不占普通历史保留与展示条数。
-            - 偏好设置：登录时启动、中英日语言、外观主题、菜单栏图标样式、自动粘贴、展示条数、序号、主窗口 Logo、最大历史条数和保存类型。
-            - 颜色代码、Emoji、长文件名与完整文件路径提供更清晰的展示，但复制内容保持原样。
-            - `mclip-cli` 提供 Agent 模式、无需读取历史的 help/version、版本感知升级和 SHA-256 校验的预构建安装。
-            - 文本详情和 `mclip-cli transform` 支持有界 JSON、Base64、URL component 转换；桌面替换历史必须确认。
-            - 已分类的敏感文本在桌面和 CLI/Agent 默认输出中遮罩；显式 reveal/raw 或 copy 仍使用本地原文。可按稳定来源应用标识排除捕获，并如实报告平台能力。
-            - 剪贴板历史仅保存在本机，不会上传到云端。
+            - 搜索支持中文短词、标识符片段，以及 `type:text`、`type:image`、`type:files` 和 `is:pinned` 筛选。较早记录按页加载，桌面和 CLI 的并发写入共享同一份本地历史。
+            - 从托盘菜单暂停或继续记录。暂停状态会在重启后恢复，仍可查看和使用已有历史。
+            - 在「偏好设置 → 行为」自定义或恢复全局快捷键（默认 `CommandOrControl+Shift+V`），也可以手动检查更新或开启默认关闭的每日自动检查。
+            - 更新应用和托盘的枫叶图标，保留既有的托盘图标选项。
+            - `mclip-cli get --latest --kind text --raw` 可在脚本中读取最近一条文本的本地原文。支持的 CLI 平台继续提供对应的 SHA-256 校验文件。
 
-            ## Included in this release
+            ## What's new
 
-            - Text, image, and file clipboard history, with repeated copies moved back to the top.
-            - Quick access to recent history, with configurable main-window and archive-group item counts, defaulting to 10 and 50 respectively.
-            - Fixed search and footer regions, with large histories scrolling only in the middle and native height capped to the monitor work area.
-            - Content-sized archive windows, independent hover details, and a consistent detail-owned delete action.
-            - Search, copy, delete, clear history, and the `CommandOrControl+Shift+V` global shortcut.
-            - Frequently reused entries can be pinned; the new-pin cap defaults to 10, can be set from 5 to 20, and pins do not consume ordinary retention or display counts.
-            - Preferences for launch at login, Chinese/English/Japanese language, appearance theme, menu bar icon style, auto paste, display counts, row numbers, main-window branding, maximum history size, and enabled history types.
-            - Clearer color-code, emoji, long-file-name, and full-path presentation without changing copied content.
-            - `mclip-cli` Agent Mode, history-independent help/version, version-aware upgrades, and SHA-256-verified prebuilt installation.
-            - Text details and `mclip-cli transform` provide bounded JSON, Base64, and URL-component transformations; desktop history replacement requires confirmation.
-            - Classified sensitive text is masked in desktop and default CLI/Agent output; explicit reveal/raw or copy still uses local original content. Capture can be excluded by stable source identity with honest platform capability reporting.
-            - Clipboard history stays on your device and is not uploaded.
+            - Search short Chinese terms and partial identifiers, or filter with `type:text`, `type:image`, `type:files`, and `is:pinned`. Older entries load by page, and the desktop app and CLI can write to the same local history concurrently.
+            - Pause and resume capture from the tray. The pause state survives a restart, and you can still use existing history while paused.
+            - In Preferences → Behavior, set or reset the global shortcut (default `CommandOrControl+Shift+V`), check for updates manually, or opt in to daily checks.
+            - The app and tray have a new maple icon. Existing tray icon choices are preserved.
+            - Use `mclip-cli get --latest --kind text --raw` to read the most recent text item in a script. Supported CLI builds come with SHA-256 checksums.
 
             ## 隐私边界 / Privacy limits
 
@@ -175,9 +159,9 @@ jobs:
 
             Choose the installer for your platform from the Assets below.
 
-            CLI 用户可以使用公开安装脚本，默认下载本 Release 的预构建 `mclip-cli` 及其 SHA-256 校验资产：
+            CLI 用户可以使用公开安装脚本，默认下载最新公开版本的预构建 `mclip-cli` 及其 SHA-256 校验资产：
 
-            CLI users can use the public install script, which downloads the prebuilt `mclip-cli` and its SHA-256 companion from this release:
+            CLI users can use the public install script, which downloads the prebuilt `mclip-cli` and its SHA-256 companion from the latest public release:
 
             ```bash
             curl -fsSL https://www.mclip.cn/install.sh | sh

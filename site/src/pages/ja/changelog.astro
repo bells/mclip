@@ -16,6 +16,19 @@ import SiteLayout from "../../layouts/SiteLayout.astro";
       <LanguageNav lang="ja" path="/ja/changelog/" />
     </div>
     <h1>更新履歴</h1>
+    <article class="release-note" id="v1.0.0">
+      <p class="eyebrow">1.0.0</p>
+      <h2>履歴をすばやく検索し、トレイから記録を一時停止</h2>
+      <p>
+        中国語の短い語句や識別子の一部を検索でき、<code>type:text</code>、<code>type:image</code>、<code>type:files</code>、<code>is:pinned</code> で絞り込めます。古い履歴はページ単位で読み込み、アプリと CLI から同じローカル履歴に並行して書き込めます。
+      </p>
+      <p>
+        トレイから記録を一時停止または再開できます。一時停止の状態は再起動後も保持されます。環境設定の「動作」では、グローバルショートカットの変更とリセット、手動の更新確認、既定でオフの毎日の更新確認を設定できます。アプリとトレイには新しいカエデのアイコンを使用します。
+      </p>
+      <p>
+        <code>mclip-cli get --latest --kind text --raw</code> は直近のテキスト項目をそのまま出力します。Linux x86_64 は引き続きプレビュー版で、利用できる機能はセッションによって異なります。
+      </p>
+    </article>
     <article class="release-note">
       <p class="eyebrow">0.2.0 · 2026 年 9 月 19 日正式公開</p>
       <h2>デスクトップ、CLI、公式サイトを同時公開</h2>

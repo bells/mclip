@@ -16,6 +16,19 @@ import SiteLayout from "../../layouts/SiteLayout.astro";
       <LanguageNav lang="zh" path="/zh/changelog/" />
     </div>
     <h1>更新日志</h1>
+    <article class="release-note" id="v1.0.0">
+      <p class="eyebrow">1.0.0</p>
+      <h2>更快找到历史，随时暂停记录</h2>
+      <p>
+        搜索支持中文短词、标识符片段，以及 <code>type:text</code>、<code>type:image</code>、<code>type:files</code> 和 <code>is:pinned</code> 筛选。较早的记录按页载入，桌面和 CLI 可以并发更新同一份本地历史。
+      </p>
+      <p>
+        在托盘菜单暂停或继续记录，暂停状态会在重启后恢复。偏好设置的「行为」页支持自定义或恢复全局快捷键、手动检查更新，以及默认关闭的每日自动检查。应用与托盘采用新的枫叶图标。
+      </p>
+      <p>
+        <code>mclip-cli get --latest --kind text --raw</code> 可输出最近一条文本的本地原文。Linux x86_64 仍为预览版，实际能力取决于桌面会话。
+      </p>
+    </article>
     <article class="release-note">
       <p class="eyebrow">0.2.0 · 2026-09-19 正式发布</p>
       <h2>桌面、CLI 与官网同步发布</h2>

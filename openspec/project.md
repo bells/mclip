@@ -2,7 +2,7 @@
 
 Reviewed against source on 2026-09-16. This is implementation context for new changes; it does not certify a release. See [the OpenSpec index](README.md) for baseline specs, active changes, and evidence boundaries, and [AGENTS.md](../AGENTS.md) for the detailed code map.
 
-项目上下文：源码版本为 `0.2.0`；七个窗口、中英日三语及 v0.2.0 功能已进入代码。Linux 为待原生验收的 x64 预览实现，macOS/Windows 全面体验检查也仍由发布负责人执行。规格校验、功能实现、原生验收和发布状态分别记录。
+项目源码版本为 `1.0.0`，包含七个窗口、中英日三语、托盘暂停、可配置全局快捷键和长历史搜索。Linux 是 x86_64 预览实现。原生场景和发布状态见 [v1.0.0 验收记录](changes/prepare-v1-0-0-release/verification.md)。
 
 ## Purpose
 
@@ -52,6 +52,9 @@ return to their current work with minimal interruption.
 - Preferences is a searchable six-destination settings center with immediate,
   serialized saving and failure rollback. Native ignored-app selection stores only
   normalized IDs; metadata is local and invalid entries remain removable.
+- Behavior stores the global shortcut in `windowShortcut` and the optional daily
+  update check in `autoCheckUpdates`. A failed shortcut registration preserves the
+  previous shortcut. Update checks query GitHub's latest public stable release.
 - Sensitive classification is local and bounded to 64 KiB. Fixed display masking
   is not encryption; explicit copy/reveal uses originals. Reading legacy history
   must not reclassify or rewrite it. Pure Wayland source exclusion is unavailable.
@@ -173,6 +176,10 @@ be draggable.
 - Linux polls every 500ms through a long-lived serialized `arboard` broker. Skipping
   full payload work through signature-first polling remains an open task; do not
   infer it is implemented from the presence of a change-token helper on macOS.
+- The tray pause state persists in `capture-state.json`. Resuming establishes a new
+  clipboard baseline. The default JSON store serializes desktop and CLI writers.
+- History queries page results and support `type:text`, `type:image`, `type:files`,
+  and `is:pinned` filters.
 - File-list data takes precedence over image-like clipboard data.
 - `file://` URL text should convert to file history when file history is
   enabled.
@@ -205,6 +212,7 @@ be draggable.
 - The Cargo package contains both `mclip` and `mclip-cli`; keep
   `default-run = "mclip"` in `src-tauri/Cargo.toml`.
 - CLI help/version and transform help/execution must not read a history file.
+- `get --latest --kind text --raw` reads the latest text item as plaintext.
 - `agent` outputs an Agent-ready bundle with recent history, command capability
   information, and safety boundaries.
 - `agent`, `list`, `get`, `search`, and `context` mask classified sensitive text by
@@ -272,11 +280,12 @@ likewise require separate native sessions.
 ## GitHub Actions And Release
 
 - CI runs on `macos-latest`, `windows-2022`, and `ubuntu-24.04`.
-- CI uses Node 24, pnpm 10.33.0, Rust stable with rustfmt, `pnpm install --frozen-lockfile`, `pnpm run check`, and `node --test tests/*.test.mjs`; Linux also builds `.deb`/AppImage packages.
+- CI uses Node 24, pnpm 10.33.0, Rust stable with rustfmt, `pnpm install --frozen-lockfile`, `pnpm run check`, and `node --test tests/*.test.mjs`. Linux also tests and builds the website and builds `.deb`/AppImage packages.
 - Release is triggered by `v*` tags.
 - Release validates the tag against root/site package versions, Cargo manifest/lock,
-  and built CLI output. Keep the frontend fallback version in `src/constants.ts`
-  aligned as well. The pnpm workspace lock contains dependencies, not the app's own version.
+  the frontend fallback in `src/constants.ts`, and built CLI output. The website uses
+  the site package version in its structured data. Installer links use the verified
+  public version in `site/src/releases.ts`.
 - Tauri package version follows `src-tauri/tauri.conf.json` `"version":
   "../package.json"`.
 - Release artifacts are created as draft GitHub Releases.

@@ -6,11 +6,12 @@ import Hero from "../../components/Hero.astro";
 import InstallGuide from "../../components/InstallGuide.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
+import { desktopDownloads, isSiteVersionPublished, publicReleaseVersion, siteVersion } from "../../releases";
 
 const features = [
   {
     title: "Open from the tray",
-    body: "Click the menu bar or system tray icon. Open mclip when you need it, then get back to work.",
+    body: "Open mclip from the menu bar or system tray. In v1.0.0, pause capture from the tray or change the global shortcut in Behavior settings.",
   },
   {
     title: "Text, images, and files",
@@ -22,7 +23,7 @@ const features = [
   },
   {
     title: "Keyboard first",
-    body: "Type to search, use arrow keys to select, and press Enter to copy. Pin the items you reach for most.",
+    body: "Type to search, use arrow keys to select, and press Enter to copy. In v1.0.0, use filters like type:text or is:pinned to narrow your history.",
   },
   {
     title: "Local by default",
@@ -30,7 +31,7 @@ const features = [
   },
   {
     title: "Three platforms",
-    body: "Available for macOS, Windows, and Linux. Follow the system theme and choose Chinese, English, or Japanese.",
+    body: "Available for macOS, Windows, and Linux x86_64 preview. Follow the system theme and choose Chinese, English, or Japanese.",
   },
 ];
 
@@ -53,21 +54,21 @@ const installItems = [
   {
     title: "macOS",
     format: "ARM64 · DMG",
-    href: "https://github.com/bells/mclip/releases/download/v0.2.0/mclip_0.2.0_aarch64.dmg",
+    href: desktopDownloads.macDmg,
     body: "Open the DMG and drag mclip.app into Applications. Not notarized; macOS may quarantine the first launch.",
   },
   {
     title: "Windows",
     format: "x64 · EXE / MSI",
-    href: "https://github.com/bells/mclip/releases/download/v0.2.0/mclip_0.2.0_x64-setup.exe",
-    alternatives: [{ label: "MSI", href: "https://github.com/bells/mclip/releases/download/v0.2.0/mclip_0.2.0_x64_en-US.msi" }],
+    href: desktopDownloads.windowsExe,
+    alternatives: [{ label: "MSI", href: desktopDownloads.windowsMsi }],
     body: "Run the EXE or MSI installer. Unsigned; Windows SmartScreen may show an unknown-publisher warning.",
   },
   {
     title: "Linux",
     format: "x86_64 · DEB / AppImage",
-    href: "https://github.com/bells/mclip/releases/download/v0.2.0/mclip_0.2.0_amd64.deb",
-    alternatives: [{ label: "AppImage", href: "https://github.com/bells/mclip/releases/download/v0.2.0/mclip_0.2.0_amd64.AppImage" }],
+    href: desktopDownloads.linuxDeb,
+    alternatives: [{ label: "AppImage", href: desktopDownloads.linuxAppImage }],
     body: "Linux x86_64 preview with DEB and AppImage. Tray, shortcuts, auto-paste, source identity, and positioning vary by desktop session. No ARM64 packages.",
   },
 ];
@@ -79,7 +80,7 @@ const faqItems = [
   },
   {
     question: "Is sensitive-content masking encryption?",
-    answer: "No. The v0.2.0 mask protects the UI and default CLI output, while original history remains local plaintext so copy stays exact. Detection and source identity are best-effort and can produce false results; source-application exclusion is currently unavailable on pure Wayland.",
+    answer: "No. Masking protects the UI and default CLI output, while original history remains local plaintext so copy stays exact. Detection and source identity are best-effort and can produce false results; source-application exclusion is currently unavailable on pure Wayland.",
   },
   {
     question: "What if macOS says the app is damaged?",
@@ -151,16 +152,16 @@ const faqItems = [
         <h2>Your clipboard history stays on your computer.</h2>
       </div>
       <p>
-        mclip does not upload clipboard contents. v0.2.0 masks detected sensitive text by default, but history remains local plaintext: masking is not encryption at rest, and heuristic detection or source exclusions are not DLP or breach-prevention guarantees.
+        mclip keeps clipboard contents on your device. Detected sensitive text is masked by default, while the local history is stored as plaintext. Masking is not encryption at rest. Detection and source exclusions use best-effort rules.
       </p>
     </section>
 
     <InstallGuide
       id="install"
-      title="Download v0.2.0"
+      title={`Download v${publicReleaseVersion}`}
       intro="Choose a package for your platform. Installation notes are listed below."
       downloadLabel="Download"
-      releaseNote="v0.2.0 was published on September 19, 2026 and is available from GitHub Releases."
+      releaseNote={isSiteVersionPublished ? undefined : `v${siteVersion} is in preparation. The installers above are for the latest public release, v${publicReleaseVersion}.`}
       releaseLabel="All release assets"
       sourceLabel="Source code"
       items={installItems}

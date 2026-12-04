@@ -49,7 +49,7 @@ test("one pnpm workspace lock governs the application and website", async () => 
   assert.equal(existsSync("site/pnpm-lock.yaml"), false);
 });
 
-test("candidate source version and public download metadata stay consistent", async () => {
+test("source version and website structured version use the same package version", async () => {
   const [
     rootPackageSource,
     sitePackageSource,
@@ -58,6 +58,7 @@ test("candidate source version and public download metadata stay consistent", as
     tauriSource,
     constants,
     siteLayout,
+    siteReleases,
     llms,
   ] = await Promise.all([
     readSource("package.json"),
@@ -67,6 +68,7 @@ test("candidate source version and public download metadata stay consistent", as
     readSource("src-tauri/tauri.conf.json"),
     readSource("src/constants.ts"),
     readSource("site/src/layouts/SiteLayout.astro"),
+    readSource("site/src/releases.ts"),
     readSource("site/public/llms.txt"),
   ]);
   const rootPackage = JSON.parse(rootPackageSource);
@@ -79,8 +81,9 @@ test("candidate source version and public download metadata stay consistent", as
   assert.match(cargoLock, /name = "mclip"\r?\nversion = "1\.0\.0"/);
   assert.equal(tauri.version, "../package.json");
   assert.match(constants, /DEFAULT_APP_VERSION = "1\.0\.0"/);
-  assert.match(siteLayout, /softwareVersion: "0\.2\.0"/);
-  assert.match(llms, /Current stable version: 0\.2\.0/);
+  assert.match(siteLayout, /softwareVersion: siteVersion/);
+  assert.match(siteReleases, /import \{ version as siteVersion \} from "\.\.\/package\.json"/);
+  assert.ok(llms.includes(`Documented source version: ${sitePackage.version}`));
   assert.equal(existsSync("package-lock.json"), false);
   assert.equal(existsSync("site/package-lock.json"), false);
   assert.equal(existsSync("site/pnpm-lock.yaml"), false);
@@ -129,7 +132,7 @@ test("CI and release use Node 24 with frozen pnpm installs", async () => {
   assert.match(release, /CARGO_PACKAGE_VERSION/);
   assert.match(release, /CARGO_LOCK_VERSION/);
   assert.match(release, /FRONTEND_FALLBACK_VERSION/);
-  assert.match(release, /SITE_SCHEMA_VERSION/);
+  assert.doesNotMatch(release, /SITE_SCHEMA_VERSION|SiteLayout\.astro/);
   assert.match(release, /cli_asset: mclip-cli-darwin-arm64/);
   assert.match(release, /cli_asset: mclip-cli-windows-x64\.exe/);
   assert.match(release, /cli_asset: mclip-cli-linux-x64/);

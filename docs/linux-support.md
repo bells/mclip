@@ -1,8 +1,9 @@
 # Linux desktop support
 
-This document defines the maintainer contract for the Linux desktop tier. It is
-an implementation and verification guide, not a claim that every Linux desktop
-session is supported.
+This document defines the v1.0.0 Linux x86_64 preview and its native
+verification protocol. Check the [latest public release](https://github.com/bells/mclip/releases/latest)
+for downloadable packages and the [v1.0.0 verification record](../openspec/changes/prepare-v1-0-0-release/verification.md)
+for candidate builds and session evidence.
 
 ## Build target and prerequisites
 
@@ -101,7 +102,9 @@ from evidence status: an untested session is not automatically a runtime failure
 Results from X11,
 XWayland, or one Wayland compositor must not be generalized to another.
 
-## v0.2.0 exclusions
+## v1.0.0 preview scope
+
+The preview excludes the following.
 
 - Linux ARM64 prebuilt desktop or CLI assets.
 - AUR, Flatpak, Snap, RPM, or distro-repository publication.

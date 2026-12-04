@@ -1,6 +1,13 @@
 # mclip v1.0.0 候选包与原生验收
 
-最后更新于 2026-12-02。候选版本为 1.0.0，公开稳定版为 v0.2.0。本轮验收 ad-hoc／未签名候选。正式发布的 tag、下载资产和官网版本由发布授权控制。
+最后更新于 2026-12-04。本轮原生验收使用 v1.0.0 的 ad-hoc／未签名候选。当前公开下载以 GitHub Releases 为准。
+
+## 正式发布流水线
+
+- 2026-12-03，远端 `refs/tags/v1.0.0` 从 `5f882cb0de69948eaad579a8b5b30dfc5ae6cab1` 启动 [Release run 47117728735](https://github.com/bells/mclip/actions/runs/47117728735)。三个平台都在打包前失败，错误为 `Tag version (1.0.0) does not match site/src/layouts/SiteLayout.astro (0.2.0).`
+- 2026-12-04，核对到远端同名分支仍指向 `ebeeaaa`，标签仍指向首次运行 SHA；GitHub 最新公开版为 `v0.2.0`。从旧 run 直接重试会继续使用首次触发的提交。
+- 官网结构化版本改为读取 CI 已检查的 `site/package.json`，公开安装链接由 `site/src/releases.ts` 维护。正式发布工作流构建默认 JSON 版本，SQLite 候选流水线另行验收。
+- 发布负责人确认修复提交、远端标签指向及 Release 状态后，可将现有未发布标签移到已验证的提交并用完整 tag ref 推送，观察新运行生成 Draft。核验安装包和 CLI 校验资产、公开 Release 后，更新官网的公开版本并部署。
 
 ## 当前候选下载
 

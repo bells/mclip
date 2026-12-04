@@ -6,11 +6,12 @@ import Hero from "../../components/Hero.astro";
 import InstallGuide from "../../components/InstallGuide.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
+import { desktopDownloads, isSiteVersionPublished, publicReleaseVersion, siteVersion } from "../../releases";
 
 const features = [
   {
     title: "从托盘，随手唤起",
-    body: "点击菜单栏或系统托盘图标，需要时打开，用完回到手头工作。",
+    body: "从菜单栏或系统托盘打开 mclip。v1.0.0 支持在托盘暂停记录，也可在行为设置中自定义全局快捷键。",
   },
   {
     title: "文字、图片、文件",
@@ -22,7 +23,7 @@ const features = [
   },
   {
     title: "键盘操作，一气呵成",
-    body: "输入搜索，方向键选择，回车复制。常用内容置顶，下次不用再找。",
+    body: "输入搜索，方向键选择，回车复制。v1.0.0 支持用 type:text 或 is:pinned 等条件筛选历史。",
   },
   {
     title: "内容留在本机",
@@ -30,7 +31,7 @@ const features = [
   },
   {
     title: "三个平台，同样顺手",
-    body: "支持 macOS、Windows 和 Linux。外观可跟随系统，界面支持中文、英文和日文。",
+    body: "支持 macOS、Windows 和 Linux x86_64 预览版。外观可跟随系统，界面支持中文、英文和日文。",
   },
 ];
 
@@ -53,21 +54,21 @@ const installItems = [
   {
     title: "macOS",
     format: "ARM64 · DMG",
-    href: "https://github.com/bells/mclip/releases/download/v0.2.0/mclip_0.2.0_aarch64.dmg",
+    href: desktopDownloads.macDmg,
     body: "下载 DMG，把 mclip.app 拖入应用程序。当前版本未公证，首次打开可能需要解除系统隔离。",
   },
   {
     title: "Windows",
     format: "x64 · EXE / MSI",
-    href: "https://github.com/bells/mclip/releases/download/v0.2.0/mclip_0.2.0_x64-setup.exe",
-    alternatives: [{ label: "MSI", href: "https://github.com/bells/mclip/releases/download/v0.2.0/mclip_0.2.0_x64_en-US.msi" }],
+    href: desktopDownloads.windowsExe,
+    alternatives: [{ label: "MSI", href: desktopDownloads.windowsMsi }],
     body: "下载 EXE 或 MSI，按向导安装。当前版本未签名，Windows SmartScreen 可能提示未知发布者。",
   },
   {
     title: "Linux",
     format: "x86_64 · DEB / AppImage",
-    href: "https://github.com/bells/mclip/releases/download/v0.2.0/mclip_0.2.0_amd64.deb",
-    alternatives: [{ label: "AppImage", href: "https://github.com/bells/mclip/releases/download/v0.2.0/mclip_0.2.0_amd64.AppImage" }],
+    href: desktopDownloads.linuxDeb,
+    alternatives: [{ label: "AppImage", href: desktopDownloads.linuxAppImage }],
     body: "Linux x86_64 预览版，提供 DEB 和 AppImage。托盘、快捷键、自动粘贴和来源识别等能力随桌面会话而异；暂不提供 ARM64 包。",
   },
 ];
@@ -79,7 +80,7 @@ const faqItems = [
   },
   {
     question: "敏感内容遮罩等于加密吗？",
-    answer: "不等于。v0.2.0 的遮罩只保护界面和默认 CLI 输出，原始历史仍以本地明文保存，以保证复制内容不变。检测与来源应用识别都是 best-effort，可能误报或漏报；纯 Wayland 当前无法执行来源应用排除。",
+    answer: "不等于。遮罩只保护界面和默认 CLI 输出，原始历史仍以本地明文保存，以保证复制内容不变。检测与来源应用识别都是 best-effort，可能误报或漏报；纯 Wayland 当前无法执行来源应用排除。",
   },
   {
     question: "macOS 首次打开提示应用已损坏怎么办？",
@@ -151,16 +152,16 @@ const faqItems = [
         <h2>你的剪贴板，留在你的电脑。</h2>
       </div>
       <p>
-        mclip 不上传剪贴板内容。v0.2.0 默认遮罩检测到的敏感文本，但历史仍是本地明文；遮罩不是静态加密，启发式检测和来源应用排除也不是 DLP 或泄露防护保证。
+        mclip 不上传剪贴板内容。检测到的敏感文本默认遮罩，历史原文仍以明文保存。遮罩不是静态加密，敏感内容与来源应用识别都可能误判。
       </p>
     </section>
 
     <InstallGuide
       id="install"
-      title="下载 v0.2.0"
+      title={`下载 v${publicReleaseVersion}`}
       intro="选择适合你平台的安装包，安装注意事项见下方。"
       downloadLabel="下载"
-      releaseNote="v0.2.0 已于 2026-09-19 正式发布，可从 GitHub Release 下载。"
+      releaseNote={isSiteVersionPublished ? undefined : `v${siteVersion} 仍在准备发布。上方提供最新公开版 v${publicReleaseVersion}。`}
       releaseLabel="全部发布资产"
       sourceLabel="查看源码"
       items={installItems}

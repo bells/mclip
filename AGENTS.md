@@ -12,7 +12,7 @@
 - 官网：Astro 6，目录 `site/`
 - 打包发布：GitHub Actions + `tauri-apps/tauri-action`
 
-当前候选源码版本为 `1.0.0`；公开稳定版 `v0.2.0` 已于 2026-09-19 发布。应用版本以根目录 `package.json` 为真相，Tauri 通过 `src-tauri/tauri.conf.json` 的 `"version": "../package.json"` 读取；Cargo、官网 package、前端版本回退值与官网结构化版本也要同步。发布状态与原生验收仍是独立证据。
+当前源码版本为 `1.0.0`，最新公开版见 [GitHub Releases](https://github.com/bells/mclip/releases/latest)。根目录 `package.json` 是应用版本来源，Tauri 通过 `"version": "../package.json"` 读取。Cargo、官网 package 和前端版本回退值需同步；官网结构化版本直接读取 `site/package.json`。v1.0.0 的发布和原生验收分别记录在 [验收文档](openspec/changes/prepare-v1-0-0-release/verification.md)。
 
 ## 文档与代码上下文
 
@@ -34,7 +34,7 @@
 - macOS 菜单栏图标设置稳定 `NSStatusItem.autosaveName`，用于恢复用户拖动后的菜单栏位置；不要承诺可强制最右排序。
 - macOS 的浅色菜单栏图标必须设置为原生 Template Image，让系统根据菜单栏/壁纸/深浅色状态自动着色。
 - 当前品牌图标为低饱和赭红色枫叶与小写 m；`appIcon`、`light`、`m` 分别对应彩色枫叶、单色枫叶、原有记事本。默认仍是 `light`。规范源为 `src-tauri/icons/source/maple-app.png`，用 `pnpm run icons:generate-maple` 重建桌面/单色/对比度及官网静态资源，不能近似重画已选轮廓；记事本源和衍生 PNG 保持不变，历史视频与截图保留原版本外观。
-- 全局快捷键 `CommandOrControl+Shift+V` 唤起或隐藏主窗口。
+- 全局快捷键默认 `CommandOrControl+Shift+V`，可在「偏好设置 → 行为」自定义或恢复。该页还提供手动检查更新和默认关闭的每日自动检查。
 - 保存文本、图片、文件三类剪贴板历史；文件历史选择后应回填系统文件列表，而不是普通路径文本。
 - 去重后最新内容在最前，同一内容重复复制会更新次数和时间。
 - 常用历史可置顶，按最近置顶时间排列在普通历史之前；置顶不占普通历史上限或主界面/分组条数，新增置顶上限默认 10 条，可在历史设置中调整为 5..=20；降低上限保留已有置顶，重复复制保留置顶时间。
@@ -326,7 +326,7 @@ Windows 监听注意：
 
 - 由 `src-tauri/src/settings.rs` 管理。
 - 存在系统 app config 目录的 `settings.json`。
-- 字段包括 `launchAtLogin`、`language`、`menuBarIconStyle`、`autoPaste`、`maxHistoryCount`、`maxPinnedItems`、`enabledHistoryTypes`、`mainWindowItemCount`、`historyGroupItemCount`、`showHistoryItemNumbers`、`showMainWindowBrand`、`appearanceTheme`、`maskSensitiveContent`、`ignoredSourceAppIds`、`textQuickActions`。后者包含 `json`、`base64`、`urlComponent` 三个开关。
+- 字段包括 `launchAtLogin`、`language`、`menuBarIconStyle`、`autoPaste`、`windowShortcut`、`autoCheckUpdates`、`maxHistoryCount`、`maxPinnedItems`、`enabledHistoryTypes`、`mainWindowItemCount`、`historyGroupItemCount`、`showHistoryItemNumbers`、`showMainWindowBrand`、`appearanceTheme`、`maskSensitiveContent`、`ignoredSourceAppIds`、`textQuickActions`。后者包含 `json`、`base64`、`urlComponent` 三个开关。
 - 每条 `HistoryEntryCommon` 还包含 `isPinned` 与 `pinnedAt`；旧文件缺省为未置顶，read-only load 只在内存修复非法组合，不单独改写文件。
 - 前端有 `normalizeSettings`，后端有 `AppSettings::sanitize`，改边界时两边都要同步考虑。
 
@@ -433,7 +433,7 @@ CI：
 - 平台：`macos-latest`、`windows-2022`、`ubuntu-24.04`
 - Node/包管理器：`actions/setup-node@v6`、Node 24、`pnpm/action-setup@v4`、pnpm 10.33.0
 - Rust：stable + rustfmt
-- 命令：`pnpm run check`、`node --test tests/*.test.mjs`；Linux 另执行 `pnpm run tauri:build --bundles deb,appimage`。
+- 命令：`pnpm run check`、`node --test tests/*.test.mjs`。Linux 另执行 `pnpm run site:test`、`pnpm run site:build` 和 `pnpm run tauri:build --bundles deb,appimage`。
 
 Release：
 
@@ -445,17 +445,13 @@ Release：
 - 每个 runner 会构建并上传对应平台/架构的 `mclip-cli` 预构建资产
 - 发布前校验 tag 版本和 `package.json` 版本一致
 
-发版示例：
-
-```bash
-git tag v0.2.0
-git push origin v0.2.0
-```
+对尚未创建的新版本标签，使用完整的 `refs/tags/<tag>` 推送，避免与同名分支混淆。v1.0.0 标签已存在，处理步骤见 [发布流水线记录](openspec/changes/prepare-v1-0-0-release/verification.md#正式发布流水线)。
 
 发布注意：
 
 - Tauri 版本配置使用 `src-tauri/tauri.conf.json` 里的 `"version": "../package.json"`，安装包文件名会跟随 `package.json`。
-- 发版前同步根 `package.json`、`site/package.json`、`src-tauri/Cargo.toml`、`src-tauri/Cargo.lock`、`src/constants.ts` 的版本回退值、官网版本文案和 CLI 输出，再创建同版本 tag。依赖变动时同步根工作区唯一的 `pnpm-lock.yaml`；它不存储应用自身版本，不创建根或 site 的 `package-lock.json`。Release workflow 校验两个 package manifest、Cargo manifest/lock、CLI 输出与 tag，并为每个 CLI 二进制生成同名 `.sha256`。
+- 发版前对齐两个 package manifest、Cargo manifest/lock 和 `src/constants.ts` 版本回退值。Release workflow 校验这些版本、CLI 输出和 tag，并为每个 CLI 二进制生成同名 `.sha256`。依赖变动时同步根工作区唯一的 `pnpm-lock.yaml`。
+- 官网更新日志可在公开发布前更新。确认 GitHub Release 和安装包已公开后，再更新 `site/src/releases.ts` 中的 `publicReleaseVersion`，同步三语下载入口并重新部署。
 - Release workflow 的平台矩阵结束后必须从同一 Draft/Release 下载并验证 macOS ARM64、Windows x64、Linux x64 的 CLI 二进制及各自 `.sha256`。`v0.2.0` 的 run `35414182138` 已在三个对应 runner 完成这一验证，Linux job 同时检查了 `.deb` 和 AppImage。后续发布仍要保留相同的资产验证门禁；发布 Draft、移动 tag 或替换远端资产必须由发布负责人显式执行。
 - `prepare-v0-2-0-release` 已记录 tag、公开 Release 和同一 Release 资产验证，仍有前置实现、原生验收和公开安装器实测任务。文档更新、严格校验、某个 change 清单完成或公开发布都不能代替这些原生证据；具体状态见 `openspec/README.md`。
 - `release.yml` 的 Release body 需要同时提示 macOS 未 notarize 和 Windows 未签名。

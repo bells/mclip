@@ -55,6 +55,10 @@ jobs:
         shell: bash
         run: node --test tests/*.test.mjs
 
+      - name: Verify the website
+        if: runner.os == 'Linux'
+        run: pnpm run site:test && pnpm run site:build
+
       - name: Build Linux desktop packages
         if: runner.os == 'Linux'
         run: pnpm run tauri:build --bundles deb,appimage

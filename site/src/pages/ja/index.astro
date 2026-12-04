@@ -6,11 +6,12 @@ import Hero from "../../components/Hero.astro";
 import InstallGuide from "../../components/InstallGuide.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
+import { desktopDownloads, isSiteVersionPublished, publicReleaseVersion, siteVersion } from "../../releases";
 
 const features = [
   {
     title: "トレイからすぐに開く",
-    body: "メニューバーまたはシステムトレイをクリック。必要なときだけ開き、すぐ元の作業へ戻れます。",
+    body: "メニューバーやシステムトレイから開けます。v1.0.0 ではトレイから記録を一時停止し、環境設定の「動作」でグローバルショートカットを変更できます。",
   },
   {
     title: "テキスト、画像、ファイル",
@@ -22,7 +23,7 @@ const features = [
   },
   {
     title: "キーボードで素早く",
-    body: "入力して検索、矢印キーで選択、Enter でコピー。よく使う内容はピン留めできます。",
+    body: "入力して検索、矢印キーで選択、Enter でコピー。v1.0.0 では type:text や is:pinned で履歴を絞り込めます。",
   },
   {
     title: "履歴はこの端末に",
@@ -30,7 +31,7 @@ const features = [
   },
   {
     title: "3 つのプラットフォーム",
-    body: "macOS、Windows、Linux に対応。外観はシステムに従い、中国語、英語、日本語を選べます。",
+    body: "macOS、Windows、Linux x86_64 プレビューに対応。外観はシステムに従い、中国語、英語、日本語を選べます。",
   },
 ];
 
@@ -53,21 +54,21 @@ const installItems = [
   {
     title: "macOS",
     format: "ARM64 · DMG",
-    href: "https://github.com/bells/mclip/releases/download/v0.2.0/mclip_0.2.0_aarch64.dmg",
+    href: desktopDownloads.macDmg,
     body: "DMG を開き、mclip.app をアプリケーションへドラッグ。公証されていないため、初回起動時に macOS が隔離する場合があります。",
   },
   {
     title: "Windows",
     format: "x64 · EXE / MSI",
-    href: "https://github.com/bells/mclip/releases/download/v0.2.0/mclip_0.2.0_x64-setup.exe",
-    alternatives: [{ label: "MSI", href: "https://github.com/bells/mclip/releases/download/v0.2.0/mclip_0.2.0_x64_en-US.msi" }],
+    href: desktopDownloads.windowsExe,
+    alternatives: [{ label: "MSI", href: desktopDownloads.windowsMsi }],
     body: "EXE または MSI でインストール。未署名のため、Windows SmartScreen が警告する場合があります。",
   },
   {
     title: "Linux",
     format: "x86_64 · DEB / AppImage",
-    href: "https://github.com/bells/mclip/releases/download/v0.2.0/mclip_0.2.0_amd64.deb",
-    alternatives: [{ label: "AppImage", href: "https://github.com/bells/mclip/releases/download/v0.2.0/mclip_0.2.0_amd64.AppImage" }],
+    href: desktopDownloads.linuxDeb,
+    alternatives: [{ label: "AppImage", href: desktopDownloads.linuxAppImage }],
     body: "Linux x86_64 プレビュー。DEB と AppImage を提供。トレイ、ショートカット、自動ペースト、コピー元識別、位置調整はセッションで異なります。ARM64 は未提供です。",
   },
 ];
@@ -79,7 +80,7 @@ const faqItems = [
   },
   {
     question: "機密内容のマスクは暗号化ですか？",
-    answer: "いいえ。v0.2.0 のマスクは画面と既定の CLI 出力を保護しますが、正確なコピーを保つため元の履歴はローカルに平文で残ります。検出とコピー元識別はベストエフォートで、誤った結果になる可能性があります。純粋な Wayland ではコピー元アプリの除外を現在利用できません。",
+    answer: "いいえ。マスクは画面と既定の CLI 出力を保護しますが、正確なコピーを保つため元の履歴はローカルに平文で残ります。検出とコピー元識別はベストエフォートで、誤った結果になる可能性があります。純粋な Wayland ではコピー元アプリの除外を現在利用できません。",
   },
   {
     question: "macOS でアプリが破損していると表示されたら？",
@@ -151,16 +152,16 @@ const faqItems = [
         <h2>クリップボード履歴は、このコンピューターに。</h2>
       </div>
       <p>
-        mclip はクリップボード内容をアップロードしません。v0.2.0 は検出した機密テキストを既定でマスクしますが、履歴はローカルの平文です。マスクは保存時の暗号化ではなく、ヒューリスティック検出やコピー元除外も DLP や漏えい防止を保証しません。
+        mclip はクリップボードの内容を端末内に保存します。検出した機密テキストは既定でマスクされ、履歴は平文で保存されます。マスクは保存時の暗号化ではなく、検出やコピー元の除外はベストエフォートです。
       </p>
     </section>
 
     <InstallGuide
       id="install"
-      title="v0.2.0 をダウンロード"
+      title={`v${publicReleaseVersion} をダウンロード`}
       intro="プラットフォームに合ったパッケージを選び、以下の注意事項をご確認ください。"
       downloadLabel="ダウンロード"
-      releaseNote="v0.2.0 は 2026 年 9 月 19 日に正式公開され、GitHub Releases からダウンロードできます。"
+      releaseNote={isSiteVersionPublished ? undefined : `v${siteVersion} は公開準備中です。上のインストーラーは最新の公開版 v${publicReleaseVersion} 用です。`}
       releaseLabel="すべての配布ファイル"
       sourceLabel="ソースコード"
       items={installItems}
