@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { runInNewContext } from "node:vm";
+import * as tauriEvents from "@tauri-apps/api/event";
+import ts from "typescript";
 
 async function readSource(path) {
   return readFile(path, "utf8");
@@ -59,6 +62,36 @@ test("group and detail windows cannot consume each other's payload events", asyn
   assert.match(eventsSource, /history-preview-detail-updated/);
   assert.match(detailSource, /listenToHistoryPreviewDetailUpdated/);
   assert.doesNotMatch(detailSource, /listenToHistoryPreviewUpdated/);
+});
+
+test("group and detail connector listeners register separate Tauri event targets", async () => {
+  const [eventSource, nativeSource] = await Promise.all([
+    readSource("src/services/ipc/events.ts"),
+    readSource("src-tauri/src/preview_connector.rs"),
+  ]);
+  const { outputText } = ts.transpileModule(eventSource, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  });
+  const registrations = [];
+  globalThis.window = {
+    __TAURI_INTERNALS__: {
+      transformCallback: () => 1,
+      invoke: async (_command, args) => registrations.push(args.target),
+    },
+  };
+  try {
+    const exports = {};
+    runInNewContext(outputText, { exports, require: () => tauriEvents });
+    await exports.listenToHistoryPreviewConnectorUpdated("preview", () => {});
+    await exports.listenToHistoryPreviewConnectorUpdated("preview-detail", () => {});
+    assert.deepEqual(registrations, [
+      { kind: "AnyLabel", label: "preview" },
+      { kind: "AnyLabel", label: "preview-detail" },
+    ]);
+    assert.match(nativeSource, /\.emit_to\(\s*preview_label,\s*CONNECTOR_UPDATED_EVENT/);
+  } finally {
+    delete globalThis.window;
+  }
 });
 
 test("group list no longer embeds a detail panel", async () => {

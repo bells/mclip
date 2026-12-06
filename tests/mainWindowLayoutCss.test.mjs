@@ -52,6 +52,15 @@ test("main window height follows measured content instead of row-count estimates
   assert.match(appSource, /listenToMainWindowShown[\s\S]*measureAndApplyMainWindowHeight\(true\)/);
 });
 
+test("Windows tray placement is reapplied after a visible main window changes height", async () => {
+  const windowSource = await readSource("src-tauri/src/window.rs");
+  assert.match(windowSource, /pub fn adjust_window_height_to_content[\s\S]*?set_main_window_height\(&window, window_height\)/);
+  assert.match(
+    windowSource,
+    /fn set_main_window_height[\s\S]*?\.set_size\([\s\S]*?target_os = "windows"[\s\S]*?\.is_visible\(\)[\s\S]*?move_window_to_tray_anchor\(window, anchor\)/,
+  );
+});
+
 test("main footer and archive groups keep the compact one-row-per-action contract", async () => {
   const stylesSource = await readSource("src/uiStyles.ts");
 

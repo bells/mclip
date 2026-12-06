@@ -68,7 +68,7 @@ export function HistoryPreviewWindow() {
   const pendingKeyboardActivationGroupIndexRef = useRef<number | null>(null);
   const detailUpdateQueueRef = useRef<Promise<void>>(Promise.resolve());
   const { isPinPending, togglePin } = usePinHistory(preview);
-  const connector = useHistoryPreviewConnector(preview?.performanceInteractionId ?? null);
+  const connector = useHistoryPreviewConnector("preview", preview?.performanceInteractionId ?? null);
   useApplyAppTheme(preview?.appearanceTheme ?? "system");
 
   function setPreviewKeyboardNavigating(nextValue: boolean) {

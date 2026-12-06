@@ -13,7 +13,10 @@ export type HistoryPreviewConnector = {
   y: number | null;
 };
 
-export function useHistoryPreviewConnector(interactionId: string | null): HistoryPreviewConnector | null {
+export function useHistoryPreviewConnector(
+  windowLabel: "preview" | "preview-detail",
+  interactionId: string | null,
+): HistoryPreviewConnector | null {
   const [frame, setFrame] = useState<PreviewConnectorFrame | null>(null);
   const [row, setRow] = useState<Extract<PreviewConnectorUpdate, { kind: "row" }> | null>(null);
 
@@ -21,7 +24,7 @@ export function useHistoryPreviewConnector(interactionId: string | null): Histor
     let disposed = false;
     let unlisten: (() => void) | undefined;
 
-    void listenToHistoryPreviewConnectorUpdated((update) => {
+    void listenToHistoryPreviewConnectorUpdated(windowLabel, (update) => {
       if (disposed) return;
       if (update.kind === "frame") setFrame(update.frame);
       else setRow(update);
@@ -39,7 +42,7 @@ export function useHistoryPreviewConnector(interactionId: string | null): Histor
       disposed = true;
       unlisten?.();
     };
-  }, []);
+  }, [windowLabel]);
 
   if (!frame) return null;
   return {

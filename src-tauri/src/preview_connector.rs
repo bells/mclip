@@ -103,7 +103,8 @@ pub(crate) fn publish_frame(app: &AppHandle, source_label: &str, preview_label: 
     });
 
     if preview
-        .emit(
+        .emit_to(
+            preview_label,
             CONNECTOR_UPDATED_EVENT,
             FrameUpdate {
                 kind: "frame",

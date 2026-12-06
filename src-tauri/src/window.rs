@@ -72,6 +72,10 @@ pub enum WindowPlacement {
     Tray(TrayWindowAnchor),
 }
 
+#[cfg(target_os = "windows")]
+#[derive(Default)]
+struct MainWindowTrayAnchor(std::sync::Mutex<Option<TrayWindowAnchor>>);
+
 #[derive(Debug, Clone, Copy)]
 pub struct TrayWindowAnchor {
     x: f64,
@@ -464,12 +468,7 @@ pub fn adjust_window_height(
             })
             .unwrap_or(desired_height);
 
-        window
-            .set_size(Size::Logical(LogicalSize {
-                width: WINDOW_WIDTH,
-                height: window_height,
-            }))
-            .map_err(|error| error.to_string())?;
+        set_main_window_height(&window, window_height)?;
     }
 
     Ok(())
@@ -492,12 +491,31 @@ pub fn adjust_window_height_to_content(
             })
             .unwrap_or(desired_height);
 
-        window
-            .set_size(Size::Logical(LogicalSize {
-                width: WINDOW_WIDTH,
-                height: window_height,
-            }))
+        set_main_window_height(&window, window_height)?;
+    }
+
+    Ok(())
+}
+
+fn set_main_window_height(window: &WebviewWindow, height: f64) -> Result<(), String> {
+    window
+        .set_size(Size::Logical(LogicalSize::new(WINDOW_WIDTH, height)))
+        .map_err(|error| error.to_string())?;
+
+    #[cfg(target_os = "windows")]
+    {
+        let anchor = *window
+            .state::<MainWindowTrayAnchor>()
+            .0
+            .lock()
             .map_err(|error| error.to_string())?;
+        // Windows resizes from the top edge. Reapply the tray placement so
+        // shrinking or growing keeps the panel attached to the taskbar.
+        if let Some(anchor) = anchor {
+            if window.is_visible().map_err(|error| error.to_string())? {
+                move_window_to_tray_anchor(window, anchor)?;
+            }
+        }
     }
 
     Ok(())
@@ -1050,6 +1068,9 @@ fn get_pointer_position_in_window(
 }
 
 pub fn configure_main_window(app_handle: &AppHandle) {
+    #[cfg(target_os = "windows")]
+    app_handle.manage(MainWindowTrayAnchor::default());
+
     if let Some(window) = app_handle.get_webview_window("main") {
         let _ = window.set_shadow(false);
         let _ = window.set_size(Size::Logical(LogicalSize {
@@ -1346,6 +1367,18 @@ pub fn show_main_window(app_handle: &AppHandle, placement: WindowPlacement) -> R
                 .map_err(|error| error.to_string())?,
             WindowPlacement::Tray(anchor) => move_window_to_tray_anchor(&window, anchor)?,
         };
+
+        #[cfg(target_os = "windows")]
+        {
+            *app_handle
+                .state::<MainWindowTrayAnchor>()
+                .0
+                .lock()
+                .map_err(|error| error.to_string())? = match placement {
+                WindowPlacement::Center => None,
+                WindowPlacement::Tray(anchor) => Some(anchor),
+            };
+        }
 
         window.show().map_err(|error| error.to_string())?;
         window.set_focus().map_err(|error| error.to_string())?;

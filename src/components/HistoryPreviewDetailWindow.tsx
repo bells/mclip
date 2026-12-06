@@ -33,7 +33,7 @@ export function HistoryPreviewDetailWindow() {
   const [isDeleting, setIsDeleting] = useState(false);
   const lastPointerNotifyAtRef = useRef(0);
   const { isPinPending, togglePin } = usePinHistory(preview);
-  const connector = useHistoryPreviewConnector(preview?.performanceInteractionId ?? null);
+  const connector = useHistoryPreviewConnector("preview-detail", preview?.performanceInteractionId ?? null);
   useApplyAppTheme(preview?.appearanceTheme ?? "system");
 
   useEffect(() => {

@@ -183,11 +183,12 @@ export function updateHistoryPreviewConnectorRow(
 }
 
 export function listenToHistoryPreviewConnectorUpdated(
+  windowLabel: typeof PREVIEW_WINDOW_LABEL | typeof PREVIEW_DETAIL_WINDOW_LABEL,
   handler: (update: PreviewConnectorUpdate) => void,
 ) {
   return listen<PreviewConnectorUpdate>(HISTORY_PREVIEW_CONNECTOR_UPDATED_EVENT, ({ payload }) => {
     handler(payload);
-  });
+  }, { target: windowLabel });
 }
 
 export function notifyHistoryPreviewPlacementUpdated(
