@@ -105,20 +105,21 @@ test("package scripts and Tauri lifecycle hooks are pnpm-native", async () => {
   assert.equal(tauri.build.beforeBuildCommand, "pnpm run build");
 });
 
-test("CI and release use Node 24 with frozen pnpm installs", async () => {
-  const [ci, release] = await Promise.all([
+test("GitHub workflows use Node 24 actions with frozen pnpm installs", async () => {
+  const [ci, release, candidate] = await Promise.all([
     readSource(".github/workflows/ci.yml"),
     readSource(".github/workflows/release.yml"),
+    readSource(".github/workflows/candidate.yml"),
   ]);
 
-  for (const workflow of [ci, release]) {
-    assert.match(workflow, /uses: pnpm\/action-setup@v4/);
+  for (const workflow of [ci, release, candidate]) {
+    assert.match(workflow, /uses: pnpm\/action-setup@v5\b/);
     assert.match(workflow, /uses: actions\/setup-node@v6[\s\S]*node-version: "24"/);
     assert.match(workflow, /cache: pnpm/);
     assert.match(workflow, /cache-dependency-path: pnpm-lock\.yaml/);
     assert.match(workflow, /pnpm install --frozen-lockfile/);
     assert.ok(
-      workflow.indexOf("uses: pnpm/action-setup@v4") <
+      workflow.indexOf("uses: pnpm/action-setup@v5") <
         workflow.indexOf("uses: actions/setup-node@v6"),
     );
     assert.doesNotMatch(workflow, /(^|[^p])npm (?:ci|run|--prefix)/m);
@@ -127,6 +128,11 @@ test("CI and release use Node 24 with frozen pnpm installs", async () => {
   assert.match(ci, /pnpm run check/);
   assert.match(ci, /pnpm run tauri:build --bundles deb,appimage/);
   assert.doesNotMatch(ci, /pnpm run tauri:build -- --bundles/);
+  assert.match(candidate, /uses: actions\/upload-artifact@v6\b/);
+  assert.match(
+    release,
+    /uses: softprops\/action-gh-release@v3\s+with:\s+draft: true\s+fail_on_unmatched_files: true/,
+  );
   assert.match(release, /ROOT_PACKAGE_VERSION/);
   assert.match(release, /SITE_PACKAGE_VERSION/);
   assert.match(release, /CARGO_PACKAGE_VERSION/);
