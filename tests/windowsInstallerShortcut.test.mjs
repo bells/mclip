@@ -10,6 +10,6 @@ test("NSIS stages a complete desktop shortcut before copying it to the desktop",
 
   assert.match(script, /CreateShortcut "\$PLUGINSDIR\\\$\{PRODUCTNAME\}\.lnk" "\$INSTDIR\\\$\{MAINBINARYNAME\}\.exe"/);
   assert.match(script, /CopyFiles \/SILENT "\$PLUGINSDIR\\\$\{PRODUCTNAME\}\.lnk" "\$DESKTOP"/);
-  assert.match(script, /IPersistFile::Load[^\n]*i\.r6'\n\s+\$\{If\} \$6 = 0/);
+  assert.match(script, /IPersistFile::Load[^\r\n]*i\.r6'\r?\n[ \t]+\$\{If\} \$6 = 0/);
   assert.match(script, /!macro NSIS_HOOK_POSTINSTALL[\s\S]*IShellLinkDataList::GetFlags[\s\S]*!insertmacro MclipWriteDesktopShortcut/);
 });
