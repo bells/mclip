@@ -49,6 +49,9 @@
       "signingIdentity": "-"
     },
     "windows": {
+      "nsis": {
+        "installerHooks": "windows/installer-hooks.nsh"
+      },
       "webviewInstallMode": {
         "type": "downloadBootstrapper",
         "silent": true
