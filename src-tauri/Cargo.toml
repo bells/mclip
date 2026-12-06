@@ -3,6 +3,7 @@ name = "mclip"
 version = "1.0.0"
 description = "Cross-platform clipboard history app built with Tauri"
 authors = ["Watson"]
+license = "MIT"
 edition = "2021"
 default-run = "mclip"
 

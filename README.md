@@ -218,6 +218,10 @@ gh release view --repo bells/mclip --json tagName,publishedAt
 - Windows 未做代码签名，可能触发 SmartScreen。
 - 当前没有云同步，历史只保存在本机。
 
+### 开源协议
+
+mclip 的自有源代码及配套文档采用 [MIT 许可证](LICENSE)。第三方组件适用各自的许可证。mclip 的名称、品牌标志和宣传素材的相关权利由各自权利人保留。
+
 ## English
 
 ### Overview
@@ -429,3 +433,7 @@ The remote v1.0.0 tag already exists. See the [v1.0.0 verification record](opens
 - macOS builds are not Developer ID signed or notarized.
 - Windows builds are unsigned and may trigger SmartScreen.
 - There is no cloud sync. History stays on the local machine.
+
+### License
+
+mclip’s own source code and accompanying documentation are licensed under the [MIT License](LICENSE). Third-party components are subject to their own licenses. Rights to the mclip name, logos, and promotional materials are reserved by their respective rights holders.
