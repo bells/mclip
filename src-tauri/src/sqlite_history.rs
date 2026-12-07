@@ -1,4 +1,4 @@
-//! SQLite candidate. Version zero denotes recoverable staging. Nonzero schema
+//! SQLite history. Version zero denotes recoverable staging. Nonzero schema
 //! versions identify the active database and its independent assets.
 
 use std::collections::{HashMap, HashSet};

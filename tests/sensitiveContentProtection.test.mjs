@@ -171,8 +171,10 @@ test("repository and release documentation state heuristic and plaintext limits"
     readFile(".github/workflows/release.yml", "utf8"),
   ]);
 
-  assert.match(readme, /遮罩只保护界面与默认 CLI 输出，不是静态加密/);
-  assert.match(readme, /Masking protects the UI and default CLI output; it is not encryption at rest/);
+  assert.match(readme, /遮罩应用于界面与默认 CLI 输出/);
+  assert.match(readme, /历史库仍在本机以明文保存原始文本/);
+  assert.match(readme, /Masking applies to the UI and default CLI output/);
+  assert.match(readme, /local history store retains original text in plaintext/);
   assert.match(readme, /--reveal-secrets/);
   assert.match(agents, /detector v1 最多扫描 64 KiB/);
   assert.match(agents, /纯 Wayland 必须报告 unavailable/);

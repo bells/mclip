@@ -35,7 +35,7 @@ The desktop shell provides:
 - Behavior offers manual checks and opt-in daily background checks for stable GitHub releases. A new version can be downloaded from the release page.
 - Behavior lets users record or reset the global shortcut that shows and hides the main window. The default is `CommandOrControl+Shift+V`. A failed registration keeps the previous shortcut.
 - The tray can pause and resume clipboard capture. The pause state persists across restarts and existing history stays accessible.
-- Search accepts short Chinese terms, partial identifiers, and content-type and pin filters. Older history loads by page. The desktop and CLI share cross-process writes to the default JSON store. The separate SQLite candidate has its own migration and rollback procedure.
+- Search accepts short Chinese terms, partial identifiers, and content-type and pin filters. Older history loads by page. Starting with v1.0.0, the desktop app and CLI share a local SQLite store. First access imports legacy JSON history and available images and keeps the original files for rollback.
 - The CLI can return the latest item of a requested kind, for example `mclip-cli get --latest --kind text --raw`.
 - Local sensitive-text classification and fixed display masking, explicit reveal/copy of originals, and capture exclusion by stable source identity. Ignored applications are managed with a native picker and removable list; pure Wayland source exclusion remains unavailable. Masking is not encryption at rest.
 - Bounded JSON, Base64, and URL-component transformations in an independent quick-action window and CLI pipelines. Desktop results stay in memory until explicitly copied or confirmed for replacement; CLI transforms emit their result for pipeline use.

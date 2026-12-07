@@ -40,8 +40,9 @@ return to their current work with minimal interruption.
   default.
 - Clipboard history supports text, images, and files.
 - File history must be restored as a system file list, not as plain path text.
-- History is local only. `history.json`, `settings.json`, and image assets live
-  in the local app config directory.
+- History is local only. Since v1.0.0, the app config directory holds
+  `history-v1/history.sqlite3`, its image assets, and `settings.json`. Existing
+  `history.json` and its image assets are preserved during migration.
 - Duplicate ordinary clipboard content is moved back to the top. Pins are ordered by most recent pin time before ordinary history; duplicate copying preserves pin time. The pin admission limit defaults to 10 and is configurable from 5 to 20; lowering it preserves existing pins, independently of ordinary limits.
 - Main-window and archive-group visible item counts default to `10` and `50`
   respectively. Main count accepts `5..=maxHistoryCount`; group count accepts `5..=100`. Ordinary retention defaults to 200 and accepts `10..=1000`.
@@ -177,7 +178,8 @@ be draggable.
   full payload work through signature-first polling remains an open task; do not
   infer it is implemented from the presence of a change-token helper on macOS.
 - The tray pause state persists in `capture-state.json`. Resuming establishes a new
-  clipboard baseline. The default JSON store serializes desktop and CLI writers.
+  clipboard baseline. The default SQLite store serializes desktop and CLI writers.
+  Explicit JSON paths continue to use a cross-process write lock.
 - History queries page results and support `type:text`, `type:image`, `type:files`,
   and `is:pinned` filters.
 - File-list data takes precedence over image-like clipboard data.

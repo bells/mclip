@@ -49,7 +49,7 @@ It is a tray-first desktop utility for restoring recent text, image, and file cl
 - Pause or resume capture from the tray. The pause state persists across restarts
 - Default global shortcut: CommandOrControl+Shift+V. Change or reset it in Preferences → Behavior
 - Preferences → Behavior also offers manual update checks and opt-in daily checks for public GitHub Releases
-- The desktop app and CLI coordinate concurrent writes to the default JSON history. SQLite is an opt-in candidate build
+- Starting with v1.0.0, the desktop app and CLI share local SQLite history. First access imports legacy JSON history and available images and preserves the original files. Explicit CLI history paths still use JSON
 - Interface languages: Chinese, English, and Japanese; Follow System uses Chinese for zh locales, Japanese for ja locales, and English for unsupported locales
 - mclip-cli command names, help, and output remain English-first and are not localized with the desktop interface
 - Public source repository: https://github.com/bells/mclip
@@ -94,7 +94,7 @@ Safety boundaries:
 - Text transforms are local and bounded to 1 MiB input and 4 MiB output. Desktop quick actions preview first; replacing a history item requires confirmation.
 - mclip-cli clear requires --yes.
 - list --json --with-meta returns { meta: { pinnedCount, maxPinnedItems }, data }; counts precede filtering, entry masking is unchanged, and plain list --json remains an array.
-- CLI --index includes pins; GUI ordinary row numbers exclude them. pin/unpin read settings.json beside the selected history; missing settings default to 10, invalid settings fail.
+- CLI --index includes pins; GUI ordinary row numbers exclude them. pin/unpin use the app settings by default, or settings.json beside an explicit JSON history file. Missing settings default to 10. Invalid settings fail.
 - mclip-cli clear --yes removes pins too and reports their count; --keep-pinned removes only ordinary history.
 
 Public installer command:
@@ -113,7 +113,7 @@ On Windows, run the shell installer from Git Bash or another POSIX-compatible sh
 mclip keeps clipboard history, settings, and generated image assets on the local computer.
 mclip does not upload clipboard contents.
 mclip classifies a bounded, versioned set of sensitive text patterns locally and masks classified values in desktop and default CLI/Agent presentation.
-Masking is not encryption at rest: original text remains local plaintext in history.json so explicit copy can preserve the exact content.
+Masking applies to presentation. The local history store retains original text in plaintext so explicit copy can preserve the exact content.
 Detection can produce false positives and false negatives. Source-application exclusions are also best-effort: macOS uses bundle identity, Windows a normalized executable identity, X11 WM_CLASS, and pure Wayland source exclusion is currently unavailable.
 Do not describe masking or source exclusions as a password manager, DLP system, credential-security boundary, or breach-prevention guarantee.
 The current macOS release is ad-hoc signed and is not notarized with an Apple Developer ID.

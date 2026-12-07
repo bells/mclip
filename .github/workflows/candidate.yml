@@ -53,11 +53,9 @@ jobs:
         run: |
           pnpm run check
           node --test tests/*.test.mjs
-          cargo test --locked --manifest-path src-tauri/Cargo.toml --features sqlite-history
-          cargo clippy --locked --manifest-path src-tauri/Cargo.toml --features sqlite-history --all-targets -- -D warnings
-      - name: Build SQLite candidate
+      - name: Build candidate packages
         shell: bash
-        run: pnpm run tauri:build --features sqlite-history --bundles "$CANDIDATE_BUNDLES"
+        run: pnpm run tauri:build --bundles "$CANDIDATE_BUNDLES"
       - name: Gather packages, matching CLI and checksums
         run: node scripts/collect-candidate-assets.mjs
       - uses: actions/upload-artifact@v6

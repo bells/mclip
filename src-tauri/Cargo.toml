@@ -12,6 +12,7 @@ name = "m_clip_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [features]
+default = ["sqlite-history"]
 sqlite-history = ["dep:rusqlite"]
 
 [build-dependencies]

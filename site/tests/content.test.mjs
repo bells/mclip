@@ -130,7 +130,7 @@ test("multilingual privacy copy states masking and source-exclusion limits", asy
   assert.match(jaChangelog, /ローカルに平文/);
   assert.match(llms, /--reveal-secrets/);
   assert.match(llms, /Agent JSON uses schema version 2/);
-  assert.match(llms, /Masking is not encryption at rest/);
+  assert.match(llms, /local history store retains original text in plaintext/);
   assert.match(llms, /pure Wayland source exclusion is currently unavailable/);
 });
 

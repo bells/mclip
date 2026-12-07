@@ -75,7 +75,7 @@ pnpm run site:build
 
 `pnpm run check` 不包含根目录 `tests/*.test.mjs`，涉及前端契约、性能或窗口生命周期时还要单独跑 `node --test tests/*.test.mjs`。提交前优先跑这两道门禁。如果只改 TSX/CSS 文档化小界面，可以先跑 `pnpm run build` 快速确认，再跑完整检查。官网或发布文案有变化时还要跑 `pnpm run site:test`、`pnpm run site:build` 和 `git diff --check`。
 
-CLI 是 AI Agent/终端入口。`pnpm run cli -- ...` 会运行 `mclip-cli`，默认读取本机 mclip 配置目录的 `history.json`；测试或排查时可用 `--history-path /path/to/history.json` 指定文件。当前支持 `--help`/`help`、`--version`/`-V`/`version`，Agent 聚合命令 `agent`、只读命令 `list/get/search/context`、本地纯变换命令 `transform`，以及操作命令 `add/copy/delete/pin/unpin/clear`。help/version/transform help 和 transform 执行不应读取历史文件；CLI 与桌面应用共用产品版本。`agent` 输出最近历史、命令能力表和安全边界，默认 Markdown，`--json` 输出结构化包；五个只读命令默认遮罩已分类的敏感文本，`--raw` 或 `--reveal-secrets` 只为当前调用显式显示原文；Agent 默认语义变更后 schema 为 2。`add` 只写历史不覆盖系统剪贴板；`copy --index|--id` 保留选择器语义，`copy --stdin` 或隐式管道只写系统剪贴板、不直接修改历史；所有 stdin/transform 输入最多 1 MiB，变换输出最多 4 MiB。`list --json --with-meta` 返回 `{ meta: { pinnedCount, maxPinnedItems }, data }`，普通 `list --json` 保留数组。CLI pin/unpin 读取所选 history.json 同目录的 settings.json，缺失默认 10，损坏报错；`--index` 仍包含置顶。`pin/unpin` 支持稳定 ID 或一位起始序号，read/Agent 命令支持 `--pinned`；`clear` 必须带 `--yes`，`--keep-pinned` 只清普通历史。`pnpm run cli:test` 是 CLI 的快速回归测试，`pnpm run cli:install` 会把 `mclip-cli` 安装到用户目录。因为 Cargo 包里同时有 `mclip` 和 `mclip-cli` 两个 binary，`src-tauri/Cargo.toml` 必须保留 `default-run = "mclip"`，否则 Tauri dev 内部裸 `cargo run` 会不知道启动哪个 binary。
+CLI 是 AI Agent/终端入口。`pnpm run cli -- ...` 会运行 `mclip-cli`，从 v1.0.0 起默认与桌面共用 SQLite 历史。测试或排查旧 JSON 时可用 `--history-path /path/to/history.json` 或 `MCLIP_HISTORY_PATH` 指定文件。当前支持 `--help`/`help`、`--version`/`-V`/`version`，Agent 聚合命令 `agent`、只读命令 `list/get/search/context`、本地纯变换命令 `transform`，以及操作命令 `add/copy/delete/pin/unpin/clear`。help/version/transform help 和 transform 执行不应读取历史文件；CLI 与桌面应用共用产品版本。`agent` 输出最近历史、命令能力表和安全边界，默认 Markdown，`--json` 输出结构化包；五个只读命令默认遮罩已分类的敏感文本，`--raw` 或 `--reveal-secrets` 只为当前调用显式显示原文；Agent 默认语义变更后 schema 为 2。`add` 只写历史不覆盖系统剪贴板；`copy --index|--id` 保留选择器语义，`copy --stdin` 或隐式管道只写系统剪贴板、不直接修改历史；所有 stdin/transform 输入最多 1 MiB，变换输出最多 4 MiB。`list --json --with-meta` 返回 `{ meta: { pinnedCount, maxPinnedItems }, data }`，普通 `list --json` 保留数组。CLI pin/unpin 读取所选 history.json 同目录的 settings.json，缺失默认 10，损坏报错；`--index` 仍包含置顶。`pin/unpin` 支持稳定 ID 或一位起始序号，read/Agent 命令支持 `--pinned`；`clear` 必须带 `--yes`，`--keep-pinned` 只清普通历史。`pnpm run cli:test` 是 CLI 的快速回归测试，`pnpm run cli:install` 会把 `mclip-cli` 安装到用户目录。因为 Cargo 包里同时有 `mclip` 和 `mclip-cli` 两个 binary，`src-tauri/Cargo.toml` 必须保留 `default-run = "mclip"`，否则 Tauri dev 内部裸 `cargo run` 会不知道启动哪个 binary。
 
 ## 代码地图
 
@@ -295,7 +295,7 @@ preview 必须保持独立窗口：
 - 如果剪贴板文本完整由 `file://` URL 行组成，且文件类型启用，应转换为文件历史，而不是保存成普通文本。
 - 回填 `HistoryEntry::Files` 时必须写入系统文件列表格式，支持 Finder/Explorer 继续把它当文件粘贴；不要退化成写入绝对路径字符串。
 - 单个常见图片文件会读取并存成图片历史，方便展示缩略图和回填图片。
-- 图片会限制最大边长并编码为 PNG，资源保存在 `history-assets/images/`。
+- 图片会限制最大边长并编码为 PNG，资源保存在所属历史库旁的 `history-assets/images/`。
 - 文本会过滤空白内容。
 
 Windows 监听注意：
@@ -306,13 +306,13 @@ Windows 监听注意：
 
 ## 历史与设置
 
-普通构建使用具备跨进程写锁的 JSON。开启 Rust `sqlite-history` 的候选构建使用独立 SQLite 和资产目录，桌面与同版本 CLI 共用；`--history-path` 与 `MCLIP_HISTORY_PATH` 仍明确指向 JSON。主窗口用 `query_history_page`，独立预览按稳定 ID 读取详情并核对 revision。候选启用和证据见 [v1.0.0 验收](openspec/changes/prepare-v1-0-0-release/verification.md)。
+普通构建默认启用 Rust `sqlite-history`。桌面与同版本 CLI 共用 `history-v1/history.sqlite3` 和独立图片资源目录。`--history-path` 与 `MCLIP_HISTORY_PATH` 继续使用具备跨进程写锁的 JSON。主窗口用 `query_history_page`，独立预览按稳定 ID 读取详情并核对 revision。升级、回退和验收证据见 [v1.0.0 验收](openspec/changes/prepare-v1-0-0-release/verification.md)。
 
 历史文件：
 
-- 由 `src-tauri/src/history.rs` 管理。
-- 存在系统 app config 目录的 `history.json`。
-- CLI 通过 `load_history_from_path` 复用同一份历史解析逻辑；桌面端历史损坏时仍回退为空并写日志，CLI 会把解析错误输出到 stderr。CLI 写入通过 path-based helper 复用稳定 id、去重、原子写入和图片资源清理逻辑。
+- `src-tauri/src/history_store.rs` 为桌面和 CLI 提供共同入口。默认库由 `src-tauri/src/sqlite_history.rs` 管理，存放在系统 app config 目录的 `history-v1/history.sqlite3`。
+- 首次访问默认库时导入旧 `history.json` 和可用图片，保留旧文件。迁移失败返回错误，修复来源后可重试。回退前可用 `mclip-cli export-v02 --directory PATH` 导出升级后的历史。
+- `src-tauri/src/history.rs` 管理旧 JSON 兼容解析、稳定 ID、去重和资源清理等共用逻辑。
 - CLI 安装默认写到用户目录：macOS/Linux 使用 `~/.local/bin/mclip-cli`，Windows 使用 `%LOCALAPPDATA%\mclip\bin\mclip-cli.exe`（必要时回退到用户目录）；不要在未明确确认前写 `/usr/local/bin`、系统级 Windows 目录、修改 shell profile 或使用 `sudo`。
 - Preferences 的 Agent CLI 页直接探测固定安装路径的 `mclip-cli --version`，状态为 `notInstalled/current/outdated/newer/unknown`；旧版和 unknown 可以升级，current 可以重装，newer 不自动降级。生产安装必须下载与当前桌面版本完全一致的受支持 Release 资产及其 `.sha256`，校验成功后才能可回滚地替换旧 CLI，不依赖 Cargo/Git。
 - 公开安装命令使用 `curl -fsSL https://www.mclip.cn/install.sh | sh`；Windows 用户需要在 Git Bash 或兼容 POSIX shell 中运行。脚本默认下载最新公开 Release，可用 `MCLIP_VERSION` 固定版本；预构建资产必须同时下载和验证 `.sha256`，校验失败不得覆盖旧 CLI。只有二进制资产不存在时才回退到本地/源码构建。`site/public/install.sh` 由 Vercel 静态托管，内容必须和根目录 `install.sh` 保持一致。

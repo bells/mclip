@@ -1,12 +1,13 @@
 # mclip v1.0.0 候选包与原生验收
 
-最后更新于 2026-12-04。本轮原生验收使用 v1.0.0 的 ad-hoc／未签名候选。当前公开下载以 GitHub Releases 为准。
+最后更新于 2026-12-07。此前的原生验收使用 v1.0.0 的 ad-hoc／未签名候选。当前公开下载以 GitHub Releases 为准。
 
 ## 正式发布流水线
 
 - 2026-12-03，远端 `refs/tags/v1.0.0` 从 `5f882cb0de69948eaad579a8b5b30dfc5ae6cab1` 启动 [Release run 47117728735](https://github.com/bells/mclip/actions/runs/47117728735)。三个平台都在打包前失败，错误为 `Tag version (1.0.0) does not match site/src/layouts/SiteLayout.astro (0.2.0).`
 - 2026-12-04，核对到远端同名分支仍指向 `ebeeaaa`，标签仍指向首次运行 SHA；GitHub 最新公开版为 `v0.2.0`。从旧 run 直接重试会继续使用首次触发的提交。
-- 官网结构化版本改为读取 CI 已检查的 `site/package.json`，公开安装链接由 `site/src/releases.ts` 维护。正式发布工作流构建默认 JSON 版本，SQLite 候选流水线另行验收。
+- 2026-12-04，官网结构化版本改为读取 CI 已检查的 `site/package.json`，公开安装链接由 `site/src/releases.ts` 维护。
+- 2026-12-07，Watson 决定从 v1.0.0 起默认使用 SQLite。正式发布、候选包与普通源码构建均沿用 Cargo 的默认特性，桌面与同版本 CLI 共用 SQLite。
 - 发布负责人确认修复提交、远端标签指向及 Release 状态后，可将现有未发布标签移到已验证的提交并用完整 tag ref 推送，观察新运行生成 Draft。核验安装包和 CLI 校验资产、公开 Release 后，更新官网的公开版本并部署。
 
 ## 当前候选下载
@@ -34,14 +35,20 @@ macOS 原生样本使用合成历史配置，真实采集和自动登录启动�
 
 ## 数据升级和回退
 
-1. 停止旧桌面与正在写入的旧 CLI。备份旧配置中的 `history.json`、`settings.json`、`history-assets/`。SQLite 候选按原样保留旧库与旧图片，默认目录新建 `history-v1/`。
-2. 候选桌面与同版本 CLI 共用迁移激活。首次打开失败可先修复原配置后重试。缺失图片会保留对应记录并显示降级。迁移成功后，显式旧 JSON 路径与 SQLite 默认库的写入独立。
-3. 回退前关闭桌面和写入进程，备份完整 `history-v1/` 与设置。回到升级前状态时使用原备份。需要保留升级后新增记录时，先在隔离的、尚不存在的目录使用 SQLite 版 `mclip-cli export-v02 --directory PATH`，运行旧版 `mclip-cli --history-path PATH/history.json list --json` 验证导出。导出记录的图片采用绝对路径，整目录移动时需同步重写引用。旧应用按自己的容量规则裁剪。
-4. 2026-12-02 已用公开 v0.2.0 和正式构建配置的 macOS 候选 DMG，在临时安装位置完成两条恢复路径。Windows 与 Linux 仍须使用各自的安装包演练。
+1. 停止旧桌面与正在写入的旧 CLI。备份旧配置中的 `history.json`、`settings.json`、`history-assets/`。v1.0.0 首次访问默认历史时导入旧记录和可用图片，保留旧 JSON 和旧图片，并在 `history-v1/` 下保存数据库和新图片资产。
+2. 桌面与同版本 CLI 共用同一个 SQLite 库。首次打开失败可先修复原配置后重试。缺失图片时仍保留对应记录。迁移成功后，通过 `--history-path` 或 `MCLIP_HISTORY_PATH` 指定的 JSON 文件与 SQLite 默认库各自独立写入。
+3. 回退前关闭桌面和写入进程，备份完整 `history-v1/` 与设置。回到升级前状态时使用原备份。需要保留升级后新增记录时，使用 v1.0.0 的 `mclip-cli export-v02 --directory PATH` 导出到尚不存在的独立目录，再运行旧版 `mclip-cli --history-path PATH/history.json list --json` 验证导出。导出记录的图片采用绝对路径，整目录移动时需同步重写引用。旧应用按自己的容量规则裁剪，v0.1.1 也会把置顶记录计入普通历史。
+4. 2026-12-02 已用公开 v0.2.0 和显式启用 SQLite 的 macOS 候选 DMG，在临时安装位置完成两条恢复路径。Windows 与 Linux 仍须使用各自的安装包演练。
 
 ## 软件构建
 
-[`candidate.yml`](../../../.github/workflows/candidate.yml) 从开发分支生成 Actions artifacts，矩阵要求安装包和同版本 CLI／SHA-256。候选 job 使用 `sqlite-history`；正式启用条件见 M1/M2 验证。现有正式发布工作流维持单独授权门禁。
+[`candidate.yml`](../../../.github/workflows/candidate.yml) 从开发分支生成 Actions artifacts，矩阵要求安装包和同版本 CLI／SHA-256。候选与正式工作流都使用 Cargo 默认启用的 `sqlite-history`。正式发布环节仍由发布负责人授权。
+
+## 2026-12-07 默认 SQLite 切换验证
+
+- `pnpm run check` 通过。Rust 库测试 251 项、CLI 集成测试 28 项、CLI 安装测试 9 项通过。默认构建执行了 SQLite 的迁移重试、图片资源隔离、FTS5 和跨进程并发写入测试。根目录契约测试 241 项、官网测试 16 项及 6 页构建、OpenSpec 严格校验和 Windows x64 全目标交叉检查通过。
+- 未传入额外 feature 的 macOS ARM64 `.app` 构建及 ad-hoc 签名完整性校验通过，独立 Release CLI 构建通过。另用独立应用标识与临时配置启动桌面，确认 CLI 访问前已创建 SQLite 文件，主窗口读到 25 条合成历史。内置和独立 CLI 复验原 ID、1 条置顶和 8 条图片引用，确认旧 JSON 文件保留、显式 JSON 写入隔离，并回退导出包含新增记录的 26 条历史。
+- 本次证据覆盖 macOS 隔离烟测及 Windows 交叉编译。Windows 和 Linux 安装包原生验收与正式发布仍单独跟踪。
 
 ## 2026-12-01 本地候选和构建跟踪
 

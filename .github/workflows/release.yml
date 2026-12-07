@@ -133,7 +133,8 @@ jobs:
 
             ## 本版本更新
 
-            - 搜索支持中文短词、标识符片段，以及 `type:text`、`type:image`、`type:files` 和 `is:pinned` 筛选。较早记录按页加载，桌面和 CLI 的并发写入共享同一份本地历史。
+            - 桌面和 CLI 默认共用本地 SQLite 历史。首次使用时会导入旧历史，并保留原有 JSON 文件和图片。
+            - 搜索支持中文短词、标识符片段，以及 `type:text`、`type:image`、`type:files` 和 `is:pinned` 筛选。较早记录按页加载。
             - 从托盘菜单暂停或继续记录。暂停状态会在重启后恢复，仍可查看和使用已有历史。
             - 在「偏好设置 → 行为」自定义或恢复全局快捷键（默认 `CommandOrControl+Shift+V`），也可以手动检查更新或开启默认关闭的每日自动检查。
             - 更新应用和托盘的枫叶图标，保留既有的托盘图标选项。
@@ -141,7 +142,8 @@ jobs:
 
             ## What's new
 
-            - Search short Chinese terms and partial identifiers, or filter with `type:text`, `type:image`, `type:files`, and `is:pinned`. Older entries load by page, and the desktop app and CLI can write to the same local history concurrently.
+            - The desktop app and CLI share a local SQLite history by default. On first use, mclip imports your old history and preserves the original JSON file and images.
+            - Search short Chinese terms and partial identifiers, or filter with `type:text`, `type:image`, `type:files`, and `is:pinned`. Older entries load by page.
             - Pause and resume capture from the tray. The pause state survives a restart, and you can still use existing history while paused.
             - In Preferences → Behavior, set or reset the global shortcut (default `CommandOrControl+Shift+V`), check for updates manually, or opt in to daily checks.
             - The app and tray have a new maple icon. Existing tray icon choices are preserved.

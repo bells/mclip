@@ -20,7 +20,7 @@ import SiteLayout from "../../layouts/SiteLayout.astro";
       <p class="eyebrow">1.0.0</p>
       <h2>Find history faster and pause capture from the tray</h2>
       <p>
-        Search supports short Chinese terms, partial identifiers, and filters such as <code>type:text</code>, <code>type:image</code>, <code>type:files</code>, and <code>is:pinned</code>. Older entries load by page, and the desktop app and CLI can write to the same local history concurrently.
+        Search supports short Chinese terms, partial identifiers, and filters such as <code>type:text</code>, <code>type:image</code>, <code>type:files</code>, and <code>is:pinned</code>. Older entries load by page. The desktop app and CLI share a local SQLite history by default. On first use, mclip imports your old history and keeps the original JSON file and images.
       </p>
       <p>
         Pause or resume capture from the tray. Your pause state survives a restart. In Preferences → Behavior, you can change or reset the global shortcut, check for updates, or opt in to daily checks. The app and tray use the new maple icon.

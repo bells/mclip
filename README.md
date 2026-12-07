@@ -86,7 +86,7 @@ pnpm run cli -- clear --yes --keep-pinned
 pnpm run cli -- clear --yes
 ```
 
-CLI 默认读取本机 mclip 配置目录中的 `history.json`。排查或测试时可以显式指定路径：
+从 v1.0.0 起，CLI 默认与桌面应用共用本机的 SQLite 历史。可以用 `--history-path` 或 `MCLIP_HISTORY_PATH` 显式读取 JSON 文件。
 
 ```bash
 pnpm run cli -- --history-path /path/to/history.json list --json
@@ -134,17 +134,15 @@ xattr -dr com.apple.quarantine /Applications/mclip.app
 
 `mclip` 的历史和设置只保存在本机系统配置目录中：
 
-- `history.json`：剪贴板历史。
-- `settings.json`：偏好设置。
-- `history-assets/images/`：图片历史生成的 PNG 资源。
+- `history-v1/history.sqlite3` 保存剪贴板历史。
+- `history-v1/history-assets/images/` 保存图片历史生成的 PNG 资源。
+- `settings.json` 保存偏好设置。
 
-v1.0.0 的标准发布构建使用 JSON。启用 `sqlite-history` 的候选构建使用独立存储目录，升级与回退步骤见 [验收记录](openspec/changes/prepare-v1-0-0-release/verification.md#数据升级和回退)。
-
-置顶字段以兼容旧版的附加 JSON 字段保存。v0.1.1 的 serde 模型会忽略这些未知字段，因此可以读取 v0.2.0 的文件；但旧版不理解置顶保护，可能把这些记录当普通历史裁剪。降级前应先备份 `history.json` 和 `history-assets/`，需要回到新版时再恢复备份。
+v1.0.0 首次访问默认历史时会导入旧版 `history.json` 和可用的图片，保留原文件、记录 ID 和置顶状态。如果降级时需要带走升级后新增的记录，可先运行 `mclip-cli export-v02 --directory PATH`，其中 `PATH` 应是尚不存在的目录。完整步骤见 [升级与回退记录](openspec/changes/prepare-v1-0-0-release/verification.md#数据升级和回退)。
 
 应用本身不会上传剪贴板内容。手动检查更新、启用每日自动检查后的定时查询，以及下载 CLI 均可能访问 GitHub。Windows 安装器仅在缺少 WebView2 运行时时可能联网下载运行时组件。
 
-应用提供本地敏感内容分类、默认遮罩和可配置的来源应用排除。遮罩只保护界面与默认 CLI 输出，不是静态加密：原始文本仍以本地明文保存在 `history.json` 中，以保证复制内容逐字节一致。检测只覆盖一组版本化的高置信度模式，可能误报或漏报；来源应用识别同样是 best-effort，macOS 使用 bundle ID、Windows 使用可执行文件名、X11 使用 `WM_CLASS`，纯 Wayland 当前不可用。不要把这些能力当成密码管理器、DLP 或泄露防护保证。
+应用提供本地敏感内容分类、默认遮罩和可配置的来源应用排除。遮罩应用于界面与默认 CLI 输出，历史库仍在本机以明文保存原始文本，以保证复制内容逐字节一致。检测只覆盖一组版本化的高置信度模式，可能误报或漏报；来源应用识别同样是 best-effort，macOS 使用 bundle ID、Windows 使用可执行文件名、X11 使用 `WM_CLASS`，纯 Wayland 当前不可用。不要把这些能力当成密码管理器、DLP 或泄露防护保证。
 
 ### 本地开发
 
@@ -304,7 +302,7 @@ pnpm run cli -- clear --yes --keep-pinned
 pnpm run cli -- clear --yes
 ```
 
-By default, the CLI reads `history.json` from the local mclip app configuration directory. For troubleshooting or tests, pass an explicit path:
+Starting with v1.0.0, the CLI reads the same local SQLite history as the desktop app by default. To read a JSON file directly, use `--history-path` or `MCLIP_HISTORY_PATH`.
 
 ```bash
 pnpm run cli -- --history-path /path/to/history.json list --json
@@ -350,17 +348,15 @@ Open `mclip` again after removing the quarantine attribute.
 
 `mclip` stores history and settings only in the local app configuration directory:
 
-- `history.json`: clipboard history.
-- `settings.json`: preferences.
-- `history-assets/images/`: PNG assets generated for image history.
+- `history-v1/history.sqlite3` stores clipboard history.
+- `history-v1/history-assets/images/` stores PNG assets generated for image history.
+- `settings.json` stores preferences.
 
-The standard v1.0.0 release build uses JSON. Candidate builds with `sqlite-history` use a separate storage directory. See the [verification record](openspec/changes/prepare-v1-0-0-release/verification.md#数据升级和回退) for upgrade and rollback steps.
-
-Pin metadata is stored as additive JSON fields that the v0.1.1 serde model ignores, so it can parse a v0.2.0 history file. The older app does not understand pin protection and may trim those entries as ordinary history. Before downgrading, back up both `history.json` and `history-assets/`, then restore that backup when returning to the newer version.
+On first access, v1.0.0 imports the old `history.json` and available images, preserving the original files, entry IDs, and pins. To bring entries created after the upgrade back to an older version, first run `mclip-cli export-v02 --directory PATH` with a directory that does not yet exist. See the [upgrade and rollback record](openspec/changes/prepare-v1-0-0-release/verification.md#数据升级和回退) for the full procedure.
 
 The app does not upload clipboard contents. Manual update checks, opt-in daily update checks, and CLI downloads may contact GitHub. On Windows, the installer may access the network only to download WebView2 when the runtime is missing.
 
-Privacy controls include local sensitive-text classification, masked presentation, and configurable source-application exclusions. Masking protects the UI and default CLI output; it is not encryption at rest. Original text remains local plaintext in `history.json` so explicit copy stays byte-exact. The versioned detector intentionally covers only a small high-confidence set and can miss secrets or mask ordinary text. Source identity is also best-effort: macOS uses a bundle ID, Windows a normalized executable name, and X11 `WM_CLASS`; pure Wayland source exclusion is currently unavailable. These controls are not a password manager, DLP system, or breach-prevention guarantee.
+Privacy controls include local sensitive-text classification, masked presentation, and configurable source-application exclusions. Masking applies to the UI and default CLI output. The local history store retains original text in plaintext so explicit copy stays byte-exact. The versioned detector intentionally covers only a small high-confidence set and can miss secrets or mask ordinary text. Source identity is also best-effort: macOS uses a bundle ID, Windows a normalized executable name, and X11 `WM_CLASS`; pure Wayland source exclusion is currently unavailable. These controls are not a password manager, DLP system, or breach-prevention guarantee.
 
 ### Development
 
