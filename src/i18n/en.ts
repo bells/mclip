@@ -193,15 +193,15 @@ export const enTranslations = {
       autoPasteLabel: "Auto Paste",
       autoPastePermissionAction: "Open Accessibility",
       autoPastePermissionGranted:
-        "The currently running mclip already has Accessibility permission.",
+        `The currently running ${APP_NAME} has Accessibility permission.`,
       autoPastePermissionNote:
-        "On macOS, the installed app needs Accessibility permission. The dev build launched by pnpm run tauri:dev and /Applications/mclip.app are authorized separately.",
+        `On macOS, grant Accessibility permission to the installed ${APP_NAME} and the dev build launched by pnpm run tauri:dev separately.`,
       autoPastePermissionRequiredToEnable:
-        "Allow the currently running mclip in Accessibility before enabling Auto Paste.",
+        `Allow the currently running ${APP_NAME} in Accessibility before enabling Auto Paste.`,
       autoPastePermissionStatus: (appPath: string | null) =>
         appPath
-          ? `App that needs permission: ${appPath}. If mclip is already enabled in System Settings but still shows as denied here, remove mclip.app from Accessibility and add /Applications/mclip.app again.`
-          : "The currently running mclip does not have Accessibility permission yet.",
+          ? `App that needs permission: ${appPath}. If System Settings shows it as enabled and permission is still denied here, remove the existing Accessibility entry and add the app you’re running again.`
+          : `The currently running ${APP_NAME} needs Accessibility permission.`,
       autoPastePermissionOpenError:
         "Unable to open Accessibility settings. Open System Settings > Privacy & Security > Accessibility manually.",
       autoPastePermissionRefreshAction: "Check again",
@@ -281,7 +281,7 @@ export const enTranslations = {
       desktopAutoPasteDescription: "Send a system paste action to the previously active app after choosing history.",
       linuxWaylandClipboardUnavailable: "Linux clipboard access is unavailable. Use an X11/XWayland session or a Wayland compositor that supports a data-control protocol.",
       linuxClipboardFallbackDegraded: "Clipboard access may be using an XWayland fallback in this session. Verify text, image, and file paste behavior in real applications.",
-      linuxTrayUnavailable: "This desktop does not expose a usable tray implementation. mclip keeps the main window visible; install your desktop's AppIndicator/StatusNotifier support if available.",
+      linuxTrayUnavailable: `This desktop does not expose a usable tray implementation. ${APP_NAME} keeps the main window visible; install your desktop's AppIndicator/StatusNotifier support if available.`,
       linuxShortcutUnavailable: "The desktop rejected the global shortcut. Use the tray entry and review desktop shortcut or portal settings.",
       linuxSourceIdentityUnavailable: "Pure Wayland cannot reliably identify the foreground app yet, so source exclusions are not reported as enforced.",
       linuxAutostartUnavailable: "The user-level XDG autostart entry could not be written. Check the permissions for ~/.config/autostart.",
@@ -325,7 +325,7 @@ export const enTranslations = {
       saving: "Saving...",
       showHistoryItemNumbersDescription: "Turn this off to hide leading row numbers in the main list and archive groups.",
       showHistoryItemNumbersLabel: "Show Item Numbers",
-      showMainWindowBrandDescription: "Turn this off to hide the logo and mclip name beside search in the main window.",
+      showMainWindowBrandDescription: `Turn this off to hide the logo and ${APP_NAME} name beside search in the main window.`,
       showMainWindowBrandLabel: "Show Logo",
       tabsLabel: "Preference categories",
       textActionsGroupLabel: "Available Transformations",

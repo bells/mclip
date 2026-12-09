@@ -6,7 +6,7 @@ import Hero from "../../components/Hero.astro";
 import InstallGuide from "../../components/InstallGuide.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
-import { desktopDownloads, isSiteVersionPublished, publicReleaseVersion, siteVersion } from "../../releases";
+import { desktopDownloads, isSiteVersionPublished, macAppBundle, publicReleaseVersion, siteVersion } from "../../releases";
 
 const features = [
   {
@@ -55,7 +55,7 @@ const installItems = [
     title: "macOS",
     format: "ARM64 · DMG",
     href: desktopDownloads.macDmg,
-    body: "DMG を開き、mclip.app をアプリケーションへドラッグ。公証されていないため、初回起動時に macOS が隔離する場合があります。",
+    body: `DMG を開き、${macAppBundle} をアプリケーションへドラッグ。公証されていないため、初回起動時に macOS が隔離する場合があります。`,
   },
   {
     title: "Windows",
@@ -84,7 +84,7 @@ const faqItems = [
   },
   {
     question: "macOS でアプリが破損していると表示されたら？",
-    answer: "現在の macOS ビルドは ad-hoc 署名で、Apple Developer ID による notarization は行っていません。mclip.app をアプリケーションへ移動し、その Release を信頼できる場合は xattr -dr com.apple.quarantine /Applications/mclip.app を実行できます。",
+    answer: `現在の macOS ビルドは ad-hoc 署名で、Apple Developer ID による notarization は行っていません。${macAppBundle} をアプリケーションへ移動し、その Release を信頼できる場合は xattr -dr com.apple.quarantine /Applications/${macAppBundle} を実行できます。`,
   },
   {
     question: "Windows SmartScreen の警告は想定内ですか？",

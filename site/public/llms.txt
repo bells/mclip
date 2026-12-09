@@ -23,7 +23,7 @@ It is a tray-first desktop utility for restoring recent text, image, and file cl
 
 ## Product facts
 
-- Product name: mclip
+- Desktop display name starting with v1.0.0: MClip
 - Product type: local-first clipboard history desktop app
 - Platforms: macOS and Windows; Linux x86_64 preview packages are published with session-specific limitations
 - Documented source version: 1.0.0

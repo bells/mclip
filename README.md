@@ -1,6 +1,6 @@
-# mclip
+# MClip
 
-`mclip` is a lightweight clipboard history app for macOS and Windows, with Linux x86_64 preview support pending native desktop verification, built with Tauri 2, React 19, TypeScript, and Rust.
+`MClip` is a lightweight clipboard history app for macOS and Windows, with Linux x86_64 preview support pending native desktop verification, built with Tauri 2, React 19, TypeScript, and Rust.
 
 [中文](#中文) | [English](#english)
 
@@ -8,7 +8,7 @@
 
 ### 项目简介
 
-`mclip` 是一个常驻托盘的剪贴板历史工具。它专注于桌面日常复制场景：快速唤起、搜索、回填历史内容，并在不打断当前工作的前提下查看更早的记录。
+`MClip` 是一个常驻托盘的剪贴板历史工具。它专注于桌面日常复制场景：快速唤起、搜索、回填历史内容，并在不打断当前工作的前提下查看更早的记录。
 
 本 README 描述 `v1.0.0`。下载安装请从 [GitHub 最新公开 Release](https://github.com/bells/mclip/releases/latest) 选择对应平台。开发和发布状态见 [PRODUCT.md](PRODUCT.md)、[AGENTS.md](AGENTS.md) 与 [OpenSpec 索引](openspec/README.md)。
 
@@ -17,7 +17,7 @@
 - 历史支持用中文短词、标识符片段和 `type:text`、`type:image`、`type:files`、`is:pinned` 筛选。较早记录按页加载，桌面和 CLI 可并发写入同一份本地历史。
 - 托盘菜单可暂停或继续记录。暂停状态会在重启后恢复，期间仍可搜索、复制已有历史。
 - 「偏好设置 → 行为」可自定义或恢复全局快捷键，手动检查更新或开启默认关闭的每日自动检查。
-- 应用和托盘更新枫叶图标，保留原有图标选项。macOS 菜单栏左键切换窗口，右键打开原生菜单。
+- 桌面应用现以 MClip 显示。应用和托盘更新枫叶图标，保留原有图标选项。macOS 菜单栏左键切换窗口，右键打开原生菜单。
 - `mclip-cli get --latest --kind text --raw` 可输出最近一条文本的本地原文。安装脚本会校验预构建 CLI 的 SHA-256。
 
 [完整更新日志](https://www.mclip.cn/zh/changelog/) · [v1.0.0 验收与恢复记录](openspec/changes/prepare-v1-0-0-release/verification.md)
@@ -42,27 +42,27 @@
 
 从 [GitHub 最新公开 Release](https://github.com/bells/mclip/releases/latest) 下载对应系统的安装包。
 
-- macOS：下载 `.dmg`，把 `mclip.app` 拖到“应用程序”后打开。
+- macOS：下载 `.dmg`，把其中的应用拖到“应用程序”后打开。v1.0.0 的应用为 `MClip.app`，早期版本为 `mclip.app`。
 - Windows：下载 `.msi` 或 `.exe` 安装包，按安装向导完成安装。
 - Linux x86_64 预览版：下载 `.deb` 或 `.AppImage`。托盘、全局快捷键、自动粘贴、来源应用识别和面板定位可能随 X11/XWayland/Wayland 会话独立降级，当前不提供 Linux ARM64 包。
 
-安装后，`mclip` 会在系统托盘或菜单栏运行。可以点击托盘图标，也可以使用 `CommandOrControl+Shift+V` 打开主窗口。
+安装后，`MClip` 会在系统托盘或菜单栏运行。可以点击托盘图标，也可以使用 `CommandOrControl+Shift+V` 打开主窗口。
 
-Linux 的托盘点击行为由桌面环境决定；可从托盘菜单选择“打开 mclip”，通过居中的后备位置打开主窗口。当前 AppIndicator 后端不提供点击事件或图标位置。
+Linux 的托盘点击行为由桌面环境决定；可从托盘菜单选择“打开 MClip”，通过居中的后备位置打开主窗口。当前 AppIndicator 后端不提供点击事件或图标位置。
 
 图标采用低饱和赭红色“枫叶 + m”。偏好设置保留彩色枫叶、单色枫叶和记事本三种菜单栏/托盘样式，默认单色枫叶；已有选择继续生效。历史演示素材保留其原版本图标。
 
-macOS 上，系统支持时可以按住 `Command` 拖动菜单栏里的 mclip 图标到更靠右的位置；mclip 会使用系统位置保存机制，后续启动时尽量恢复该位置。Windows 托盘排序由系统和用户设置控制，应用本身不能强制固定到最右侧。
+macOS 上，系统支持时可以按住 `Command` 拖动菜单栏里的 MClip 图标到更靠右的位置；MClip 会使用系统位置保存机制，后续启动时尽量恢复该位置。Windows 托盘排序由系统和用户设置控制，应用本身不能强制固定到最右侧。
 
 ### macOS 自动粘贴权限
 
-自动粘贴会向系统发送 `Command+V`，macOS 会把它归到“辅助功能”权限。通过 GitHub Release 安装到“应用程序”的 `mclip.app`，和 `pnpm run tauri:dev` 启动的开发版是两个不同的授权对象；开发版可用不代表安装版已经被授权。
+自动粘贴会向系统发送 `Command+V`，macOS 会把它归到“辅助功能”权限。安装到“应用程序”的 `MClip.app` 和 `pnpm run tauri:dev` 启动的开发版是两个不同的授权对象；开发版可用不代表安装版已经被授权。
 
-如果自动粘贴没有反应，请打开 mclip 的“偏好设置 > 行为”，点击“打开辅助功能设置”，然后在“系统设置 > 隐私与安全性 > 辅助功能”中允许 `mclip.app`。
+如果自动粘贴没有反应，请打开 MClip 的“偏好设置 > 行为”，点击“打开辅助功能设置”，然后在“系统设置 > 隐私与安全性 > 辅助功能”中允许 `MClip.app`。若升级后仍显示未授权，可移除列表里的旧条目并重新加入当前安装的应用。
 
 ### AI Agent 与 CLI
 
-CLI 提供本地历史访问、Agent 模式和受控操作能力，方便 Codex、Claude Code、Cursor、Cline 等工具通过命令读取最近剪贴板上下文，或把重要输出写入 mclip 历史。开发环境中可以这样调用：
+CLI 提供本地历史访问、Agent 模式和受控操作能力，方便 Codex、Claude Code、Cursor、Cline 等工具通过命令读取最近剪贴板上下文，或把重要输出写入 MClip 历史。开发环境中可以这样调用：
 
 ```bash
 pnpm run cli -- agent --last 5 --json
@@ -106,7 +106,7 @@ Windows CLI 用户请在 Git Bash（或兼容的 POSIX shell）中执行该命�
 
 v1.0.0 支持 `mclip-cli get --latest --kind text --raw` 和托盘「暂停记录／继续记录」。桌面搜索支持前缀 `type:text`、`type:image`、`type:files`、`is:pinned`。指定 `--history-path` 或 `MCLIP_HISTORY_PATH` 时只读写该 JSON 文件。默认搜索排除已分类敏感正文，显式 `--reveal-secrets` 或 `--raw` 允许本次本地原文匹配。候选验收和恢复流程见 [OpenSpec](openspec/changes/prepare-v1-0-0-release/verification.md)。
 
-当前 CLI 不启动桌面 UI。`--help`/`help` 输出帮助，`--version`、`-V` 和 `version` 输出与 mclip 产品 Release 一致的版本号，且这些信息命令不会读取历史文件。`agent` 会输出一个面向 AI Agent 的聚合包，包含最近历史、可用命令能力表和安全边界，默认 Markdown，也支持 `--json`；`list/search/context/agent --pinned` 只返回置顶记录；`pin` 和 `unpin` 使用稳定 ID 或当前快照的一位起始序号；`clear --yes` 仍清除全部历史并报告其中的置顶条数，`clear --yes --keep-pinned` 只清除普通历史。`add` 会把文本写入历史但不覆盖当前系统剪贴板；`copy --index|--id` 保留原有选择语义，`copy --stdin` 或隐式管道会把唯一的 UTF-8 输入写入系统剪贴板但不直接修改历史。`transform <action>` 支持 JSON 格式化/压缩、RFC 4648 Base64 和 URL component 编解码，成功 stdout 只包含结果，不读历史也不写剪贴板。桌面文本详情使用相同 Rust 变换服务，在独立结果窗口中预览；复制结果走普通剪贴板监听，替换原记录则必须确认并保留稳定 ID 与置顶状态。输入上限为 1 MiB，输出上限为 4 MiB。偏好设置会下载与当前桌面版本完全一致的 GitHub Release 资产；公开安装脚本默认下载最新公开 Release，也可通过 `MCLIP_VERSION` 固定版本。两条预构建安装路径都会先验证同 Release 的 SHA-256 资产，校验失败时保留旧 CLI。只有预构建二进制不存在时，公开脚本才回退到本地或源码构建并要求 Rust/Cargo 和 Git。
+当前 CLI 不启动桌面 UI。`--help`/`help` 输出帮助，`--version`、`-V` 和 `version` 输出与 MClip 产品 Release 一致的版本号，且这些信息命令不会读取历史文件。`agent` 会输出一个面向 AI Agent 的聚合包，包含最近历史、可用命令能力表和安全边界，默认 Markdown，也支持 `--json`；`list/search/context/agent --pinned` 只返回置顶记录；`pin` 和 `unpin` 使用稳定 ID 或当前快照的一位起始序号；`clear --yes` 仍清除全部历史并报告其中的置顶条数，`clear --yes --keep-pinned` 只清除普通历史。`add` 会把文本写入历史但不覆盖当前系统剪贴板；`copy --index|--id` 保留原有选择语义，`copy --stdin` 或隐式管道会把唯一的 UTF-8 输入写入系统剪贴板但不直接修改历史。`transform <action>` 支持 JSON 格式化/压缩、RFC 4648 Base64 和 URL component 编解码，成功 stdout 只包含结果，不读历史也不写剪贴板。桌面文本详情使用相同 Rust 变换服务，在独立结果窗口中预览；复制结果走普通剪贴板监听，替换原记录则必须确认并保留稳定 ID 与置顶状态。输入上限为 1 MiB，输出上限为 4 MiB。偏好设置会下载与当前桌面版本完全一致的 GitHub Release 资产；公开安装脚本默认下载最新公开 Release，也可通过 `MCLIP_VERSION` 固定版本。两条预构建安装路径都会先验证同 Release 的 SHA-256 资产，校验失败时保留旧 CLI。只有预构建二进制不存在时，公开脚本才回退到本地或源码构建并要求 Rust/Cargo 和 Git。
 
 CLI 会在 `list`、`get`、`search`、`context` 和 `agent` 的 Text、Markdown、JSON 输出中默认遮罩已分类的敏感文本。`--raw` 和 `--reveal-secrets` 只为当前命令显式显示本地原文；`copy` 仍把用户选中的原始内容写回剪贴板，但不会在操作结果中回显。检测是有界的高置信度启发式规则，可能误报或漏报，不能替代凭证管理。
 
@@ -120,19 +120,19 @@ Windows 版本使用 WebView2 运行界面。安装器会在需要时通过 WebV
 
 当前 macOS 包使用 ad-hoc 签名，没有 Apple Developer ID 公证。通过浏览器下载的应用可能会被 macOS 标记为隔离文件，并提示：
 
-> “mclip.app” 已损坏，无法打开
+> “MClip.app” 已损坏，无法打开
 
-如果你信任该 Release，先把 `mclip.app` 拖到“应用程序”，再执行：
+如果你信任该 Release，先把 `MClip.app` 拖到“应用程序”，再执行：
 
 ```bash
-xattr -dr com.apple.quarantine /Applications/mclip.app
+xattr -dr com.apple.quarantine /Applications/MClip.app
 ```
 
-然后重新打开 `mclip`。
+早期版本请使用安装包里的实际应用名 `mclip.app`。执行后重新打开应用。
 
 ### 数据与隐私
 
-`mclip` 的历史和设置只保存在本机系统配置目录中：
+MClip 继续使用本机的 `com.watson.mclip` 应用配置目录：
 
 - `history-v1/history.sqlite3` 保存剪贴板历史。
 - `history-v1/history-assets/images/` 保存图片历史生成的 PNG 资源。
@@ -218,18 +218,19 @@ gh release view --repo bells/mclip --json tagName,publishedAt
 
 ### 开源协议
 
-mclip 的自有源代码及配套文档采用 [MIT 许可证](LICENSE)。第三方组件适用各自的许可证。mclip 的名称、品牌标志和宣传素材的相关权利由各自权利人保留。
+MClip 的自有源代码及配套文档采用 [MIT 许可证](LICENSE)。第三方组件适用各自的许可证。MClip 的名称、品牌标志和宣传素材的相关权利由各自权利人保留。
 
 ## English
 
 ### Overview
 
-`mclip` is a tray-first clipboard history app for everyday desktop copying. It is designed to open quickly, stay compact, search local history, and restore previous clipboard items without taking over the screen.
+`MClip` is a tray-first clipboard history app for everyday desktop copying. It is designed to open quickly, stay compact, search local history, and restore previous clipboard items without taking over the screen.
 
 This README describes `v1.0.0`. Get the installer for your platform from the [latest public GitHub Release](https://github.com/bells/mclip/releases/latest). See [PRODUCT.md](PRODUCT.md), [AGENTS.md](AGENTS.md), and the [OpenSpec index](openspec/README.md) for product behavior, development guidance, and release status.
 
 ### What's new in v1.0.0
 
+- The desktop app is now displayed as MClip.
 - Search by short Chinese terms or partial identifiers and narrow results with `type:text`, `type:image`, `type:files`, and `is:pinned`. Older entries load by page, and the desktop app and CLI can write to the same local history concurrently.
 - Pause or resume capture from the tray. The pause state survives a restart, and you can still search and copy existing items while paused.
 - Set or reset the global shortcut in Preferences → Behavior. Check for updates manually or opt in to daily checks.
@@ -258,27 +259,27 @@ This README describes `v1.0.0`. Get the installer for your platform from the [la
 
 Download the installer for your platform from the [latest public GitHub Release](https://github.com/bells/mclip/releases/latest).
 
-- macOS: download the `.dmg`, then drag `mclip.app` into Applications.
+- macOS: download the `.dmg` and drag the app into Applications. The v1.0.0 bundle is `MClip.app`. Earlier versions use `mclip.app`.
 - Windows: download the `.msi` or `.exe` installer and follow the setup wizard.
 - Linux x86_64 preview: download the `.deb` or `.AppImage`. Tray, global-shortcut, auto-paste, source-identity, and panel-positioning behavior can degrade independently across X11, XWayland, and Wayland sessions. Linux ARM64 packages are not provided.
 
-After installation, `mclip` runs in the system tray or menu bar. Click the tray icon or press `CommandOrControl+Shift+V` to open the main window.
+After installation, `MClip` runs in the system tray or menu bar. Click the tray icon or press `CommandOrControl+Shift+V` to open the main window.
 
-On Linux, tray click behavior depends on the desktop environment. Choose **Open mclip** from the tray menu to show the main window using its centered fallback placement; the current AppIndicator backend does not provide click events or icon geometry.
+On Linux, tray click behavior depends on the desktop environment. Choose **Open MClip** from the tray menu to show the main window using its centered fallback placement; the current AppIndicator backend does not provide click events or icon geometry.
 
 The icon uses a muted russet maple leaf with a lowercase m. Preferences retains Color Maple, Monochrome Maple, and Notebook tray styles, with Monochrome Maple as the default; existing choices remain valid. Historical demos retain their original version's icon.
 
-On macOS, when the system allows it, hold `Command` and drag the mclip menu bar icon closer to the right side; mclip uses the system status-item position restore mechanism on later launches. On Windows, tray ordering is controlled by the system and user settings, so the app cannot force a rightmost position.
+On macOS, when the system allows it, hold `Command` and drag the MClip menu bar icon closer to the right side; MClip uses the system status-item position restore mechanism on later launches. On Windows, tray ordering is controlled by the system and user settings, so the app cannot force a rightmost position.
 
 ### macOS Auto Paste Permission
 
-Auto Paste sends `Command+V` through the system, so macOS protects it with Accessibility permission. The `mclip.app` installed from a GitHub Release and the dev app launched by `pnpm run tauri:dev` are authorized separately; a working dev build does not mean the installed app is already trusted.
+Auto Paste sends `Command+V` through the system, so macOS protects it with Accessibility permission. The `MClip.app` installed from a GitHub Release and the dev app launched by `pnpm run tauri:dev` are authorized separately; a working dev build does not mean the installed app is already trusted.
 
-If Auto Paste does not react, open `Preferences > Behavior` in mclip, click `Open Accessibility`, then allow `mclip.app` in `System Settings > Privacy & Security > Accessibility`.
+If Auto Paste does not react, open `Preferences > Behavior` in MClip, click `Open Accessibility`, then allow `MClip.app` in `System Settings > Privacy & Security > Accessibility`. If the app still needs permission after upgrading, remove the old entry and add the app you installed.
 
 ### AI Agent And CLI
 
-The CLI provides local history access, Agent Mode, and controlled actions so tools such as Codex, Claude Code, Cursor, and Cline can read recent clipboard context or write important output back into mclip history. In development, run:
+The CLI provides local history access, Agent Mode, and controlled actions so tools such as Codex, Claude Code, Cursor, and Cline can read recent clipboard context or write important output back into MClip history. In development, run:
 
 ```bash
 pnpm run cli -- agent --last 5 --json
@@ -322,7 +323,7 @@ Windows CLI users should run this command from Git Bash or another POSIX-compati
 
 v1.0.0 supports `mclip-cli get --latest --kind text --raw` and Pause capture / Resume capture in the tray. Desktop search accepts `type:text`, `type:image`, `type:files`, and `is:pinned` prefixes. `--history-path` and `MCLIP_HISTORY_PATH` target an explicit JSON file. Standard search excludes classified secret bodies. Use `--reveal-secrets` or `--raw` to explicitly match plaintext for one invocation. See the [OpenSpec candidate and recovery record](openspec/changes/prepare-v1-0-0-release/verification.md).
 
-The current CLI does not start the desktop UI. `--help`/`help` prints help, and `--version`, `-V`, and `version` print the shared mclip product Release version without reading the history file. `agent` emits an AI-agent-ready bundle with recent history, command capabilities, and safety boundaries; it defaults to Markdown and supports `--json`. `list/search/context/agent --pinned` returns only pins; `pin` and `unpin` use a stable ID or a one-based index from the current snapshot. `clear --yes` still clears everything and reports the pinned count, while `clear --yes --keep-pinned` removes only ordinary history. `add` writes text into history without replacing the current system clipboard. `copy --index|--id` preserves selector behavior, while `copy --stdin` or implicit piped stdin writes the sole UTF-8 input to the system clipboard without directly mutating history. `transform <action>` provides JSON prettify/minify, RFC 4648 Base64, and URL-component encode/decode; successful stdout is content-only, and the command reads no history and writes no clipboard. Desktop text details use the same Rust service in an independent result window: Copy follows the normal watcher, while Replace requires confirmation and preserves the stable ID and pin state. Input is limited to 1 MiB and output to 4 MiB. Preferences downloads the GitHub Release asset for the exact desktop version; the public installer defaults to the latest published Release and accepts `MCLIP_VERSION` for a pinned install. Both prebuilt paths verify the companion SHA-256 asset before replacement and preserve the previous CLI on failure. The public script falls back to local/source builds only when a prebuilt binary is missing, so Rust/Cargo and Git are not required for the normal path.
+The current CLI does not start the desktop UI. `--help`/`help` prints help, and `--version`, `-V`, and `version` print the shared MClip product Release version without reading the history file. `agent` emits an AI-agent-ready bundle with recent history, command capabilities, and safety boundaries; it defaults to Markdown and supports `--json`. `list/search/context/agent --pinned` returns only pins; `pin` and `unpin` use a stable ID or a one-based index from the current snapshot. `clear --yes` still clears everything and reports the pinned count, while `clear --yes --keep-pinned` removes only ordinary history. `add` writes text into history without replacing the current system clipboard. `copy --index|--id` preserves selector behavior, while `copy --stdin` or implicit piped stdin writes the sole UTF-8 input to the system clipboard without directly mutating history. `transform <action>` provides JSON prettify/minify, RFC 4648 Base64, and URL-component encode/decode; successful stdout is content-only, and the command reads no history and writes no clipboard. Desktop text details use the same Rust service in an independent result window: Copy follows the normal watcher, while Replace requires confirmation and preserves the stable ID and pin state. Input is limited to 1 MiB and output to 4 MiB. Preferences downloads the GitHub Release asset for the exact desktop version; the public installer defaults to the latest published Release and accepts `MCLIP_VERSION` for a pinned install. Both prebuilt paths verify the companion SHA-256 asset before replacement and preserve the previous CLI on failure. The public script falls back to local/source builds only when a prebuilt binary is missing, so Rust/Cargo and Git are not required for the normal path.
 
 The CLI masks classified sensitive text by default in Text, Markdown, and JSON output from `list`, `get`, `search`, `context`, and `agent`. `--raw` and `--reveal-secrets` explicitly reveal local plaintext for that invocation only. `copy` still writes the exact selected content to the clipboard without echoing it in the action result. Detection is a bounded, high-confidence heuristic and can produce false positives or false negatives; it is not a credential manager.
 
@@ -336,17 +337,17 @@ The Windows app uses WebView2 for its UI. The installer is configured to run the
 
 The macOS build currently uses ad-hoc signing and is not notarized with an Apple Developer ID. Apps downloaded from a browser may be quarantined by macOS and shown as damaged.
 
-If you trust the release, drag `mclip.app` into Applications, then run:
+If you trust the release, drag `MClip.app` into Applications, then run:
 
 ```bash
-xattr -dr com.apple.quarantine /Applications/mclip.app
+xattr -dr com.apple.quarantine /Applications/MClip.app
 ```
 
-Open `mclip` again after removing the quarantine attribute.
+For an earlier release, use its actual bundle name, `mclip.app`, in the command. Open the app again after removing the quarantine attribute.
 
 ### Data And Privacy
 
-`mclip` stores history and settings only in the local app configuration directory:
+MClip stores history and settings in the existing local `com.watson.mclip` app configuration directory:
 
 - `history-v1/history.sqlite3` stores clipboard history.
 - `history-v1/history-assets/images/` stores PNG assets generated for image history.
@@ -432,4 +433,4 @@ The remote v1.0.0 tag already exists. See the [v1.0.0 verification record](opens
 
 ### License
 
-mclip’s own source code and accompanying documentation are licensed under the [MIT License](LICENSE). Third-party components are subject to their own licenses. Rights to the mclip name, logos, and promotional materials are reserved by their respective rights holders.
+MClip’s own source code and accompanying documentation are licensed under the [MIT License](LICENSE). Third-party components are subject to their own licenses. Rights to the MClip name, logos, and promotional materials are reserved by their respective rights holders.

@@ -6,7 +6,7 @@ import Hero from "../../components/Hero.astro";
 import InstallGuide from "../../components/InstallGuide.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
-import { desktopDownloads, isSiteVersionPublished, publicReleaseVersion, siteVersion } from "../../releases";
+import { desktopDownloads, isSiteVersionPublished, macAppBundle, publicReleaseVersion, siteVersion } from "../../releases";
 
 const features = [
   {
@@ -55,7 +55,7 @@ const installItems = [
     title: "macOS",
     format: "ARM64 · DMG",
     href: desktopDownloads.macDmg,
-    body: "下载 DMG，把 mclip.app 拖入应用程序。当前版本未公证，首次打开可能需要解除系统隔离。",
+    body: `下载 DMG，把 ${macAppBundle} 拖入应用程序。当前版本未公证，首次打开可能需要解除系统隔离。`,
   },
   {
     title: "Windows",
@@ -84,7 +84,7 @@ const faqItems = [
   },
   {
     question: "macOS 首次打开提示应用已损坏怎么办？",
-    answer: "当前 macOS 包使用 ad-hoc 签名，没有 Apple Developer ID notarization。把 mclip.app 拖入应用程序后，如果你信任该 Release，可以执行 xattr -dr com.apple.quarantine /Applications/mclip.app。",
+    answer: `当前 macOS 包使用 ad-hoc 签名，没有 Apple Developer ID notarization。把 ${macAppBundle} 拖入应用程序后，如果你信任该 Release，可以执行 xattr -dr com.apple.quarantine /Applications/${macAppBundle}。`,
   },
   {
     question: "Windows SmartScreen 提示未知发布者正常吗？",

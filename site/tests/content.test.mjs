@@ -49,7 +49,8 @@ test("site describes v1.0.0 and links installers through the public release vers
     assert.match(changelog, /mclip-cli get --latest --kind text --raw/);
   }
   assert.match(releases, /isSiteVersionPublished = siteVersion === publicReleaseVersion/);
-  assert.match(releases, /\/download\/v\$\{publicReleaseVersion\}\/mclip_\$\{publicReleaseVersion\}/);
+  assert.match(releases, /publicReleaseVersion\.startsWith\("0\."\) \? "mclip" : "MClip"/);
+  assert.match(releases, /\/download\/v\$\{publicReleaseVersion\}\/\$\{desktopArtifactName\}_\$\{publicReleaseVersion\}/);
   assert.match(installGuide, /href=\{publicReleaseUrl\}/);
   assert.match(zhChangelog, /0\.1\.1/);
   assert.match(zhChangelog, /0\.2\.0 · 2026-09-19 正式发布/);

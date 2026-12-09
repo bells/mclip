@@ -2,7 +2,7 @@
 
 import type { AppSettings } from "./types";
 
-export const APP_NAME = "mclip";
+export const APP_NAME = "MClip";
 export const DEFAULT_APP_VERSION = "1.0.0";
 export const ITEM_PREVIEW_WIDTH = 304;
 export const GROUP_PREVIEW_WIDTH = 320;

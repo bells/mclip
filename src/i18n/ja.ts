@@ -195,15 +195,15 @@ export const jaTranslations = {
     updateOpenReleaseError: "ダウンロードページを開けませんでした。",
     autoPasteLabel: "自動貼り付け",
     autoPastePermissionAction: "アクセシビリティを開く",
-    autoPastePermissionGranted: "現在実行中の mclip にはアクセシビリティ権限があります。",
+    autoPastePermissionGranted: `現在実行中の ${APP_NAME} にはアクセシビリティ権限があります。`,
     autoPastePermissionNote:
-      "macOS のインストール版にはアクセシビリティ権限が必要です。pnpm run tauri:dev で起動した開発版と /Applications/mclip.app は別々に許可してください。",
+      `macOS では、インストール版の ${APP_NAME} と pnpm run tauri:dev で起動した開発版に、それぞれアクセシビリティ権限を付与してください。`,
     autoPastePermissionRequiredToEnable:
-      "自動貼り付けを有効にする前に、現在実行中の mclip をアクセシビリティで許可してください。",
+      `自動貼り付けを有効にする前に、現在実行中の ${APP_NAME} をアクセシビリティで許可してください。`,
     autoPastePermissionStatus: (appPath: string | null) =>
       appPath
-        ? `権限が必要なアプリ: ${appPath}。システム設定で mclip を有効にしても未許可と表示される場合は、アクセシビリティの一覧から mclip.app を削除し、/Applications/mclip.app をもう一度追加してください。`
-        : "現在実行中の mclip にはまだアクセシビリティ権限がありません。",
+        ? `権限が必要なアプリは ${appPath} です。システム設定で有効にしても未許可と表示される場合は、アクセシビリティの一覧から既存の項目を削除し、現在実行中のアプリを追加し直してください。`
+        : `現在実行中の ${APP_NAME} にはアクセシビリティ権限が必要です。`,
     autoPastePermissionOpenError:
       "アクセシビリティ設定を開けませんでした。「システム設定 > プライバシーとセキュリティ > アクセシビリティ」を手動で開いてください。",
     autoPastePermissionRefreshAction: "再確認",
@@ -287,7 +287,7 @@ export const jaTranslations = {
     linuxClipboardFallbackDegraded:
       "このセッションでは XWayland フォールバック経由でクリップボードへアクセスしている可能性があります。実際のアプリでテキスト、画像、ファイルの貼り付けを確認してください。",
     linuxTrayUnavailable:
-      "このデスクトップでは利用可能なトレイ実装がありません。mclip はメインウィンドウを表示したままにします。利用できる場合は AppIndicator/StatusNotifier サポートをインストールしてください。",
+      `このデスクトップでは利用可能なトレイ実装がありません。${APP_NAME} はメインウィンドウを表示したままにします。利用できる場合は AppIndicator/StatusNotifier サポートをインストールしてください。`,
     linuxShortcutUnavailable:
       "デスクトップがグローバルショートカットを拒否しました。トレイから開き、デスクトップのショートカットまたは portal 設定を確認してください。",
     linuxSourceIdentityUnavailable:
@@ -335,7 +335,7 @@ export const jaTranslations = {
     saving: "保存中...",
     showHistoryItemNumbersDescription: "オフにすると、メイン一覧と履歴グループの先頭にある番号を非表示にします。",
     showHistoryItemNumbersLabel: "項目番号を表示",
-    showMainWindowBrandDescription: "オフにすると、メインウィンドウの検索欄横にあるロゴと mclip 名を非表示にします。",
+    showMainWindowBrandDescription: `オフにすると、メインウィンドウの検索欄横にあるロゴと ${APP_NAME} の名前を非表示にします。`,
     showMainWindowBrandLabel: "ロゴを表示",
     tabsLabel: "環境設定のカテゴリ",
     textActionsGroupLabel: "利用可能な変換",

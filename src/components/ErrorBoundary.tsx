@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 
+import { APP_NAME } from "../constants";
 import { ui } from "../uiStyles";
 import { logClientError } from "../utils/diagnostics";
 
@@ -35,7 +36,7 @@ export class ErrorBoundary extends Component<
       return (
         <div className={ui.appFrame}>
           <div className={`${ui.appPanel} ${ui.errorPanel}`} role="alert">
-            <span className={ui.errorTitle}>mclip failed to render</span>
+            <span className={ui.errorTitle}>{APP_NAME} failed to render</span>
             <span className={ui.errorCopy}>
               Please open About and copy diagnostics after restarting.
             </span>

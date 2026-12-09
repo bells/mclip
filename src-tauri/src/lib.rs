@@ -176,17 +176,17 @@ struct TrayMenuItems {
 #[cfg(any(target_os = "linux", test))]
 fn tray_show_main_label(language: &AppLanguage) -> &'static str {
     match resolve_app_language(language) {
-        ResolvedAppLanguage::ZhCn => "打开 mclip",
-        ResolvedAppLanguage::En => "Open mclip",
-        ResolvedAppLanguage::Ja => "mclip を開く",
+        ResolvedAppLanguage::ZhCn => "打开 MClip",
+        ResolvedAppLanguage::En => "Open MClip",
+        ResolvedAppLanguage::Ja => "MClip を開く",
     }
 }
 
 fn tray_menu_labels(language: &AppLanguage) -> (&'static str, &'static str) {
     match resolve_app_language(language) {
-        ResolvedAppLanguage::ZhCn => ("偏好设置…", "退出 mclip"),
-        ResolvedAppLanguage::En => ("Preferences…", "Quit mclip"),
-        ResolvedAppLanguage::Ja => ("環境設定…", "mclip を終了"),
+        ResolvedAppLanguage::ZhCn => ("偏好设置…", "退出 MClip"),
+        ResolvedAppLanguage::En => ("Preferences…", "Quit MClip"),
+        ResolvedAppLanguage::Ja => ("環境設定…", "MClip を終了"),
     }
 }
 
@@ -251,9 +251,9 @@ fn configure_tray_menu(app: &AppHandle, language: &AppLanguage) {
 
 fn tray_tooltip(language: &AppLanguage) -> &'static str {
     match resolve_app_language(language) {
-        ResolvedAppLanguage::ZhCn => "更好用的剪贴板工具 mclip",
-        ResolvedAppLanguage::En => "A better clipboard history tool, mclip",
-        ResolvedAppLanguage::Ja => "もっと使いやすいクリップボード履歴、mclip",
+        ResolvedAppLanguage::ZhCn => "更好用的剪贴板工具 MClip",
+        ResolvedAppLanguage::En => "A better clipboard history tool, MClip",
+        ResolvedAppLanguage::Ja => "もっと使いやすいクリップボード履歴、MClip",
     }
 }
 
@@ -894,6 +894,7 @@ pub fn run() {
     #[cfg(target_os = "linux")]
     let builder = builder.plugin(
         tauri_plugin_autostart::Builder::new()
+            // The autostart plugin uses this name for the existing XDG entry.
             .app_name("mclip")
             .build(),
     );
@@ -1189,21 +1190,21 @@ mod tests {
 
     #[test]
     fn tray_preferences_and_quit_labels_follow_app_language() {
-        assert_eq!(tray_show_main_label(&AppLanguage::ZhCn), "打开 mclip");
-        assert_eq!(tray_show_main_label(&AppLanguage::En), "Open mclip");
-        assert_eq!(tray_show_main_label(&AppLanguage::Ja), "mclip を開く");
+        assert_eq!(tray_show_main_label(&AppLanguage::ZhCn), "打开 MClip");
+        assert_eq!(tray_show_main_label(&AppLanguage::En), "Open MClip");
+        assert_eq!(tray_show_main_label(&AppLanguage::Ja), "MClip を開く");
         assert!(!tray_show_main_label(&AppLanguage::System).is_empty());
         assert_eq!(
             tray_menu_labels(&AppLanguage::ZhCn),
-            ("偏好设置…", "退出 mclip")
+            ("偏好设置…", "退出 MClip")
         );
         assert_eq!(
             tray_menu_labels(&AppLanguage::En),
-            ("Preferences…", "Quit mclip")
+            ("Preferences…", "Quit MClip")
         );
         assert_eq!(
             tray_menu_labels(&AppLanguage::Ja),
-            ("環境設定…", "mclip を終了")
+            ("環境設定…", "MClip を終了")
         );
         let system = tray_menu_labels(&AppLanguage::System);
         assert!([AppLanguage::ZhCn, AppLanguage::En, AppLanguage::Ja]
@@ -1385,14 +1386,14 @@ mod tests {
 
     #[test]
     fn tray_tooltip_is_localized() {
-        assert_eq!(tray_tooltip(&AppLanguage::ZhCn), "更好用的剪贴板工具 mclip");
+        assert_eq!(tray_tooltip(&AppLanguage::ZhCn), "更好用的剪贴板工具 MClip");
         assert_eq!(
             tray_tooltip(&AppLanguage::En),
-            "A better clipboard history tool, mclip"
+            "A better clipboard history tool, MClip"
         );
         assert_eq!(
             tray_tooltip(&AppLanguage::Ja),
-            "もっと使いやすいクリップボード履歴、mclip"
+            "もっと使いやすいクリップボード履歴、MClip"
         );
         assert!(!tray_tooltip(&AppLanguage::System).is_empty());
     }

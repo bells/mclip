@@ -43,7 +43,7 @@
     CopyFiles /SILENT "$PLUGINSDIR\${PRODUCTNAME}.lnk" "$DESKTOP"
   ${EndIf}
   ${If} ${Errors}
-    DetailPrint "Could not write the mclip desktop shortcut."
+    DetailPrint "Could not write the ${PRODUCTNAME} desktop shortcut."
   ${EndIf}
 !macroend
 

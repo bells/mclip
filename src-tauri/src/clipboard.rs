@@ -1635,7 +1635,7 @@ mod tests {
 
     #[test]
     fn auto_paste_permission_status_includes_denied_current_app_context() {
-        let app_path = std::path::PathBuf::from("/Applications/mclip.app/Contents/MacOS/mclip");
+        let app_path = std::path::PathBuf::from("/Applications/MClip.app/Contents/MacOS/mclip");
         let status = auto_paste_permission_status_from_parts(true, false, Some(app_path.clone()));
 
         assert!(status.requires_permission);

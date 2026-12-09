@@ -1111,6 +1111,7 @@ fn sqlite_default_cli_concurrent_migration_writes_and_export_leave_legacy_isolat
     }
     retry_contended_adds(cli, &busy);
     assert_eq!(fs::read(&history).unwrap(), before);
+    assert!(root.join("history-v1/history.sqlite3").is_file());
     let list = cli()
         .args(["list", "--limit", "100", "--json"])
         .output()

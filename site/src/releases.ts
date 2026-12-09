@@ -8,7 +8,9 @@ export const releasesUrl = "https://github.com/bells/mclip/releases";
 export const publicReleaseUrl = `${releasesUrl}/tag/v${publicReleaseVersion}`;
 export const isSiteVersionPublished = siteVersion === publicReleaseVersion;
 
-const assetBase = `${releasesUrl}/download/v${publicReleaseVersion}/mclip_${publicReleaseVersion}`;
+const desktopArtifactName = publicReleaseVersion.startsWith("0.") ? "mclip" : "MClip";
+export const macAppBundle = `${desktopArtifactName}.app`;
+const assetBase = `${releasesUrl}/download/v${publicReleaseVersion}/${desktopArtifactName}_${publicReleaseVersion}`;
 export const desktopDownloads = {
   macDmg: `${assetBase}_aarch64.dmg`,
   windowsExe: `${assetBase}_x64-setup.exe`,

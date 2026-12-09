@@ -6,7 +6,7 @@ Reviewed against source on 2026-09-16. This is implementation context for new ch
 
 ## Purpose
 
-`mclip` is a local-first, tray-first clipboard history app for macOS and Windows,
+MClip is a local-first, tray-first clipboard history app for macOS and Windows,
 with a Linux x86_64 preview implementation pending native session verification.
 It is designed as a compact desktop utility, not a full-size always-open window.
 The core product promise is fast access to recent clipboard history, safe local
@@ -35,7 +35,7 @@ return to their current work with minimal interruption.
 
 ## Product Model
 
-- `mclip` runs from the macOS menu bar, Windows tray, or the Linux desktop's available tray integration; Linux capability degradation must remain visible.
+- MClip runs from the macOS menu bar, Windows tray, or the Linux desktop's available tray integration; Linux capability degradation must remain visible.
 - The main window is compact, fixed-width, transparent, rounded, and hidden by
   default.
 - Clipboard history supports text, images, and files.
@@ -310,7 +310,7 @@ likewise require separate native sessions.
 - Runtime AppKit handling keeps the app accessory-style and hides Dock presence.
 - Current macOS builds use ad-hoc signing and are not notarized.
 - Users may need to remove quarantine from downloaded releases with:
-  `xattr -dr com.apple.quarantine /Applications/mclip.app`.
+  `xattr -dr com.apple.quarantine /Applications/MClip.app`.
 - Auto paste requires Accessibility permission. Installed releases and
   `pnpm run tauri:dev` are separate macOS authorization identities.
 - The menu bar icon uses a stable autosave name so macOS can restore a user-moved

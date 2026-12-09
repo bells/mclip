@@ -43,7 +43,7 @@ const DESKTOP_CAPABILITIES: &[&str] = &["default", "desktop-capability"];
 pub const AUXILIARY_WINDOW_DESCRIPTORS: [AuxiliaryWindowDescriptor; 6] = [
     AuxiliaryWindowDescriptor {
         label: "preview",
-        title: "mclip preview",
+        title: "MClip Preview",
         url: "index.html",
         size: LogicalWindowSize {
             width: 304.0,
@@ -65,7 +65,7 @@ pub const AUXILIARY_WINDOW_DESCRIPTORS: [AuxiliaryWindowDescriptor; 6] = [
     },
     AuxiliaryWindowDescriptor {
         label: "preview-detail",
-        title: "mclip preview detail",
+        title: "MClip Preview Detail",
         url: "index.html",
         size: LogicalWindowSize {
             width: 312.0,
@@ -87,7 +87,7 @@ pub const AUXILIARY_WINDOW_DESCRIPTORS: [AuxiliaryWindowDescriptor; 6] = [
     },
     AuxiliaryWindowDescriptor {
         label: "image-viewer",
-        title: "mclip image viewer",
+        title: "MClip Image Viewer",
         url: "index.html",
         size: LogicalWindowSize {
             width: 720.0,
@@ -109,7 +109,7 @@ pub const AUXILIARY_WINDOW_DESCRIPTORS: [AuxiliaryWindowDescriptor; 6] = [
     },
     AuxiliaryWindowDescriptor {
         label: "about",
-        title: "About mclip",
+        title: "About MClip",
         url: "index.html",
         size: LogicalWindowSize {
             width: 360.0,
@@ -137,7 +137,7 @@ pub const AUXILIARY_WINDOW_DESCRIPTORS: [AuxiliaryWindowDescriptor; 6] = [
     },
     AuxiliaryWindowDescriptor {
         label: "quick-action",
-        title: "mclip Text Action",
+        title: "MClip Text Action",
         url: "index.html",
         size: LogicalWindowSize {
             width: 560.0,
@@ -168,7 +168,7 @@ pub const AUXILIARY_WINDOW_DESCRIPTORS: [AuxiliaryWindowDescriptor; 6] = [
     },
     AuxiliaryWindowDescriptor {
         label: "preferences",
-        title: "mclip Preferences",
+        title: "MClip Preferences",
         url: "index.html",
         size: LogicalWindowSize {
             width: 820.0,

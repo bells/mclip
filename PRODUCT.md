@@ -6,11 +6,11 @@ product
 
 ## Users
 
-mclip is for people who copy text, screenshots, and files during normal desktop work and need to recover or reuse recent clipboard items without switching into a full application. They are usually in the middle of another task, so the UI must open quickly, scan quickly, and get out of the way.
+MClip is for people who copy text, screenshots, and files during normal desktop work and need to recover or reuse recent clipboard items without switching into a full application. They are usually in the middle of another task, so the UI must open quickly, scan quickly, and get out of the way.
 
 ## Product Purpose
 
-mclip is a tray-first clipboard history tool for macOS and Windows, with a Linux x86_64 preview implementation pending native desktop verification. It keeps local clipboard history for text, images, and files, deduplicates repeated content, and lets users search, preview, copy, delete, and configure history behavior from compact desktop windows. File history should restore files as files rather than as path-only text. Success means the user can restore the right clipboard item with minimal reading and minimal interruption.
+MClip is a tray-first clipboard history tool for macOS and Windows, with a Linux x86_64 preview implementation pending native desktop verification. It keeps local clipboard history for text, images, and files, deduplicates repeated content, and lets users search, preview, copy, delete, and configure history behavior from compact desktop windows. File history should restore files as files rather than as path-only text. Success means the user can restore the right clipboard item with minimal reading and minimal interruption.
 
 ## Current Release Baseline
 

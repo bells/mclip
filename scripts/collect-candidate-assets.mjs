@@ -6,6 +6,8 @@ import path from "node:path";
 const build = path.resolve("src-tauri/target/release");
 const output = path.resolve(process.env.CANDIDATE_OUTPUT_DIR ?? "candidate-assets");
 const { version } = JSON.parse(await readFile("package.json", "utf8"));
+const { productName } = JSON.parse(await readFile("src-tauri/tauri.conf.json", "utf8"));
+const bundlePrefix = `${productName.toLowerCase()}_${version}_`;
 const platform = process.env.CANDIDATE_PLATFORM;
 const platforms = {
   "macos-arm64": { bundles: [["dmg", ".dmg"]], cli: "mclip-cli-darwin-arm64" },
@@ -21,7 +23,9 @@ if (observed !== `mclip-cli ${version}`) throw new Error(`Unexpected CLI version
 const packages = [];
 for (const [folder, extension] of bundles) {
   const source = path.join(build, "bundle", folder);
-  const matching = (await readdir(source)).filter((name) => name.startsWith(`mclip_${version}_`) && name.endsWith(extension));
+  const matching = (await readdir(source)).filter(
+    (name) => name.toLowerCase().startsWith(bundlePrefix) && name.endsWith(extension),
+  );
   if (matching.length !== 1) throw new Error(`Expected one ${extension} package for ${version}`);
   packages.push({ name: matching[0], source: path.join(source, matching[0]) });
 }

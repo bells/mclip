@@ -125,11 +125,11 @@ jobs:
         with:
           args: ${{ matrix.tauri_args }}
           tagName: v__VERSION__
-          releaseName: "mclip v__VERSION__"
+          releaseName: "MClip v__VERSION__"
           releaseBody: |
-            mclip v__VERSION__ 提供 macOS ARM64、Windows x64 安装包和 Linux x86_64 预览包。
+            MClip v__VERSION__ 提供 macOS ARM64、Windows x64 安装包和 Linux x86_64 预览包。
 
-            mclip v__VERSION__ includes macOS ARM64 and Windows x64 installers and Linux x86_64 preview packages.
+            MClip v__VERSION__ includes macOS ARM64 and Windows x64 installers and Linux x86_64 preview packages.
 
             ## 本版本更新
 
@@ -137,16 +137,16 @@ jobs:
             - 搜索支持中文短词、标识符片段，以及 `type:text`、`type:image`、`type:files` 和 `is:pinned` 筛选。较早记录按页加载。
             - 从托盘菜单暂停或继续记录。暂停状态会在重启后恢复，仍可查看和使用已有历史。
             - 在「偏好设置 → 行为」自定义或恢复全局快捷键（默认 `CommandOrControl+Shift+V`），也可以手动检查更新或开启默认关闭的每日自动检查。
-            - 更新应用和托盘的枫叶图标，保留既有的托盘图标选项。
+            - 桌面应用现以 MClip 显示。更新应用和托盘的枫叶图标，保留既有的托盘图标选项。
             - `mclip-cli get --latest --kind text --raw` 可在脚本中读取最近一条文本的本地原文。支持的 CLI 平台继续提供对应的 SHA-256 校验文件。
 
             ## What's new
 
-            - The desktop app and CLI share a local SQLite history by default. On first use, mclip imports your old history and preserves the original JSON file and images.
+            - The desktop app and CLI share a local SQLite history by default. On first use, MClip imports your old history and preserves the original JSON file and images.
             - Search short Chinese terms and partial identifiers, or filter with `type:text`, `type:image`, `type:files`, and `is:pinned`. Older entries load by page.
             - Pause and resume capture from the tray. The pause state survives a restart, and you can still use existing history while paused.
             - In Preferences → Behavior, set or reset the global shortcut (default `CommandOrControl+Shift+V`), check for updates manually, or opt in to daily checks.
-            - The app and tray have a new maple icon. Existing tray icon choices are preserved.
+            - The desktop app is now displayed as MClip. The app and tray have a new maple icon. Existing tray icon choices are preserved.
             - Use `mclip-cli get --latest --kind text --raw` to read the most recent text item in a script. Supported CLI builds come with SHA-256 checksums.
 
             ## 隐私边界 / Privacy limits
@@ -177,17 +177,17 @@ jobs:
 
             ### macOS
 
-            当前 macOS 包使用 ad-hoc 签名，尚未使用 Apple Developer ID 公证。请先把 `mclip.app` 拖到“应用程序”。如果首次打开提示“mclip.app 已损坏，无法打开”，并且你信任这个 Release，可在终端执行：
+            当前 macOS 包使用 ad-hoc 签名，尚未使用 Apple Developer ID 公证。请先把 `MClip.app` 拖到“应用程序”。如果首次打开提示“MClip.app 已损坏，无法打开”，并且你信任这个 Release，可在终端执行：
 
-            The macOS build uses ad-hoc signing and is not notarized with an Apple Developer ID yet. Drag `mclip.app` into Applications first. If macOS says “mclip.app is damaged and can’t be opened” and you trust this release, run:
+            The macOS build uses ad-hoc signing and is not notarized with an Apple Developer ID yet. Drag `MClip.app` into Applications first. If macOS says “MClip.app is damaged and can’t be opened” and you trust this release, run:
 
             ```bash
-            xattr -dr com.apple.quarantine /Applications/mclip.app
+            xattr -dr com.apple.quarantine /Applications/MClip.app
             ```
 
-            然后重新打开 mclip。
+            然后重新打开 MClip。
 
-            Then open mclip again.
+            Then open MClip again.
 
             ### Windows
 

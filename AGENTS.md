@@ -2,7 +2,7 @@
 
 ## 项目定位
 
-`mclip` 是一个跨平台剪贴板历史工具，面向 macOS 和 Windows，并已有待原生桌面验证的 Linux x86_64 预览实现。它是托盘优先的桌面小工具，不是常驻大窗口应用。Linux 的实现范围、会话能力和验收边界见 `docs/linux-support.md`。
+MClip 是一个跨平台剪贴板历史工具，面向 macOS 和 Windows，并已有待原生桌面验证的 Linux x86_64 预览实现。它是托盘优先的桌面小工具，不是常驻大窗口应用。Linux 的实现范围、会话能力和验收边界见 `docs/linux-support.md`。
 
 技术栈：
 
@@ -30,7 +30,7 @@
 ## 核心体验
 
 - 托盘或菜单栏常驻，点击托盘图标显示或隐藏主窗口。右键菜单提供偏好设置、分隔线与退出；语言保存后更新已有菜单项，不重建 status item。
-- macOS 左键释放切换主窗口，右键释放临时给 `NSStatusItem` 绑定菜单，由 AppKit 在状态栏图标下方展示，关闭后解除绑定。Windows 保留原生右键菜单；Linux AppIndicator 不发送点击事件或图标位置，菜单额外提供“打开 mclip”，使用居中后备位置且不依赖快捷键。
+- macOS 左键释放切换主窗口，右键释放临时给 `NSStatusItem` 绑定菜单，由 AppKit 在状态栏图标下方展示，关闭后解除绑定。Windows 保留原生右键菜单；Linux AppIndicator 不发送点击事件或图标位置，菜单额外提供“打开 MClip”，使用居中后备位置且不依赖快捷键。
 - macOS 菜单栏图标设置稳定 `NSStatusItem.autosaveName`，用于恢复用户拖动后的菜单栏位置；不要承诺可强制最右排序。
 - macOS 的浅色菜单栏图标必须设置为原生 Template Image，让系统根据菜单栏/壁纸/深浅色状态自动着色。
 - 当前品牌图标为低饱和赭红色枫叶与小写 m；`appIcon`、`light`、`m` 分别对应彩色枫叶、单色枫叶、原有记事本。默认仍是 `light`。规范源为 `src-tauri/icons/source/maple-app.png`，用 `pnpm run icons:generate-maple` 重建桌面/单色/对比度及官网静态资源，不能近似重画已选轮廓；记事本源和衍生 PNG 保持不变，历史视频与截图保留原版本外观。
@@ -306,6 +306,8 @@ Windows 监听注意：
 
 ## 历史与设置
 
+桌面展示名称为 MClip。应用标识和配置目录沿用 `com.watson.mclip`，桌面二进制为 `mclip`，独立 CLI 为 `mclip-cli`。
+
 普通构建默认启用 Rust `sqlite-history`。桌面与同版本 CLI 共用 `history-v1/history.sqlite3` 和独立图片资源目录。`--history-path` 与 `MCLIP_HISTORY_PATH` 继续使用具备跨进程写锁的 JSON。主窗口用 `query_history_page`，独立预览按稳定 ID 读取详情并核对 revision。升级、回退和验收证据见 [v1.0.0 验收](openspec/changes/prepare-v1-0-0-release/verification.md)。
 
 历史文件：
@@ -475,21 +477,21 @@ Release：
 - 不能替代 Apple Developer ID。
 - 不能消除 Gatekeeper 对 GitHub 下载来源的拦截。
 
-`src-tauri/Info.plist` 里保留 `LSUIElement=true`，让 macOS 把 mclip 当作菜单栏/托盘工具启动，避免启动时在程序坞显示图标。`src-tauri/src/lib.rs` 里的 `ActivationPolicy::Accessory` 和 `set_dock_visibility(false)` 是运行时兜底。
+`src-tauri/Info.plist` 里保留 `LSUIElement=true`，让 macOS 把 MClip 当作菜单栏/托盘工具启动，避免启动时在程序坞显示图标。`src-tauri/src/lib.rs` 里的 `ActivationPolicy::Accessory` 和 `set_dock_visibility(false)` 是运行时兜底。
 
 如果用户从 GitHub 下载 DMG 后看到：
 
-> “mclip.app” 已损坏，无法打开
+> “MClip.app” 已损坏，无法打开
 
 处理方式：
 
 ```bash
-xattr -dr com.apple.quarantine /Applications/mclip.app
+xattr -dr com.apple.quarantine /Applications/MClip.app
 ```
 
 前提：
 
-- 用户已将 `mclip.app` 拖到“应用程序”。
+- 用户已将 `MClip.app` 拖到“应用程序”。
 - 用户信任该 Release。
 
 未来彻底解决需要：
@@ -499,6 +501,8 @@ xattr -dr com.apple.quarantine /Applications/mclip.app
 - 做 notarization。
 
 ## Windows 发布
+
+WiX `upgradeCode` 沿用改名前的 MSI 升级标识，确保既有安装可作为升级目标被识别。
 
 当前未配置 Windows 代码签名。
 

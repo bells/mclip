@@ -28,7 +28,7 @@ export const zhCnTranslations = {
       title: "清除所有历史？",
     },
     footer: {
-      aboutLabel: `关于${APP_NAME}`,
+      aboutLabel: `关于 ${APP_NAME}`,
       clearLabel: "清除历史",
       preferencesLabel: "偏好设置",
       quitLabel: "退出",
@@ -191,15 +191,15 @@ export const zhCnTranslations = {
       updateOpenReleaseError: "无法打开下载页。",
       autoPasteLabel: "自动粘贴",
       autoPastePermissionAction: "打开辅助功能设置",
-      autoPastePermissionGranted: "当前运行的 mclip 已获得辅助功能权限。",
+      autoPastePermissionGranted: `当前运行的 ${APP_NAME} 已获得辅助功能权限。`,
       autoPastePermissionNote:
-        "macOS 安装版需要在“系统设置 > 隐私与安全性 > 辅助功能”中允许 mclip；通过 pnpm run tauri:dev 启动的开发版需要单独授权。",
+        `请在 macOS 的“系统设置 > 隐私与安全性 > 辅助功能”中分别授权 ${APP_NAME} 安装版和通过 pnpm run tauri:dev 启动的开发版。`,
       autoPastePermissionRequiredToEnable:
-        "请先允许当前运行的 mclip 使用辅助功能权限，再开启自动粘贴。",
+        `请先允许当前运行的 ${APP_NAME} 使用辅助功能权限，再开启自动粘贴。`,
       autoPastePermissionStatus: (appPath: string | null) =>
         appPath
-          ? `当前需要授权的程序：${appPath}。如果系统设置里 mclip 已开启但这里仍显示未授权，请先从辅助功能列表删除 mclip.app，再重新添加 /Applications/mclip.app。`
-          : "当前运行的 mclip 尚未获得辅助功能权限。",
+          ? `当前需要授权的程序为 ${appPath}。如果系统设置里已开启权限，但这里仍显示未授权，请从辅助功能列表移除旧条目，再添加当前运行的应用。`
+          : `当前运行的 ${APP_NAME} 需要辅助功能权限。`,
       autoPastePermissionOpenError:
         "无法打开辅助功能设置，请手动前往系统设置 > 隐私与安全性 > 辅助功能。",
       autoPastePermissionRefreshAction: "重新检查",
@@ -279,7 +279,7 @@ export const zhCnTranslations = {
       desktopAutoPasteDescription: "选择历史项后向此前活动的应用发送系统粘贴操作。",
       linuxWaylandClipboardUnavailable: "Linux 剪贴板访问不可用。请确认当前会话提供 X11/XWayland，或 Wayland 合成器支持 data-control 协议。",
       linuxClipboardFallbackDegraded: "当前会话可能通过 XWayland 回退提供剪贴板能力；请在实际应用中验证文本、图片和文件粘贴。",
-      linuxTrayUnavailable: "当前桌面没有提供可用的托盘实现。mclip 会保持主窗口可见；可安装桌面环境的 AppIndicator/StatusNotifier 支持。",
+      linuxTrayUnavailable: `当前桌面没有提供可用的托盘实现。${APP_NAME} 会保持主窗口可见；可安装桌面环境的 AppIndicator/StatusNotifier 支持。`,
       linuxShortcutUnavailable: "桌面环境拒绝了全局快捷键。请使用托盘入口，并检查桌面快捷键或 portal 设置。",
       linuxSourceIdentityUnavailable: "纯 Wayland 当前无法可靠识别前台应用，因此来源排除不会标记为已执行。",
       linuxAutostartUnavailable: "无法写入用户级 XDG 自启动项。请检查 ~/.config/autostart 的目录权限。",
@@ -323,7 +323,7 @@ export const zhCnTranslations = {
       saving: "保存中...",
       showHistoryItemNumbersDescription: "关闭后，主界面和历史分组列表不再显示行首数字序号。",
       showHistoryItemNumbersLabel: "显示复制项序号",
-      showMainWindowBrandDescription: "关闭后，主界面搜索框左侧不再显示 logo 和 mclip 名称。",
+      showMainWindowBrandDescription: `关闭后，主界面搜索框左侧不再显示图标和 ${APP_NAME} 名称。`,
       showMainWindowBrandLabel: "显示 Logo",
       tabsLabel: "偏好设置分类",
       textActionsGroupLabel: "可用转换",

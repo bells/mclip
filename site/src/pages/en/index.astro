@@ -6,7 +6,7 @@ import Hero from "../../components/Hero.astro";
 import InstallGuide from "../../components/InstallGuide.astro";
 import SiteFooter from "../../components/SiteFooter.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
-import { desktopDownloads, isSiteVersionPublished, publicReleaseVersion, siteVersion } from "../../releases";
+import { desktopDownloads, isSiteVersionPublished, macAppBundle, publicReleaseVersion, siteVersion } from "../../releases";
 
 const features = [
   {
@@ -55,7 +55,7 @@ const installItems = [
     title: "macOS",
     format: "ARM64 · DMG",
     href: desktopDownloads.macDmg,
-    body: "Open the DMG and drag mclip.app into Applications. Not notarized; macOS may quarantine the first launch.",
+    body: `Open the DMG and drag ${macAppBundle} into Applications. Not notarized; macOS may quarantine the first launch.`,
   },
   {
     title: "Windows",
@@ -84,7 +84,7 @@ const faqItems = [
   },
   {
     question: "What if macOS says the app is damaged?",
-    answer: "The current macOS build uses ad-hoc signing and is not notarized with an Apple Developer ID. After dragging mclip.app into Applications, you can run xattr -dr com.apple.quarantine /Applications/mclip.app if you trust the release.",
+    answer: `The current macOS build uses ad-hoc signing and is not notarized with an Apple Developer ID. After dragging ${macAppBundle} into Applications, you can run xattr -dr com.apple.quarantine /Applications/${macAppBundle} if you trust the release.`,
   },
   {
     question: "Is the Windows SmartScreen warning expected?",

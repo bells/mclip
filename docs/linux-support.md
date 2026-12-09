@@ -17,6 +17,10 @@ for candidate builds and session evidence.
 - Configured CLI assets: `mclip-cli-linux-x64` and
   `mclip-cli-linux-x64.sha256`.
 
+Tauri derives the Debian package name `m-clip` from the v1.0.0 display name
+MClip. The package declares that it replaces, conflicts with, and provides the
+older `mclip` package. Both versions use the same app configuration directory.
+
 A successful CI run can establish source compatibility and package production only; workflow configuration alone establishes neither. It does not prove
 clipboard ownership, tray activation, global shortcuts, transparent window
 behavior, panel anchoring, or launch-at-login in a real desktop session.
@@ -35,7 +39,7 @@ identity, launch at login, and auto paste are reported independently. A failure
 in one capability must not make another capability appear unavailable.
 
 The runtime must not invoke `wl-copy`, `wl-paste`, `xclip`, or `xsel`. Linux
-clipboard access stays inside the graphical mclip process. The process owns one
+clipboard access stays inside the graphical MClip process. The process owns one
 bounded, serialized clipboard broker so desktop writes remain serviceable under
 Linux selection ownership rules. Short-lived CLI writes use arboard's bounded
 two-second ownership handoff; a real-session paste-after-exit smoke remains
@@ -51,7 +55,7 @@ The presence of a macOS change-token helper is not Linux implementation evidence
 
 Linux uses the official Tauri autostart plugin as a backend-only adapter. It
 writes the user-scoped XDG autostart `.desktop` entry used by the graphical
-session. Preferences continues to call mclip's typed `save_settings` command;
+session. Preferences continues to call MClip's typed `save_settings` command;
 it does not call plugin commands directly and therefore does not receive
 autostart or shell permissions. A failed enable/disable operation aborts the
 settings write, so the immediate-save UI rolls back instead of persisting a
@@ -67,7 +71,7 @@ emit `TrayIconEvent` clicks, supply icon geometry, or honor
 `show_menu_on_left_click(false)`. Whether a left click opens the menu depends
 on the panel/desktop host; the macOS native-menu repair does not change this.
 
-The Linux tray menu therefore includes a localized **Open mclip** entry before
+The Linux tray menu therefore includes a localized **Open MClip** entry before
 Preferences. It explicitly shows the main window at the centered fallback
 placement without relying on tray click events or the global shortcut. Language
 changes update the existing menu item. `CommandOrControl+Shift+V` remains another
@@ -85,7 +89,7 @@ release-mode package and verify each item independently:
 
 1. Text, PNG image, and URI file-list capture and restoration.
 2. Clipboard content remains pasteable after desktop and CLI writes.
-3. Tray **Open mclip**, actual left/right-click behavior, and
+3. Tray **Open MClip**, actual left/right-click behavior, and
    `CommandOrControl+Shift+V`, including opening through the menu when the
    shortcut is unavailable.
 4. Main-window anchoring for top, bottom, left, and right panels on the clicked
