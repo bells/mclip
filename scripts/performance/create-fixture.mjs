@@ -3,8 +3,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { MAX_MAX_HISTORY_COUNT as MAX_FIXTURE_SIZE } from "../../src/constants.ts";
+
 const MIN_FIXTURE_SIZE = 0;
-const MAX_FIXTURE_SIZE = 1000;
 const MAX_STRESS_FIXTURE_SIZE = 50_000;
 const DEFAULT_FIXTURE_SIZE = 50;
 const TINY_PNG = Buffer.from(

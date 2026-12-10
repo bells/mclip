@@ -38,7 +38,7 @@ test("language settings support Chinese, English, Japanese, and the system langu
   assert.match(i18nSource, /resolveAppLanguage\(language\)/);
 });
 
-test("main window count uses max history count as its dynamic maximum", async () => {
+test("main window count uses the smaller of retention and the page maximum", async () => {
   const preferencesSource = await readSource("src/components/PreferencesWindow.tsx");
   const constantsSource = await readSource("src/constants.ts");
   const settingsSource = await readSource("src/utils/settings.ts");
@@ -52,7 +52,7 @@ test("main window count uses max history count as its dynamic maximum", async ()
   );
   assert.match(
     preferencesSource,
-    /const mainWindowItemCountMax\s*=\s*settingsDraft\.maxHistoryCount/,
+    /const mainWindowItemCountMax\s*=\s*getMaxMainWindowItemCount\(settingsDraft\.maxHistoryCount\)/,
   );
   assert.match(preferencesSource, /max=\{mainWindowItemCountMax\}/);
   assert.match(preferencesSource, /t\.rangeNote\(MIN_VISIBLE_ITEM_COUNT,\s*mainWindowItemCountMax\)/);
@@ -76,17 +76,17 @@ test("archive groups default to 50 items and allow up to 100", async () => {
   assert.match(preferencesSource, /max=\{MAX_HISTORY_GROUP_ITEM_COUNT\}/);
 });
 
-test("history retention defaults to 200 entries and allows up to 1000", async () => {
+test("history retention defaults to 200 entries and allows up to 5000", async () => {
   const [constantsSource, rustSettingsSource, preferencesSource] = await Promise.all([
     readSource("src/constants.ts"),
     readSource("src-tauri/src/settings.rs"),
     readSource("src/components/PreferencesWindow.tsx"),
   ]);
 
-  assert.match(constantsSource, /MAX_MAX_HISTORY_COUNT\s*=\s*1000/);
+  assert.match(constantsSource, /MAX_MAX_HISTORY_COUNT\s*=\s*5_?000/);
   assert.match(constantsSource, /maxHistoryCount:\s*200/);
   assert.match(rustSettingsSource, /DEFAULT_MAX_HISTORY_COUNT:\s*u32\s*=\s*200/);
-  assert.match(rustSettingsSource, /MAX_MAX_HISTORY_COUNT:\s*u32\s*=\s*1000/);
+  assert.match(rustSettingsSource, /MAX_MAX_HISTORY_COUNT:\s*u32\s*=\s*5_?000/);
   assert.match(preferencesSource, /max=\{MAX_MAX_HISTORY_COUNT\}/);
 });
 

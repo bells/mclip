@@ -14,6 +14,7 @@
 
 ### v1.0.0 更新重点
 
+- 桌面和 CLI 共享 SQLite 历史。在「偏好设置 → 历史」可将普通历史上限设为 10–5,000 条，默认 200 条。置顶记录另计。
 - 历史支持用中文短词、标识符片段和 `type:text`、`type:image`、`type:files`、`is:pinned` 筛选。较早记录按页加载，桌面和 CLI 可并发写入同一份本地历史。
 - 托盘菜单可暂停或继续记录。暂停状态会在重启后恢复，期间仍可搜索、复制已有历史。
 - 「偏好设置 → 行为」可自定义或恢复全局快捷键，手动检查更新或开启默认关闭的每日自动检查。
@@ -231,6 +232,7 @@ This README describes `v1.0.0`. Get the installer for your platform from the [la
 ### What's new in v1.0.0
 
 - The desktop app is now displayed as MClip.
+- The desktop app and CLI share SQLite history. In Preferences → History, set the ordinary retention limit from 10 to 5,000 items. The default is 200, with pins counted separately.
 - Search by short Chinese terms or partial identifiers and narrow results with `type:text`, `type:image`, `type:files`, and `is:pinned`. Older entries load by page, and the desktop app and CLI can write to the same local history concurrently.
 - Pause or resume capture from the tray. The pause state survives a restart, and you can still search and copy existing items while paused.
 - Set or reset the global shortcut in Preferences → Behavior. Check for updates manually or opt in to daily checks.

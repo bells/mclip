@@ -11,6 +11,7 @@ use tauri_plugin_autostart::ManagerExt;
 use crate::desktop_state::DesktopStateRepository;
 use crate::diagnostics::log_error;
 use crate::history::{trim_history_to_max, HistoryKind};
+use crate::history_query::MAX_HISTORY_PAGE_SIZE;
 use crate::performance::performance_config_dir_override;
 use crate::storage::write_text_atomically;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
@@ -23,7 +24,7 @@ pub const MAX_MAX_PINNED_ITEMS: usize = 20;
 
 pub const DEFAULT_MAX_HISTORY_COUNT: u32 = 200;
 pub const MIN_MAX_HISTORY_COUNT: u32 = 10;
-pub const MAX_MAX_HISTORY_COUNT: u32 = 1000;
+pub const MAX_MAX_HISTORY_COUNT: u32 = 5_000;
 pub const DEFAULT_MAIN_WINDOW_ITEM_COUNT: u32 = 10;
 pub const DEFAULT_HISTORY_GROUP_ITEM_COUNT: u32 = 50;
 pub const MIN_VISIBLE_ITEM_COUNT: u32 = 5;
@@ -199,9 +200,10 @@ impl AppSettings {
         self.max_history_count = self
             .max_history_count
             .clamp(MIN_MAX_HISTORY_COUNT, MAX_MAX_HISTORY_COUNT);
-        self.main_window_item_count = self
-            .main_window_item_count
-            .clamp(MIN_VISIBLE_ITEM_COUNT, self.max_history_count);
+        self.main_window_item_count = self.main_window_item_count.clamp(
+            MIN_VISIBLE_ITEM_COUNT,
+            self.max_history_count.min(MAX_HISTORY_PAGE_SIZE),
+        );
         self.history_group_item_count = self
             .history_group_item_count
             .clamp(MIN_VISIBLE_ITEM_COUNT, MAX_HISTORY_GROUP_ITEM_COUNT);
@@ -645,19 +647,25 @@ mod tests {
     }
 
     #[test]
-    fn history_count_defaults_to_200_with_a_1000_entry_upper_bound() {
+    fn history_count_defaults_to_200_with_a_5000_entry_upper_bound() {
         assert_eq!(DEFAULT_MAX_HISTORY_COUNT, 200);
-        assert_eq!(MAX_MAX_HISTORY_COUNT, 1000);
+        assert_eq!(MAX_MAX_HISTORY_COUNT, 5_000);
         assert_eq!(AppSettings::default().max_history_count, 200);
-        for (value, expected) in [(9, 10), (200, 200), (500, 500), (1000, 1000), (1001, 1000)] {
+        for (value, expected) in [
+            (9, 10),
+            (200, 200),
+            (1_001, 1_001),
+            (5_000, 5_000),
+            (5_001, 5_000),
+        ] {
             let settings = AppSettings {
                 max_history_count: value,
-                main_window_item_count: 1000,
+                main_window_item_count: 5_000,
                 ..AppSettings::default()
             }
             .sanitize();
             assert_eq!(settings.max_history_count, expected);
-            assert_eq!(settings.main_window_item_count, expected);
+            assert_eq!(settings.main_window_item_count, expected.min(1_000));
         }
     }
 

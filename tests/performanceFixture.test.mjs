@@ -19,8 +19,8 @@ test("performance fixtures are isolated, bounded, and mixed", async () => {
 
 test("performance fixtures reject non-temporary and oversized targets", async () => {
   await assert.rejects(
-    createPerformanceFixture({ count: 1001 }),
-    /between 0 and 1000/,
+    createPerformanceFixture({ count: 5001 }),
+    /between 0 and 5000/,
   );
   await assert.rejects(
     createPerformanceFixture({ count: 10, outputDir: process.cwd() }),
@@ -28,10 +28,11 @@ test("performance fixtures reject non-temporary and oversized targets", async ()
   );
 });
 
-test("1000-entry fixture preserves the full requested retention limit", async () => {
-  const fixture = await createPerformanceFixture({count: 1000});
-  assert.equal(fixture.history.length, 1000);
-  assert.equal(fixture.settings.maxHistoryCount, 1000);
+test("5000-entry fixture preserves the full requested retention limit", async (t) => {
+  const fixture = await createPerformanceFixture({count: 5000});
+  t.after(() => rm(fixture.fixtureRoot, { recursive: true, force: true }));
+  assert.equal(fixture.history.length, 5000);
+  assert.equal(fixture.settings.maxHistoryCount, 5000);
 });
 
 test("macOS benchmark commands use LaunchServices for primary startup and retain fixture isolation", async () => {

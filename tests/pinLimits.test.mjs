@@ -22,12 +22,12 @@ const items = Array.from({ length: 15 }, (_, i) => ({
   isPinned: i < 3, pinnedAt: i < 3 ? 100-i : null, position: i + 1,
 }));
 
-test('ordinary retention accepts 1000 and reconciles dependent main count without changing pins', () => {
+test('ordinary retention accepts 5000 and keeps each main-window page bounded', () => {
   assert.equal(DEFAULT_SETTINGS.maxHistoryCount, 200);
-  for (const [value, expected] of [[9,10],[200,200],[500,500],[1000,1000],[1001,1000]]) {
-    const normalized = normalizeSettings({...DEFAULT_SETTINGS, maxHistoryCount: value, mainWindowItemCount: 1000});
+  for (const [value, expected] of [[9,10],[200,200],[1001,1001],[5000,5000],[5001,5000]]) {
+    const normalized = normalizeSettings({...DEFAULT_SETTINGS, maxHistoryCount: value, mainWindowItemCount: 5000});
     assert.equal(normalized.maxHistoryCount, expected);
-    assert.equal(normalized.mainWindowItemCount, expected);
+    assert.equal(normalized.mainWindowItemCount, Math.min(1000, expected));
     assert.equal(normalized.maxPinnedItems, 10);
     assert.equal(normalized.historyGroupItemCount, 50);
   }

@@ -21,6 +21,7 @@ import {
   MAX_MAX_PINNED_ITEMS,
   clampMainWindowItemCount,
   DEFAULT_SETTINGS,
+  getMaxMainWindowItemCount,
   MAX_MAX_HISTORY_COUNT,
   MAX_HISTORY_GROUP_ITEM_COUNT,
   MIN_MAX_HISTORY_COUNT,
@@ -520,7 +521,7 @@ export function PreferencesWindow() {
       surfaceClassName: ui.menuBarIconOptionMSurface,
     },
   ];
-  const mainWindowItemCountMax = settingsDraft.maxHistoryCount;
+  const mainWindowItemCountMax = getMaxMainWindowItemCount(settingsDraft.maxHistoryCount);
   const cliPrimaryAction = cliStatus
     ? getCliPrimaryAction(cliStatus.state, cliStatus.platformSupported)
     : "none";
@@ -915,6 +916,9 @@ export function PreferencesWindow() {
     const clampedValue = clampHistoryCount(nextValue);
 
     setMaxHistoryCountInput(String(clampedValue));
+    if (clampedValue === latestSettingsRef.current.maxHistoryCount) {
+      return;
+    }
     applySettingsPatch((current) => ({
       ...current,
       maxHistoryCount: clampedValue,
@@ -928,9 +932,8 @@ export function PreferencesWindow() {
   const commitMaxHistoryCountInput = () => {
     const parsedValue = Number(maxHistoryCountInput);
 
-    if (!Number.isFinite(parsedValue)) {
-      // 输入不是有效数字时回退到当前草稿值，避免把 NaN 写进设置。
-      setMaxHistoryCountInput(String(settingsDraft.maxHistoryCount));
+    if (maxHistoryCountInput === "" || !Number.isFinite(parsedValue)) {
+      setMaxHistoryCountInput(String(latestSettingsRef.current.maxHistoryCount));
       return;
     }
 
@@ -940,28 +943,6 @@ export function PreferencesWindow() {
   const updateMaxHistoryCountInput = (value: string) => {
     if (/^\d*$/.test(value)) {
       setMaxHistoryCountInput(value);
-
-      const parsedValue = Number(value);
-
-      if (
-        value !== "" &&
-        Number.isFinite(parsedValue) &&
-        parsedValue >= MIN_MAX_HISTORY_COUNT &&
-        parsedValue <= MAX_MAX_HISTORY_COUNT
-      ) {
-        const nextValue = Math.trunc(parsedValue);
-
-        if (nextValue !== latestSettingsRef.current.maxHistoryCount) {
-          applySettingsPatch((current) => ({
-            ...current,
-            maxHistoryCount: nextValue,
-            mainWindowItemCount: clampMainWindowItemCount(
-              current.mainWindowItemCount,
-              nextValue,
-            ),
-          }), "history.maximum");
-        }
-      }
     }
   };
 
@@ -978,7 +959,7 @@ export function PreferencesWindow() {
 
   const getVisibleItemCountMax = (settingKey: VisibleItemCountSetting) =>
     settingKey === "mainWindowItemCount"
-      ? latestSettingsRef.current.maxHistoryCount
+      ? getMaxMainWindowItemCount(latestSettingsRef.current.maxHistoryCount)
       : MAX_HISTORY_GROUP_ITEM_COUNT;
 
   const updateVisibleItemCount = (

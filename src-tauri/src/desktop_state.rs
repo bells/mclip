@@ -656,10 +656,15 @@ mod tests {
     }
 
     #[test]
-    fn thousand_ordinary_entries_retain_pins_and_trim_only_oldest_ordinary() {
-        let path = unique_path("retention1000");
-        let mut entries = (0..1000)
-            .map(|i| text_entry(&format!("ordinary-{i}")))
+    fn five_thousand_ordinary_entries_retain_pins_and_support_concurrent_writes_and_last_page() {
+        let path = unique_path("retention5000");
+        let mut entries = (0..5_000)
+            .map(|i| {
+                let mut entry = text_entry(&format!("检索-{i}"));
+                entry.common_mut().first_copied_at = i + 1;
+                entry.common_mut().last_copied_at = i + 1;
+                entry
+            })
             .collect::<Vec<_>>();
         let mut pin = text_entry("pinned");
         pin.common_mut().is_pinned = true;
@@ -667,12 +672,14 @@ mod tests {
         let pin_id = pin.id().to_string();
         entries.push(pin);
         persist_history_to_path(&path, &entries).unwrap();
-        let repository = DesktopStateRepository::new(
-            path.clone(),
+        let store = HistoryStore::for_app(path.clone());
+        let repository = DesktopStateRepository::with_image_cache(
+            store.clone(),
             AppSettings {
-                max_history_count: 1000,
+                max_history_count: 5_000,
                 ..AppSettings::default()
             },
+            None,
         );
         let before = repository.history_snapshot().unwrap();
         let oldest_id = before
@@ -683,18 +690,37 @@ mod tests {
             .unwrap()
             .id()
             .to_string();
-        let inserted = text_entry("new ordinary");
+        let inserted = text_entry("检索-desktop");
         let inserted_id = inserted.id().to_string();
-        let result = repository.merge_history_entry(inserted, 1000).unwrap();
-        assert_eq!(result.snapshot.history.len(), 1001);
+        let limit = repository.settings().unwrap().max_history_count as usize;
+        let barrier = std::sync::Barrier::new(2);
+        let cli_id = std::thread::scope(|scope| {
+            let writer = &barrier;
+            let external = scope.spawn(move || {
+                writer.wait();
+                let write = store.begin_write().unwrap();
+                let (next, added) = merge_text_history_item(
+                    write.load().unwrap().entries,
+                    "检索-cli".to_string(),
+                    None,
+                    limit,
+                );
+                write.commit(&next).unwrap();
+                added.id().to_string()
+            });
+            barrier.wait();
+            repository.merge_history_entry(inserted, limit).unwrap();
+            external.join().unwrap()
+        });
+        let snapshot = repository.history_snapshot().unwrap();
+        assert_eq!(snapshot.history.len(), 5_001);
         assert_eq!(
-            result
-                .snapshot
+            snapshot
                 .history
                 .iter()
                 .filter(|entry| !entry.is_pinned())
                 .count(),
-            1000
+            5_000
         );
         assert!(repository
             .find_history_item(&pin_id)
@@ -705,7 +731,22 @@ mod tests {
             .find_history_item(&inserted_id)
             .unwrap()
             .is_some());
+        assert!(repository.find_history_item(&cli_id).unwrap().is_some());
         assert!(repository.find_history_item(&oldest_id).unwrap().is_none());
+        let last = repository
+            .history_page(&crate::history_query::HistoryQuery {
+                text: "检索".into(),
+                kind: None,
+                pinned: None,
+                offset: 4_950,
+                limit: 50,
+                expected_revision: Some(snapshot.revision),
+            })
+            .unwrap();
+        assert_eq!(last.matched_ordinary_count, 5_000);
+        assert_eq!(last.entries.len(), 50);
+        assert_eq!(last.entries.last().unwrap().position, 5_000);
+        assert_eq!(last.next_offset, None);
         fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 

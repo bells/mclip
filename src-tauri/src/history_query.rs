@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 use crate::history::{HistoryEntry, HistoryEntryCommon, HistoryKind};
 use crate::sensitive_content::MASKED_SECRET_TEXT;
 
+pub(crate) const MAX_HISTORY_PAGE_SIZE: u32 = 1_000;
+
 pub(crate) fn matches(entry: &HistoryEntry, query: &str, reveal: bool) -> bool {
     if query.is_empty() {
         return true;
@@ -96,7 +98,10 @@ impl HistoryQuery {
         {
             return Err("historyRevisionStale".into());
         }
-        if self.text.len() > 16_384 || self.limit == 0 || self.limit > 1000 {
+        if self.text.len() > 16_384
+            || self.limit == 0
+            || self.limit > MAX_HISTORY_PAGE_SIZE as usize
+        {
             return Err("historyQueryOutOfRange".into());
         }
 

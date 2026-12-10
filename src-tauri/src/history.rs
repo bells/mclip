@@ -2434,7 +2434,7 @@ mod tests {
         );
         assert_eq!(
             MAX_PERSISTED_HISTORY_COUNT,
-            1000 + LEGACY_MAX_PINNED_HISTORY_COUNT
+            5_000 + LEGACY_MAX_PINNED_HISTORY_COUNT
         );
         let wire = super::HistoryCommandError::from_pin(error, &crate::settings::AppLanguage::En);
         let json = serde_json::to_value(wire).unwrap();

@@ -49,6 +49,18 @@ test("storage controls stay interactive while settings persist", async () => {
   assert.match(storagePanel, /onClick=\{\(\) => toggleHistoryType\(kind\)\}/);
 });
 
+test("editing the retention limit queues only the completed value", async () => {
+  const source = await readPreferencesSource();
+  const editor = sourceBetween(source, "const updateMaxHistoryCountInput", "const clampVisibleItemCountForSetting");
+  const commit = sourceBetween(source, "const commitMaxHistoryCountInput", "const updateMaxHistoryCountInput");
+
+  assert.match(editor, /setMaxHistoryCountInput\(value\)/);
+  assert.doesNotMatch(editor, /applySettingsPatch|updateMaxHistoryCount\(/);
+  assert.match(commit, /maxHistoryCountInput === ""/);
+  assert.match(commit, /updateMaxHistoryCount\(Math\.trunc\(parsedValue\)\)/);
+  assert.match(source, /onBlur=\{commitMaxHistoryCountInput\}/);
+});
+
 test("history type choices render as one compact row", async () => {
   const stylesSource = await readFile("src/uiStyles.ts", "utf8");
   const historyTypeStyles = stylesSource.slice(

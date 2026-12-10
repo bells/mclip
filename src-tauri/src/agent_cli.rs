@@ -19,6 +19,7 @@ use crate::text_transform::{
 };
 
 const APP_IDENTIFIER: &str = "com.watson.mclip";
+const EXPLICIT_JSON_DEFAULT_MAX_HISTORY_COUNT: usize = 1_000;
 
 #[cfg(test)]
 mod benchmarks;
@@ -645,13 +646,16 @@ fn run_add<I: CliInput>(
     let write = store.begin_write().map_err(CliError::Runtime)?;
     let history = write.load().map_err(CliError::Runtime)?.entries;
     let max_history_count = match explicit_max_history {
+        Some(max_history) if uses_default_history => {
+            max_history.min(MAX_MAX_HISTORY_COUNT as usize)
+        }
         Some(max_history) => max_history,
         None if uses_default_history => {
             load_settings_from_path(&store.settings_path())
                 .map_err(CliError::Runtime)?
                 .max_history_count as usize
         }
-        None => MAX_MAX_HISTORY_COUNT as usize,
+        None => EXPLICIT_JSON_DEFAULT_MAX_HISTORY_COUNT,
     };
     let (next_history, saved_entry) =
         merge_text_history_item(history, text, source_app, max_history_count);
@@ -843,10 +847,10 @@ fn run_pin(
         is_pinned,
         current_timestamp_millis(),
         if uses_default_history {
-            settings.max_history_count
+            settings.max_history_count as usize
         } else {
-            MAX_MAX_HISTORY_COUNT
-        } as usize,
+            EXPLICIT_JSON_DEFAULT_MAX_HISTORY_COUNT
+        },
         settings.max_pinned_items,
     )
     .map_err(|error| CliError::Runtime(error.to_string()))?;

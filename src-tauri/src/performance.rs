@@ -15,6 +15,7 @@ use std::time::Instant;
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
+use crate::history::MAX_PERSISTED_HISTORY_COUNT;
 use crate::text_transform::TextTransformAction;
 
 const PERFORMANCE_MODE_ENV: &str = "MCLIP_PERF_MODE";
@@ -26,7 +27,7 @@ pub const PERFORMANCE_CLOSE_VIEWER_ARGUMENT: &str = "--mclip-performance-action=
 pub const PERFORMANCE_QUIT_ARGUMENT: &str = "--mclip-performance-action=quit";
 const MAX_INTERACTION_ID_CHARS: usize = 64;
 const MAX_ELAPSED_MS: f64 = 3_600_000.0;
-const MAX_FIXTURE_SIZE: u32 = 1100;
+const MAX_FIXTURE_SIZE: u32 = MAX_PERSISTED_HISTORY_COUNT as u32;
 
 static PROCESS_STARTED_AT: OnceLock<Instant> = OnceLock::new();
 static INTERACTION_SEQUENCE: AtomicU64 = AtomicU64::new(1);
@@ -398,6 +399,22 @@ mod tests {
         PerformanceClock, PerformanceMilestone, PerformanceMilestoneName, PerformanceOutcome,
         PerformanceWindowLabel,
     };
+
+    #[test]
+    fn performance_payload_accepts_the_full_history_and_legacy_pins() {
+        let payload = serde_json::json!({
+            "clock": "frontend",
+            "milestone": "historyReady",
+            "windowLabel": "main",
+            "elapsedMs": 12.5,
+            "fixtureSize": 5100,
+            "outcome": "success"
+        });
+        let mut milestone: PerformanceMilestone = serde_json::from_value(payload).unwrap();
+        assert!(milestone.validate().is_ok());
+        milestone.fixture_size = Some(5_101);
+        assert!(milestone.validate().is_err());
+    }
 
     #[test]
     fn performance_payload_rejects_unknown_content_fields() {

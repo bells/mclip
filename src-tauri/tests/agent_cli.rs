@@ -1138,6 +1138,73 @@ fn sqlite_default_cli_concurrent_migration_writes_and_export_leave_legacy_isolat
     fs::remove_dir_all(root).unwrap();
 }
 
+#[cfg(all(feature = "sqlite-history", debug_assertions))]
+#[test]
+fn sqlite_default_cli_caps_ordinary_history_at_5000_and_preserves_pins() {
+    let history = write_history_fixture("sqlite-retention");
+    let root = history.parent().unwrap();
+    let initial: Vec<_> = (0..=5_000)
+        .map(|i| {
+            serde_json::json!({
+                "id": format!("retention-{i}"),
+                "kind": "text",
+                "displayText": format!("检索 {i}"),
+                "text": format!("检索 {i}"),
+                "firstCopiedAt": i + 1,
+                "lastCopiedAt": i + 1,
+                "copyCount": 1,
+                "isPinned": i == 0,
+                "pinnedAt": if i == 0 { Some(1) } else { None },
+            })
+        })
+        .collect();
+    let legacy = serde_json::to_vec(&initial).unwrap();
+    fs::write(&history, &legacy).unwrap();
+    fs::write(
+        root.join("settings.json"),
+        r#"{"launchAtLogin":false,"maxHistoryCount":5000}"#,
+    )
+    .unwrap();
+    let cli = |args: &[&str]| {
+        let output = Command::new(cli_path())
+            .env("MCLIP_APP_CONFIG_DIR", root)
+            .env_remove("MCLIP_HISTORY_PATH")
+            .env_remove("MCLIP_PERF_MODE")
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{args:?}: {output:?}");
+        serde_json::from_slice::<serde_json::Value>(&output.stdout).unwrap()
+    };
+
+    let first = cli(&["add", "--json", "new SQLite record"]);
+    assert_eq!(first["historyCount"], 5_001);
+    let second = cli(&[
+        "add",
+        "--json",
+        "--max-history",
+        "5001",
+        "newer SQLite record",
+    ]);
+    assert_eq!(second["historyCount"], 5_001);
+    let rows = cli(&["list", "--limit", "5002", "--json"]);
+    let rows = rows.as_array().unwrap();
+    assert_eq!(rows.len(), 5_001);
+    assert_eq!(rows[0]["id"], "retention-0");
+    assert_eq!(rows.last().unwrap()["id"], "retention-3");
+    assert_eq!(fs::read(&history).unwrap(), legacy);
+
+    let json = cli(&[
+        "--history-path",
+        history.to_str().unwrap(),
+        "add",
+        "--json",
+        "explicit JSON record",
+    ]);
+    assert_eq!(json["historyCount"], 1_001);
+    fs::remove_dir_all(root).unwrap();
+}
+
 #[test]
 fn cli_latest_uses_copy_time_type_and_stable_order_instead_of_pin_order() {
     let history = write_history_fixture("latest");
