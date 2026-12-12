@@ -27,6 +27,7 @@ import {
   listenToMainWindowShown,
   sendHistoryPreviewKeyboardNavigation,
 } from "./lib/tauri";
+import { createListenerScope } from "./services/ipc/listenerScope";
 import { adjustWindowHeightToContent } from "./services/ipc/commands";
 import { recordFrontendPerformanceAfterPaint } from "./services/performance";
 import {
@@ -389,10 +390,8 @@ function App() {
   }, [updateActiveMainTarget]);
 
   useEffect(() => {
-    let unlisten: (() => void) | undefined;
-
-    // Tauri 事件监听是异步注册的，所以先保存取消监听函数，卸载组件时再调用。
-    void listenToMainWindowShown((interactionId) => {
+    const scope = createListenerScope();
+    scope.subscribe(listenToMainWindowShown, (interactionId) => {
       updateActiveMainTarget(MAIN_SEARCH_TARGET_ID);
       searchInputRef.current?.focus();
       searchInputRef.current?.select();
@@ -404,13 +403,8 @@ function App() {
         interactionId,
         windowLabel: "main",
       });
-    }).then((unsubscribe) => {
-      unlisten = unsubscribe;
     });
-
-    return () => {
-      unlisten?.();
-    };
+    return scope.dispose;
   }, [measureAndApplyMainWindowHeight, updateActiveMainTarget]);
 
   useEffect(() => {
@@ -442,19 +436,13 @@ function App() {
   }, [previewHistoryGroupIndex]);
 
   useEffect(() => {
-    let unlisten: (() => void) | undefined;
-
-    void listenToHistoryPreviewGroupItemActivated(({ groupIndex }) => {
+    const scope = createListenerScope();
+    scope.subscribe(listenToHistoryPreviewGroupItemActivated, ({ groupIndex }) => {
       if (previewHistoryGroupIndex === groupIndex) {
         setKeyboardPreviewGroupIndex(groupIndex);
       }
-    }).then((unsubscribe) => {
-      unlisten = unsubscribe;
     });
-
-    return () => {
-      unlisten?.();
-    };
+    return scope.dispose;
   }, [previewHistoryGroupIndex]);
 
   useEffect(() => {

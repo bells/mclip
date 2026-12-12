@@ -1,4 +1,4 @@
-import type { UnlistenFn } from "@tauri-apps/api/event";
+import { createListenerScope } from "../services/ipc/listenerScope";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -214,27 +214,12 @@ export function useHistoryPreviewController({
   }, [onMainWindowShown]);
 
   useEffect(() => {
-    let active = true;
-    let unlisten: UnlistenFn | undefined;
-    void listenToPreferencesOpening(() => clearPreviewState()).then((unsubscribe) => {
-      if (active) unlisten = unsubscribe;
-      else unsubscribe();
-    });
-    return () => { active = false; unlisten?.(); };
-  }, []);
-
-  useEffect(() => {
-    let unlistenCloseRequested: UnlistenFn | undefined;
-    let unlistenPointerEntered: UnlistenFn | undefined;
-    let unlistenSelectionStarted: UnlistenFn | undefined;
-    let unlistenSelectionCancelled: UnlistenFn | undefined;
-    let unlistenMainWindowShown: UnlistenFn | undefined;
-    let unlistenMeasured: UnlistenFn | undefined;
-    let unlistenPlacement: UnlistenFn | undefined;
-
-    void listenToHistoryPreviewCloseRequested(() => {
+    const scope = createListenerScope();
+    scope.subscribe(listenToPreferencesOpening, () => clearPreviewState());
+    scope.subscribe(listenToHistoryPreviewCloseRequested, () => {
       void isPointerOverHistoryPreviewWindow()
         .then((isPointerOverPreview) => {
+          if (!scope.isActive()) return;
           if (isPointerOverPreview) {
             scheduleHistoryGroupPreviewClose();
             return;
@@ -243,43 +228,34 @@ export function useHistoryPreviewController({
           closeHistoryGroupPreview();
         })
         .catch((error) => {
+          if (!scope.isActive()) return;
           console.error("检测历史预览鼠标位置失败:", error);
           closeHistoryGroupPreview();
         });
-    }).then((unsubscribe) => {
-      unlistenCloseRequested = unsubscribe;
     });
 
-    void listenToHistoryPreviewPointerEntered(() => {
+    scope.subscribe(listenToHistoryPreviewPointerEntered, () => {
       scheduleHistoryGroupPreviewClose();
-    }).then((unsubscribe) => {
-      unlistenPointerEntered = unsubscribe;
     });
 
-    void listenToHistoryPreviewSelectionStarted(() => {
+    scope.subscribe(listenToHistoryPreviewSelectionStarted, () => {
       beginSelectionPreviewDismissal();
       void hideHistoryPreviewWindow().catch((error) => {
         console.error("隐藏历史预览失败:", error);
       });
-    }).then((unsubscribe) => {
-      unlistenSelectionStarted = unsubscribe;
     });
 
-    void listenToHistoryPreviewSelectionCancelled(() => {
+    scope.subscribe(listenToHistoryPreviewSelectionCancelled, () => {
       resetSelectionPreviewDismissal();
-    }).then((unsubscribe) => {
-      unlistenSelectionCancelled = unsubscribe;
     });
 
-    void listenToMainWindowShown(() => {
+    scope.subscribe(listenToMainWindowShown, () => {
       resetSelectionPreviewDismissal();
       clearPreviewState();
       onMainWindowShownRef.current();
-    }).then((unsubscribe) => {
-      unlistenMainWindowShown = unsubscribe;
     });
 
-    void listenToHistoryPreviewMeasured((measurement) => {
+    scope.subscribe(listenToHistoryPreviewMeasured, (measurement) => {
       setMeasuredGroupPreview((currentMeasurement) => {
         if (
           currentMeasurement?.groupIndex === measurement.groupIndex &&
@@ -293,25 +269,13 @@ export function useHistoryPreviewController({
 
         return measurement;
       });
-    }).then((unsubscribe) => {
-      unlistenMeasured = unsubscribe;
     });
 
-    void listenToHistoryPreviewPlacementUpdated((placement) => {
+    scope.subscribe(listenToHistoryPreviewPlacementUpdated, (placement) => {
       setPreviewWindowSide(placement.side);
-    }).then((unsubscribe) => {
-      unlistenPlacement = unsubscribe;
     });
 
-    return () => {
-      unlistenCloseRequested?.();
-      unlistenPointerEntered?.();
-      unlistenSelectionStarted?.();
-      unlistenSelectionCancelled?.();
-      unlistenMainWindowShown?.();
-      unlistenMeasured?.();
-      unlistenPlacement?.();
-    };
+    return scope.dispose;
   }, []);
 
   useEffect(() => {

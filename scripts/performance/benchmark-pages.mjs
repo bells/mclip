@@ -10,7 +10,7 @@ const exec = promisify(execFile);
 const options = {count:1000, runs:20, warmups:5};
 for (let i=2; i<process.argv.length; i+=2) {
   const key=process.argv[i].replace(/^--/, "");
-  if (!["binary","count","runs","warmups","output","actions","resource-seconds"].includes(key)) throw new Error("Unknown benchmark option");
+  if (!["binary","count","runs","warmups","output","actions","resource-seconds","main-items"].includes(key)) throw new Error("Unknown benchmark option");
   options[key]=["count","runs","warmups"].includes(key)?Number(process.argv[i+1]):process.argv[i+1];
 }
 if (!options.binary?.includes(".app/Contents/MacOS/") || !path.isAbsolute(options.binary)) throw new Error("An absolute macOS app binary is required");
@@ -20,6 +20,13 @@ catch (error) { if (error.code !== 1) throw error; }
 const root=await mkdtemp(path.join(tmpdir(),"mclip-page-benchmark-"));
 const fixture=await createPerformanceFixture({count:options.count,outputDir:path.join(root,"fixture")});
 fixture.settings.language="en";
+if (options["main-items"] !== undefined) {
+  const mainItems = Number(options["main-items"]);
+  if (!Number.isInteger(mainItems) || mainItems < 5 || mainItems > Math.min(options.count, 1000)) {
+    throw new Error("Invalid main window count");
+  }
+  fixture.settings.mainWindowItemCount = mainItems;
+}
 await writeFile(path.join(fixture.fixtureRoot,"settings.json"),JSON.stringify(fixture.settings));
 const tracePath=path.join(root,"trace.jsonl");
 const environment={MCLIP_PERF_CONFIG_DIR:fixture.fixtureRoot,MCLIP_PERF_FIXTURE_SIZE:String(options.count),MCLIP_PERF_MODE:"1",MCLIP_PERF_TRACE_PATH:tracePath};
@@ -77,14 +84,17 @@ async function idleResource() {
 const child=spawnPerformanceApp(options.binary,environment);
 try {
   await until(rows=>rows.some(r=>r.clock==="rust"&&r.milestone==="trayReady"),"trayReady");
-  if(resourceSeconds) {
+  if (resourceSeconds || actions.includes("main-search")) {
     await until(rows=>rows.some(r=>r.clock==="rust"&&r.milestone==="pageProbeReady"&&r.windowLabel==="main"),"mainProbeReady");
-    resources.initialHiddenIdle=await idleResource();
   }
+  if (resourceSeconds) resources.initialHiddenIdle=await idleResource();
   if (actions.includes("main-search")) {
     await exec(options.binary,[],{env:{...process.env,...environment},timeout:5000});
     await until(rows=>rows.some(r=>r.clock==="rust"&&r.milestone==="historyReady"&&r.windowLabel==="main"),"historyReady");
   }
+  const firstPageReads = (await records()).filter(row =>
+    row.windowLabel === "main" && ["imageCacheMiss", "imageCacheHit"].includes(row.milestone)
+  );
   const activeStart=resourceSeconds?await hostResource():null;
   for(let round=0;round<1+options.warmups+options.runs;round++) {
     for(const action of actions) {
@@ -112,6 +122,11 @@ try {
   }
   const report={resources,platform:`${process.platform}-${process.arch}`,fixtureSize:options.count,runs:options.runs,warmups:options.warmups,
     evidence:"native release WebKit, actual React controls, synthetic fixture; request to visible-window double-rAF receipt; system clipboard watcher disabled; no copy/replace/install operations",
+    mainWindowItemCount: fixture.settings.mainWindowItemCount,
+    imageReadsAtHistoryReady: actions.includes("main-search") ? {
+      total: firstPageReads.length,
+      failed: firstPageReads.filter(row => row.outcome !== "success").length,
+    } : undefined,
     firstUse,metrics:Object.fromEntries(actions.map(action=>[action,{response:summarize(samples[action].map(r=>r.responseMs)),dispatch:summarize(samples[action].map(r=>r.dispatchMs)),inputToPaint:action==="main-search"?summarize(samples[action].map(r=>r.inputToPaintMs)):undefined,snapshotReads:samples[action].map(r=>r.snapshotReads)}]))};
   await writeFile(options.output??path.join(root,"pages.json"),JSON.stringify(report,null,2)+"\n");
   process.stdout.write(JSON.stringify({firstUse,medians:Object.fromEntries(actions.map(a=>[a,report.metrics[a].response.medianMs]))},null,2)+"\n");

@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use crate::history::{
     history_assets_dir_for_history_path, history_file_fingerprint, load_history_file, HistoryEntry,
@@ -24,8 +25,14 @@ pub(crate) enum HistoryStoreRevision {
 
 #[derive(Debug)]
 pub(crate) struct StoredHistory {
-    pub entries: Vec<HistoryEntry>,
+    pub entries: Arc<Vec<HistoryEntry>>,
     pub revision: HistoryStoreRevision,
+}
+
+impl StoredHistory {
+    pub(crate) fn into_entries(self) -> Vec<HistoryEntry> {
+        Arc::unwrap_or_clone(self.entries)
+    }
 }
 
 pub(crate) enum HistoryWrite<'a> {
@@ -75,7 +82,9 @@ impl HistoryStore {
         match self {
             Self::Json(path) => load_json(path),
             #[cfg(feature = "sqlite-history")]
-            Self::Sqlite(store) => store.load().map(sqlite_snapshot),
+            Self::Sqlite(store) => store
+                .load()
+                .map(|(revision, entries)| sqlite_snapshot((revision, Arc::new(entries)))),
         }
     }
 
@@ -108,12 +117,25 @@ impl HistoryStore {
     }
 
     pub(crate) fn begin_write(&self) -> Result<HistoryWrite<'_>, String> {
+        self.begin_write_cached(None)
+    }
+
+    pub(crate) fn begin_write_cached(
+        &self,
+        _cached: Option<&StoredHistory>,
+    ) -> Result<HistoryWrite<'_>, String> {
         match self {
             Self::Json(path) => {
                 JsonHistoryWrite::begin(path).map(|lock| HistoryWrite::Json(path, lock))
             }
             #[cfg(feature = "sqlite-history")]
-            Self::Sqlite(store) => store.begin_write().map(HistoryWrite::Sqlite),
+            Self::Sqlite(store) => {
+                let cached = _cached.and_then(|snapshot| match snapshot.revision {
+                    HistoryStoreRevision::Sqlite(revision) => Some((revision, &snapshot.entries)),
+                    HistoryStoreRevision::Json(_) => None,
+                });
+                store.begin_write_cached(cached).map(HistoryWrite::Sqlite)
+            }
         }
     }
 }
@@ -138,13 +160,13 @@ impl HistoryWrite<'_> {
 
 fn load_json(path: &Path) -> Result<StoredHistory, String> {
     load_history_file(path).map(|loaded| StoredHistory {
-        entries: loaded.history,
+        entries: Arc::new(loaded.history),
         revision: HistoryStoreRevision::Json(loaded.fingerprint),
     })
 }
 
 #[cfg(feature = "sqlite-history")]
-fn sqlite_snapshot((revision, entries): (i64, Vec<HistoryEntry>)) -> StoredHistory {
+fn sqlite_snapshot((revision, entries): (i64, Arc<Vec<HistoryEntry>>)) -> StoredHistory {
     StoredHistory {
         revision: HistoryStoreRevision::Sqlite(revision),
         entries,

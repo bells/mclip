@@ -114,6 +114,8 @@ impl ImageDataCache {
         let retained_paths = history
             .iter()
             .filter_map(|entry| entry.image_path())
+            .collect::<HashSet<_>>()
+            .into_iter()
             .filter_map(|path| Path::new(path).canonicalize().ok())
             .collect::<HashSet<_>>();
 

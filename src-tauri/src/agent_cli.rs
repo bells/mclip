@@ -644,7 +644,7 @@ fn run_add<I: CliInput>(
     }
 
     let write = store.begin_write().map_err(CliError::Runtime)?;
-    let history = write.load().map_err(CliError::Runtime)?.entries;
+    let history = write.load().map_err(CliError::Runtime)?.into_entries();
     let max_history_count = match explicit_max_history {
         Some(max_history) if uses_default_history => {
             max_history.min(MAX_MAX_HISTORY_COUNT as usize)
@@ -686,7 +686,7 @@ fn run_copy<I: CliInput>(
         || {
             store
                 .load()
-                .map(|loaded| loaded.entries)
+                .map(StoredHistory::into_entries)
                 .map_err(CliError::Runtime)
         },
         write_history_item_to_clipboard,
@@ -809,7 +809,7 @@ fn parse_copy_args(args: &[String]) -> Result<CopyOptions, CliError> {
 fn run_delete(store: &HistoryStore, args: &[String]) -> Result<String, CliError> {
     let (selector, json) = parse_selector_action_args(args, "delete")?;
     let write = store.begin_write().map_err(CliError::Runtime)?;
-    let history = write.load().map_err(CliError::Runtime)?.entries;
+    let history = write.load().map_err(CliError::Runtime)?.into_entries();
     let id = find_entry(&history, selector)?.id().to_string();
     let next_history = remove_history_item_result(history, &id).history;
     write.commit(&next_history).map_err(CliError::Runtime)?;
@@ -837,7 +837,7 @@ fn run_pin(
     let command = if is_pinned { "pin" } else { "unpin" };
     let (selector, json) = parse_selector_action_args(args, command)?;
     let write = store.begin_write().map_err(CliError::Runtime)?;
-    let history = write.load().map_err(CliError::Runtime)?.entries;
+    let history = write.load().map_err(CliError::Runtime)?.into_entries();
     let selected = find_entry(&history, selector)?;
     let id = selected.id().to_string();
     let settings = load_settings_from_path(&store.settings_path()).map_err(CliError::Runtime)?;
@@ -904,7 +904,7 @@ fn run_clear(store: &HistoryStore, args: &[String]) -> Result<String, CliError> 
     }
 
     let write = store.begin_write().map_err(CliError::Runtime)?;
-    let history = write.load().map_err(CliError::Runtime)?.entries;
+    let history = write.load().map_err(CliError::Runtime)?.into_entries();
     let total = history.len();
     let pinned_count = history.iter().filter(|entry| entry.is_pinned()).count();
     let remaining = if keep_pinned {

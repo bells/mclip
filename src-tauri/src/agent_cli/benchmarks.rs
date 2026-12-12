@@ -85,7 +85,7 @@ fn synthetic_hot_paths() {
     });
     let source = super::HistoryStore::Json("unused".into());
     let snapshot = super::StoredHistory {
-        entries: history.clone(),
+        entries: history.clone().into(),
         revision: crate::history_store::HistoryStoreRevision::Json(
             crate::history::HistoryFileFingerprint {
                 exists: false,

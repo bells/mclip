@@ -24,6 +24,7 @@ function parseArguments(argv) {
       case "--output": options.output = value; index += 1; break;
       case "--runs": options.runs = Number(value); index += 1; break;
       case "--warmups": options.warmups = Number(value); index += 1; break;
+      case "--preimport": options.preimport = true; break;
       case "--verify-external-image-delete": options.verifyExternalImageDelete = true; break;
       case "--verify-group-page": options.verifyGroupPage = true; break;
       default: break;
@@ -123,7 +124,8 @@ async function windows(helper) {
 
 async function findWindow(helper, ownerPid, name) {
   return (await windows(helper)).find(
-    (window) => (ownerPid === null || window.ownerPid === ownerPid) && window.name === name,
+    (window) => (ownerPid === null || window.ownerPid === ownerPid)
+      && window.name.toLowerCase() === name.toLowerCase(),
   ) ?? null;
 }
 
@@ -244,6 +246,27 @@ const performanceEnvironment = {
   MCLIP_PERF_MODE: "1",
   MCLIP_PERF_TRACE_PATH: tracePath,
 };
+// Repeated launches target the running instance, even with a different fixture.
+try {
+  await execFileAsync("pgrep", ["-x", "mclip"]);
+  throw new Error("Existing mclip instance; do not run benchmark");
+} catch (error) {
+  if (error.code !== 1) throw error;
+}
+if (options.preimport) {
+  const env = { ...process.env, ...performanceEnvironment };
+  delete env.MCLIP_HISTORY_PATH;
+  const { stdout } = await execFileAsync(
+    path.join(path.dirname(options.binary), "mclip-cli"),
+    ["list", "--limit", "1", "--json"],
+    { env, timeout: 30_000 },
+  );
+  if (JSON.parse(stdout)[0]?.id !== fixture.history[0]?.id) {
+    throw new Error("Unexpected history after fixture import");
+  }
+}
+// Warm up the newly compiled CoreGraphics helper before launching the app.
+await windows(helper);
 const child = spawnPerformanceApp(options.binary, performanceEnvironment);
 let appOwnerPid = null;
 let externalImageDeletionMs;
@@ -265,22 +288,30 @@ try {
     (records) => records.some((entry) => entry.clock === "rust" && entry.milestone === "trayReady"),
     "trayReady",
   );
-  const startupLauncher = triggerSingleInstance(options.binary).then(
-    () => null,
-    (error) => error,
+  // WebKit may suspend animation frames while the main window is hidden.
+  // Wait for its listener, then confirm visibility before waiting for paint.
+  await waitForTrace(
+    tracePath,
+    (records) => records.some((entry) =>
+      entry.clock === "rust" && entry.windowLabel === "main" && entry.milestone === "pageProbeReady"
+    ),
+    "main page probe",
   );
+  // Keep startup layout and initial focus transitions outside timed samples.
+  if (options.preimport) await sleep(1800);
+  await triggerSingleInstance(options.binary);
+  // A focus transition during initial layout can dismiss the first show.
+  // Allow the window to settle before a single retry, outside timed samples.
+  await sleep(1000);
+  if (!(await findWindow(helper, null, "mclip"))) {
+    await triggerSingleInstance(options.binary);
+  }
+  let mainWindow = await waitForWindow(helper, null, "mclip", true);
   await waitForTrace(
     tracePath,
     (records) => records.some((entry) => entry.clock === "rust" && entry.milestone === "historyReady"),
     "historyReady Rust receipt",
   );
-  const startupLauncherError = await startupLauncher;
-  if (startupLauncherError) throw startupLauncherError;
-  if (!(await findWindow(helper, null, "mclip"))) {
-    // The first show can occur before the WebView is ready to retain focus.
-    await triggerSingleInstance(options.binary);
-  }
-  let mainWindow = await waitForWindow(helper, null, "mclip", true);
   appOwnerPid = mainWindow.ownerPid;
   const total = options.warmups + options.runs;
 
@@ -385,6 +416,7 @@ const report = {
   },
   fixtureSize: options.count,
   measuredRuns: options.runs,
+  preimport: Boolean(options.preimport),
   externalImageDeletionMs,
   groupPageWindowHeight,
   metrics,

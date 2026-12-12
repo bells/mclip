@@ -12,6 +12,40 @@ pub(crate) fn matches(entry: &HistoryEntry, query: &str, reveal: bool) -> bool {
     if query.is_empty() {
         return true;
     }
+    // Short CJK searches bypass trigram indexing. Ideographs have no case
+    // mappings and cannot span the space/newline between document fields.
+    if query.len() <= 6
+        && query
+            .chars()
+            .all(|ch| ('\u{4e00}'..='\u{9fff}').contains(&ch))
+    {
+        let common = entry.common();
+        if common.id.contains(query)
+            || common
+                .source_app
+                .as_deref()
+                .is_some_and(|s| s.contains(query))
+        {
+            return true;
+        }
+        if let HistoryEntry::Text {
+            secret_type: Some(_),
+            ..
+        } = entry
+        {
+            if !reveal {
+                return false;
+            }
+        }
+        return common.display_text.contains(query)
+            || match entry {
+                HistoryEntry::Text { text, .. } => text.contains(query),
+                HistoryEntry::Image { image_path, .. } => image_path.contains(query),
+                HistoryEntry::Files { file_paths, .. } => {
+                    file_paths.iter().any(|path| path.contains(query))
+                }
+            };
+    }
     let (desktop, cli) = search_documents(entry, reveal);
     desktop.contains(query) || cli.contains(query)
 }

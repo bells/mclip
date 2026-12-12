@@ -20,7 +20,7 @@ use crate::settings::{AppSettings, HistoryTypes};
 #[derive(Debug, Clone, PartialEq)]
 pub struct DesktopHistorySnapshot {
     pub revision: u64,
-    pub history: Vec<HistoryEntry>,
+    pub history: Arc<Vec<HistoryEntry>>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -312,7 +312,7 @@ impl DesktopStateRepository {
         mutation: impl FnOnce(Vec<HistoryEntry>) -> Result<HistoryMutationResult, E>,
     ) -> Result<DesktopHistoryMutation, E> {
         let mut state = self.lock_history()?;
-        let write = self.store.begin_write()?;
+        let write = self.store.begin_write_cached(state.loaded.as_ref())?;
         let loaded = write.load().map_err(|_error| match self.store {
             HistoryStore::Json(_) => "historyInvalid".to_string(),
             #[cfg(feature = "sqlite-history")]
@@ -330,7 +330,7 @@ impl DesktopStateRepository {
             self.replace_loaded(&mut state, loaded);
         }
         let previous_snapshot = snapshot_from_state(&state);
-        let current = previous_snapshot.history.clone();
+        let current = previous_snapshot.history.as_ref().clone();
         let result = mutation(current)?;
         if !result.changed {
             return Ok(DesktopHistoryMutation {
@@ -345,7 +345,7 @@ impl DesktopStateRepository {
         self.replace_loaded(
             &mut state,
             StoredHistory {
-                entries: result.history,
+                entries: Arc::new(result.history),
                 revision,
             },
         );
@@ -401,7 +401,7 @@ impl DesktopStateRepository {
             Err(_) if matches!(self.store, HistoryStore::Json(_)) => {
                 log_error_initialized("history", "historyReadFailed");
                 Ok(StoredHistory {
-                    entries: Vec::new(),
+                    entries: Arc::default(),
                     revision: self.store.revision().unwrap_or({
                         HistoryStoreRevision::Json(HistoryFileFingerprint {
                             exists: false,
@@ -594,7 +594,7 @@ mod tests {
                 ..AppSettings::default()
             },
         );
-        assert_eq!(repository.history_snapshot().unwrap().history, entries);
+        assert_eq!(*repository.history_snapshot().unwrap().history, entries);
         assert_eq!(fs::read(&path).unwrap(), bytes);
         repository
             .merge_history_entry(text_entry("ordinary"), 10)
@@ -700,7 +700,7 @@ mod tests {
                 writer.wait();
                 let write = store.begin_write().unwrap();
                 let (next, added) = merge_text_history_item(
-                    write.load().unwrap().entries,
+                    write.load().unwrap().into_entries(),
                     "检索-cli".to_string(),
                     None,
                     limit,

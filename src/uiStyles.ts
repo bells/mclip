@@ -86,6 +86,7 @@ export const ui = {
   historyEmojiBadge:
     "inline-flex size-5 items-center justify-center rounded-md bg-[var(--mclip-control-bg)] text-[13px] leading-none",
   itemThumbnailWrap: "flex min-w-0 items-center gap-2",
+  itemThumbnailSlot: "block size-[60px] shrink-0",
   itemThumbnail:
     "size-[60px] shrink-0 rounded-md border border-[var(--mclip-line)] object-cover",
   deleteIcon: "size-3.5",

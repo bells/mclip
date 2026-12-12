@@ -147,34 +147,39 @@ export function useClipboardDataController({ onLikelyClipboardInsert }: UseClipb
     };
 
     const start = async () => {
-      const [loadedSettings] = await Promise.all([
-        getSettings(),
+      // Subscribe before reading. A settings change during startup must win over
+      // an older getSettings response, especially when masking is re-enabled.
+      let updatedDuringStartup = false;
+      await Promise.all([
         listenToHistoryChanged((change) => { if (active) applyHistoryChange(change); }).then(keepListener),
-      ]);
-      const initial = normalizeSettings(loadedSettings);
-      if (!active) return;
-      settingsRef.current = initial;
-      setSettings(initial);
-      initializedRef.current = true;
-      void refreshHistorySnapshot();
-      void listenToSettingsUpdated((updated) => {
-        if (!active) return;
-        const next = normalizeSettings(updated);
-        const previous = settingsRef.current;
-        const refresh = requiresHistoryPresentationRefresh(previous, next)
-          || previous.mainWindowItemCount !== next.mainWindowItemCount;
-        settingsRef.current = next;
-        setSettings(next);
-        if (refresh) {
-          // Drop visible rows immediately when an unmasked page is invalidated.
-          if (requiresHistoryPresentationRefresh(previous, next)) {
+        listenToSettingsUpdated((updated) => {
+          if (!active) return;
+          updatedDuringStartup = true;
+          const next = normalizeSettings(updated);
+          const previous = settingsRef.current;
+          settingsRef.current = next;
+          setSettings(next);
+          if (!initializedRef.current) return;
+          const presentationChanged = requiresHistoryPresentationRefresh(previous, next);
+          if (presentationChanged) {
             pageRef.current = null;
             setPage(null);
           }
-          void refreshHistorySnapshot();
-        }
-      }).then(keepListener);
-      void listenToMainWindowShown(() => void reconcileVisibleHistory()).then(keepListener);
+          if (presentationChanged || previous.mainWindowItemCount !== next.mainWindowItemCount) {
+            refreshHistorySnapshot();
+          }
+        }).then(keepListener),
+      ]);
+      if (!active) return;
+      const initial = normalizeSettings(await getSettings());
+      if (!active) return;
+      if (!updatedDuringStartup) {
+        settingsRef.current = initial;
+        setSettings(initial);
+      }
+      initializedRef.current = true;
+      refreshHistorySnapshot();
+      keepListener(await listenToMainWindowShown(() => void reconcileVisibleHistory()));
     };
     void start().catch(() => { if (active) setHistoryReadFailed(true); });
 

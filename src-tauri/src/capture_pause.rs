@@ -179,6 +179,10 @@ impl CaptureCursor {
         true
     }
 
+    pub(crate) fn last_signature(&self) -> Option<&str> {
+        self.last_signature.as_deref()
+    }
+
     pub(crate) fn accepts(&mut self, signature: &str) -> bool {
         if self.needs_baseline {
             self.needs_baseline = false;

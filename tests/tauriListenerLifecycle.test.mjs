@@ -63,3 +63,24 @@ test("detail height listener stays stable while keyboard navigation changes item
   assert.match(source, /\}, \[enabled\]\);/);
   assert.doesNotMatch(source, /\[enabled, item\]/);
 });
+
+test("main and preview subscriptions ignore callbacks and release late registrations after disposal", async () => {
+  const { createListenerScope } = await import("../src/services/ipc/listenerScope.ts");
+  const scope = createListenerScope();
+  const pending = Promise.withResolvers();
+  const calls = [];
+  let handler;
+  scope.subscribe(async () => () => calls.push("first cleanup"), () => {});
+  scope.subscribe(callback => {
+    handler = callback;
+    return pending.promise;
+  }, value => calls.push(value));
+  await Promise.resolve();
+  handler("active");
+  scope.dispose();
+  handler("disposed");
+  pending.resolve(() => calls.push("late cleanup"));
+  await Promise.resolve();
+  scope.dispose();
+  assert.deepEqual(calls, ["active", "first cleanup", "late cleanup"]);
+});

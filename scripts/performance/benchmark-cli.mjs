@@ -10,6 +10,7 @@ const { values } = parseArgs({
     binary: { type: "string" },
     runs: { type: "string", default: "20" },
     warmups: { type: "string", default: "5" },
+    "steady-state": { type: "boolean", default: false },
     "default-store": { type: "boolean", default: false },
   },
 });
@@ -21,7 +22,8 @@ if (!values.binary || !Number.isSafeInteger(runs) || runs < 1 || !Number.isSafeI
 }
 const runFile = promisify(execFile);
 const concurrentWriters = 8;
-const useDefaultStore = values["default-store"];
+const steadyState = values["steady-state"];
+const useDefaultStore = steadyState || values["default-store"];
 
 async function cli(historyPath, ...args) {
   const env = { ...process.env };
@@ -77,6 +79,37 @@ async function benchmark(root, count, profile) {
       await cli(historyPath, "list", "--limit", "1", "--json");
     }
   }
+  if (steadyState) {
+    // Preserve the migrated database across calls, including warmups, so
+    // writes exercise eviction at the configured capacity.
+    const search = (term, expected) => measure(async () => {
+      const start = performance.now();
+      const hits = await cli(historyPath, "search", term, "--limit", "10", "--json");
+      if (hits.length !== expected) throw new Error("unexpected short query result");
+      return performance.now() - start;
+    });
+    const write = (writers) => measure(async (index) => {
+      const prefix = `v1perf-${writers}-${index}-`;
+      const start = performance.now();
+      await Promise.all(Array.from({ length: writers }, (_, writer) =>
+        cli(historyPath, "add", prefix + writer, "--json"),
+      ));
+      const elapsed = performance.now() - start;
+      const hits = await cli(historyPath, "search", prefix, "--limit", String(writers), "--json");
+      const saved = new Set(hits.map(hit => hit.text));
+      for (let writer = 0; writer < writers; writer++) {
+        if (!saved.has(prefix + writer)) throw new Error("missing committed write");
+      }
+      return elapsed;
+    });
+    return {
+      count, profile, fixture: fixture.summary, storageBytes,
+      shortHit: await search("检索", 10),
+      shortMiss: await search("空缺", 0),
+      writeOnce: await write(1),
+      writeConcurrent: await write(concurrentWriters),
+    };
+  }
   const coldQuery = await measure(async () => {
     const start = performance.now();
     const hits = await cli(historyPath, "search", "fixture", "--limit", "10", "--json");
@@ -113,10 +146,11 @@ async function benchmark(root, count, profile) {
 const root = await mkdtemp(path.join(os.tmpdir(), "mclip-v1-cli-benchmark-"));
 try {
   const fixtures = [];
-  for (const [count, profile] of [
+  const workloads = steadyState ? [[200, "mixed-v1"], [5000, "mixed-v1"]] : [
     [200, "standard"], [1_000, "standard"], [1_000, "mixed-v1"],
     [10_000, "mixed-v1"], [50_000, "mixed-v1"],
-  ]) {
+  ];
+  for (const [count, profile] of workloads) {
     fixtures.push(await benchmark(path.join(root, `${profile}-${count}`), count, profile));
   }
   process.stdout.write(JSON.stringify({
@@ -126,7 +160,7 @@ try {
     architecture: os.arch(),
     systemVersion: os.version(),
     source: useDefaultStore ? "isolated default store" : "explicit JSON path",
-    runs, warmups, concurrentWriters,
+    runs, warmups, concurrentWriters, steadyState,
     cache: "warm filesystem cache, new process per invocation",
     fixtures,
   }, null, 2) + "\n");

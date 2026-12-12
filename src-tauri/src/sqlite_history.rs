@@ -4,6 +4,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 use rusqlite::{params, Connection, Error, ErrorCode, TransactionBehavior};
@@ -11,9 +12,9 @@ use rusqlite::{params, Connection, Error, ErrorCode, TransactionBehavior};
 use crate::history_query::search_documents;
 
 use crate::history::{
-    cleanup_unreferenced_image_paths, hash_hex, history_assets_dir_for_history_path,
-    history_file_fingerprint, load_history_file, sanitize_and_sort_history, HistoryEntry,
-    JsonHistoryWrite,
+    cleanup_unreferenced_image_paths, cleanup_unused_image_assets_for_history_path, hash_hex,
+    history_assets_dir_for_history_path, history_file_fingerprint, load_history_file,
+    sanitize_and_sort_history, HistoryEntry, JsonHistoryWrite,
 };
 use crate::settings::load_settings_from_path;
 use crate::storage::write_bytes_atomically;
@@ -144,11 +145,24 @@ impl SqliteHistory {
     }
 
     pub(crate) fn begin_write(&self) -> Result<SqliteHistoryWrite<'_>, String> {
+        self.begin_write_cached(None)
+    }
+
+    pub(crate) fn begin_write_cached(
+        &self,
+        cached: Option<(i64, &Arc<Vec<HistoryEntry>>)>,
+    ) -> Result<SqliteHistoryWrite<'_>, String> {
         let connection = self.connect()?;
         connection
             .execute_batch("BEGIN IMMEDIATE")
             .map_err(storage_error)?;
-        let original = read_snapshot(&connection)?;
+        // Check only after acquiring the writer lock. A CLI commit can race the desktop.
+        let revision = read_revision(&connection)?;
+        let entries = match cached {
+            Some((seen, entries)) if seen == revision => Arc::clone(entries),
+            _ => Arc::new(read_entries(&connection)?),
+        };
+        let original = (revision, entries);
         Ok(SqliteHistoryWrite {
             connection,
             path: &self.path,
@@ -188,7 +202,7 @@ impl SqliteHistory {
 
     pub(crate) fn export_legacy(&self, directory: &Path) -> Result<usize, String> {
         let write = self.begin_write()?;
-        let (_, mut entries) = write.load();
+        let mut entries = write.original.1.as_ref().clone();
         // Require a fresh directory so neither a live store nor a previous
         // recovery archive can be overwritten.
         fs::create_dir(directory).map_err(|_| "historyExportDirectoryUnavailable")?;
@@ -203,11 +217,11 @@ impl SqliteHistory {
 pub(crate) struct SqliteHistoryWrite<'a> {
     connection: Connection,
     path: &'a Path,
-    original: (i64, Vec<HistoryEntry>),
+    original: (i64, Arc<Vec<HistoryEntry>>),
 }
 
 impl SqliteHistoryWrite<'_> {
-    pub(crate) fn load(&self) -> (i64, Vec<HistoryEntry>) {
+    pub(crate) fn load(&self) -> (i64, Arc<Vec<HistoryEntry>>) {
         self.original.clone()
     }
 
@@ -234,6 +248,11 @@ impl SqliteHistoryWrite<'_> {
                 .connection
                 .transaction_with_behavior(TransactionBehavior::Immediate)
                 .map_err(storage_error)?;
+            // Usually the committing snapshot is still current. Avoid parsing every
+            // JSON payload again while holding the lock for asset cleanup.
+            if read_revision(&transaction)? == revision {
+                return cleanup_unused_image_assets_for_history_path(self.path, entries);
+            }
             let mut paths = transaction
                 .prepare(
                     "SELECT json_extract(payload, '$.imagePath') FROM history
@@ -271,18 +290,25 @@ fn read_revision(connection: &Connection) -> Result<i64, String> {
 }
 
 fn read_snapshot(connection: &Connection) -> Result<(i64, Vec<HistoryEntry>), String> {
-    let revision = read_revision(connection)?;
+    Ok((read_revision(connection)?, read_entries(connection)?))
+}
+
+fn read_entries(connection: &Connection) -> Result<Vec<HistoryEntry>, String> {
     let mut statement = connection
         .prepare("SELECT payload FROM history")
         .map_err(storage_error)?;
     let mut rows = statement.query([]).map_err(storage_error)?;
     let mut history = Vec::new();
     while let Some(row) = rows.next().map_err(storage_error)? {
-        let payload: String = row.get(0).map_err(storage_error)?;
-        history.push(serde_json::from_str(&payload).map_err(|_| "historyEntryInvalid")?);
+        let payload = row
+            .get_ref(0)
+            .map_err(storage_error)?
+            .as_str()
+            .map_err(|_| "historyEntryInvalid")?;
+        history.push(serde_json::from_str(payload).map_err(|_| "historyEntryInvalid")?);
     }
     sanitize_and_sort_history(&mut history);
-    Ok((revision, history))
+    Ok(history)
 }
 
 fn replace_contents(

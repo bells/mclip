@@ -107,6 +107,7 @@ src/
   hooks/useHistoryPreviewController.ts
                                       preview 状态、请求 revision、跨窗口 payload 与尺寸
   services/ipc/commands.ts            typed Tauri command 封装
+  services/ipc/listenerScope.ts       主窗口与预览异步订阅的失效与清理
   services/ipc/events.ts              typed Tauri event 封装
   services/ipc/windows.ts             当前/主窗口操作
   services/auxiliaryWindows.ts        按需辅助窗口 ready 协议与 listener token
@@ -135,6 +136,7 @@ src/
   components/HistoryPinButton.tsx     单条/分组详情和图片查看器标题栏复用的置顶动作
   components/HistoryPreviewDetailContent.tsx
                                       文本/图片/文件详情内容渲染
+  components/HistoryThumbnail.tsx    主列表和分组共享可见性观察，离屏卸载图片并保留行高
   components/ImageThumb.tsx           通过 Rust command 读取图片 base64 后渲染
   components/AboutWindow.tsx          关于窗口
   components/PreferencesWindow.tsx    偏好设置状态、系统操作与页面组装
@@ -285,7 +287,7 @@ preview 必须保持独立窗口：
 
 - Windows：使用 Win32 `AddClipboardFormatListener` 和 message-only window 监听 `WM_CLIPBOARDUPDATE`。
 - macOS：每 500ms 轻量读取 `NSPasteboard.changeCount`，只有计数变化后才读取完整剪贴板。
-- Linux：每 500ms 通过常驻、串行、有界的 `arboard` broker 读取剪贴板；先判断签名变化、未变时跳过完整 payload 的优化仍是 `add-linux-desktop-support` 的待办，不得描述为已完成。
+- Linux：每 500ms 通过常驻、串行、有界的 `arboard` broker 读取剪贴板；直接图片会比较尺寸与像素摘要，未变时跳过缩放和 PNG 编码；仍需读取像素，文本、文件列表及单文件探测仍轮询。跳过完整 payload 的优化仍是 `add-linux-desktop-support` 的待办，不得描述为已完成。
 - 其它非 macOS/Windows/Linux 平台保留轮询代码路径，不代表已承诺产品支持。
 
 内容策略：
@@ -294,7 +296,7 @@ preview 必须保持独立窗口：
 - 文件列表优先于图片数据，避免复制文件时被误判。
 - 如果剪贴板文本完整由 `file://` URL 行组成，且文件类型启用，应转换为文件历史，而不是保存成普通文本。
 - 回填 `HistoryEntry::Files` 时必须写入系统文件列表格式，支持 Finder/Explorer 继续把它当文件粘贴；不要退化成写入绝对路径字符串。
-- 单个常见图片文件会读取并存成图片历史，方便展示缩略图和回填图片。
+- 单个普通文件按文件头识别图片，超过 128 MiB 或 67,108,864 像素、格式不支持或解码失败时保留文件列表。
 - 图片会限制最大边长并编码为 PNG，资源保存在所属历史库旁的 `history-assets/images/`。
 - 文本会过滤空白内容。
 

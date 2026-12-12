@@ -7,7 +7,7 @@ import { getHistoryListDisplayText } from "../utils/history";
 import { serializeMainKeyboardNavigationTarget } from "../utils/keyboardNavigation";
 import { isSensitiveTextEntry } from "../utils/sensitiveContent";
 import { PinIcon } from "./UiIcons";
-import { ImageThumb } from "./ImageThumb";
+import { HistoryThumbnail } from "./HistoryThumbnail";
 import { HistoryListText } from "./HistoryListText";
 
 // Props 类型让组件的输入更清晰：数据在父组件中维护，列表只发出用户操作。
@@ -109,9 +109,8 @@ export function HistoryList({
                 ) : null}
                 {item.kind === "image" ? (
                   <span className={ui.itemThumbnailWrap}>
-                    <ImageThumb
+                    <HistoryThumbnail
                       alt={displayText}
-                      className={ui.itemThumbnail}
                       imagePath={item.imagePath}
                     />
                     <span className={ui.itemText}>{displayText}</span>

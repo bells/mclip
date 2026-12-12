@@ -851,7 +851,7 @@ impl HistorySnapshot {
 impl From<DesktopHistorySnapshot> for HistorySnapshot {
     fn from(snapshot: DesktopHistorySnapshot) -> Self {
         Self {
-            entries: snapshot.history,
+            entries: std::sync::Arc::unwrap_or_clone(snapshot.history),
             revision: snapshot.revision,
         }
     }
@@ -949,7 +949,7 @@ fn history_change_for_replace(mutation: &DesktopHistoryMutation) -> Option<Histo
     mutation.changed.then(|| HistoryChange::Replace {
         base_revision: mutation.previous_snapshot.revision,
         revision: mutation.snapshot.revision,
-        entries: mutation.snapshot.history.clone(),
+        entries: mutation.snapshot.history.as_ref().clone(),
     })
 }
 
@@ -957,7 +957,7 @@ fn history_replace_for_external_reload(mutation: &DesktopHistoryMutation) -> Opt
     mutation.external_reloaded.then(|| HistoryChange::Replace {
         base_revision: mutation.previous_snapshot.revision,
         revision: mutation.snapshot.revision,
-        entries: mutation.snapshot.history.clone(),
+        entries: mutation.snapshot.history.as_ref().clone(),
     })
 }
 
@@ -1215,6 +1215,8 @@ pub(crate) fn cleanup_unreferenced_image_paths(
     }
 
     let used_paths: HashSet<PathBuf> = paths
+        .collect::<HashSet<_>>()
+        .into_iter()
         .map(|path| path.canonicalize().unwrap_or(path))
         .collect();
 
@@ -1759,11 +1761,11 @@ mod tests {
         let upsert_mutation = DesktopHistoryMutation {
             previous_snapshot: DesktopHistorySnapshot {
                 revision: 3,
-                history: vec![first.clone(), trimmed.clone()],
+                history: vec![first.clone(), trimmed.clone()].into(),
             },
             snapshot: DesktopHistorySnapshot {
                 revision: 4,
-                history: vec![latest.clone(), first.clone()],
+                history: vec![latest.clone(), first.clone()].into(),
             },
             changed: true,
             external_reloaded: false,
@@ -1783,7 +1785,7 @@ mod tests {
             previous_snapshot: upsert_mutation.snapshot.clone(),
             snapshot: DesktopHistorySnapshot {
                 revision: 5,
-                history: vec![first],
+                history: vec![first].into(),
             },
             changed: true,
             external_reloaded: false,
@@ -1805,11 +1807,11 @@ mod tests {
         let mutation = DesktopHistoryMutation {
             previous_snapshot: DesktopHistorySnapshot {
                 revision: 6,
-                history: vec![external.clone()],
+                history: vec![external.clone()].into(),
             },
             snapshot: DesktopHistorySnapshot {
                 revision: 6,
-                history: vec![external.clone()],
+                history: vec![external.clone()].into(),
             },
             changed: true,
             external_reloaded: true,

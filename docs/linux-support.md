@@ -45,11 +45,13 @@ Linux selection ownership rules. Short-lived CLI writes use arboard's bounded
 two-second ownership handoff; a real-session paste-after-exit smoke remains
 required because clipboard-manager behavior differs between desktops.
 
-As reviewed on 2026-09-06, polling still requests full snapshots through the
-broker every 500ms. Signature-first reads that skip full payload processing on
-unchanged intervals remain an open implementation task in
+Linux polls the broker every 500 ms. As of 2026-12-12, an image read
+compares the dimensions and raw RGBA digest with the capture baseline or
+last committed signature before alpha correction, resizing and PNG encoding.
+A failed write can retry the same image. This still reads pixels through
+arboard. File-list and text reads also continue on each poll, including
+image probes for single files. Full signature-first polling remains open in
 [`add-linux-desktop-support`](../openspec/changes/add-linux-desktop-support/tasks.md).
-The presence of a macOS change-token helper is not Linux implementation evidence.
 
 ## Launch at login
 

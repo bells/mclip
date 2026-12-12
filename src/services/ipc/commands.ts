@@ -1,4 +1,4 @@
-import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { invoke } from "@tauri-apps/api/core";
 
 import type {
   AppSettings,
@@ -188,10 +188,6 @@ export function getSourceAppDetectionStatus() {
 
 export function getDesktopCapabilities() {
   return invoke<DesktopCapabilities>("get_desktop_capabilities");
-}
-
-export function getAssetUrl(path: string) {
-  return convertFileSrc(path);
 }
 
 export function getImageBase64(path: string) {

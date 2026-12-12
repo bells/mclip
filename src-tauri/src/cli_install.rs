@@ -335,7 +335,42 @@ pub fn classify_cli_state(
 
 pub fn probe_cli_version(path: &Path, timeout: Duration) -> Result<Version, String> {
     let started_at = std::time::Instant::now();
+    let output = run_version_probe(path, started_at, timeout)?;
+    #[cfg(target_os = "linux")]
+    let output = {
+        // Some Linux spawn implementations report a busy executable as a
+        // silent 127. This status is ambiguous, so retry --version only once.
+        let delay = Duration::from_millis(75);
+        if output.status.code() == Some(127)
+            && output.stdout.is_empty()
+            && output.stderr.is_empty()
+            && path.is_file()
+            && timeout.saturating_sub(started_at.elapsed()) > delay
+        {
+            thread::sleep(delay);
+            run_version_probe(path, started_at, timeout)?
+        } else {
+            output
+        }
+    };
+    if !output.status.success() {
+        return Err(cli_error(
+            "CLI_VERSION_UNKNOWN",
+            format!("version probe exited with {}", output.status),
+        ));
+    }
+    parse_cli_version_output(&output.stdout)
+}
+
+fn run_version_probe(
+    path: &Path,
+    started_at: std::time::Instant,
+    timeout: Duration,
+) -> Result<std::process::Output, String> {
     let mut child = loop {
+        if started_at.elapsed() >= timeout {
+            return Err(cli_error("CLI_VERSION_UNKNOWN", "version probe timed out"));
+        }
         match Command::new(path)
             .arg("--version")
             .stdin(Stdio::null())
@@ -362,19 +397,10 @@ pub fn probe_cli_version(path: &Path, timeout: Duration) -> Result<Version, Stri
             .try_wait()
             .map_err(|error| cli_error("CLI_VERSION_UNKNOWN", error))?
         {
-            Some(status) => {
-                let output = child
+            Some(_) => {
+                return child
                     .wait_with_output()
-                    .map_err(|error| cli_error("CLI_VERSION_UNKNOWN", error))?;
-
-                if !status.success() {
-                    return Err(cli_error(
-                        "CLI_VERSION_UNKNOWN",
-                        format!("version probe exited with {status}"),
-                    ));
-                }
-
-                return parse_cli_version_output(&output.stdout);
+                    .map_err(|error| cli_error("CLI_VERSION_UNKNOWN", error));
             }
             None if started_at.elapsed() >= timeout => {
                 let _ = child.kill();
@@ -809,6 +835,31 @@ mod tests {
             Version::parse("0.1.1").unwrap()
         );
         release_writer.join().unwrap();
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn silent_127_retry_is_bounded_and_does_not_accept_failures() {
+        let dir = unique_temp_dir("probe-127");
+        let script = write_script(
+            &dir,
+            "failure",
+            r#"printf x >> "$0.count"
+exit 127"#,
+        );
+        assert!(probe_cli_version(&script, Duration::from_secs(2)).is_err());
+        assert_eq!(fs::read(dir.join("failure.count")).unwrap(), b"xx");
+        let explicit = write_script(
+            &dir,
+            "explicit",
+            r#"printf x >> "$0.count"
+echo failed >&2
+exit 127"#,
+        );
+        assert!(probe_cli_version(&explicit, Duration::from_secs(2)).is_err());
+        assert_eq!(fs::read(dir.join("explicit.count")).unwrap(), b"x");
+        assert!(probe_cli_version(&dir.join("missing"), Duration::from_secs(1)).is_err());
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

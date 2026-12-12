@@ -16,7 +16,8 @@ func mclipWindows() -> [WindowBounds] {
         as? [[String: Any]] ?? []
 
     return entries.compactMap { entry in
-        guard entry[kCGWindowOwnerName as String] as? String == "mclip",
+        guard let owner = entry[kCGWindowOwnerName as String] as? String,
+              owner.lowercased() == "mclip",
               let name = entry[kCGWindowName as String] as? String,
               let ownerPid = entry[kCGWindowOwnerPID as String] as? Int,
               let rawBounds = entry[kCGWindowBounds as String] as? [String: Any],

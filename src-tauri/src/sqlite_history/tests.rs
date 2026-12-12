@@ -220,3 +220,21 @@ fn migration_retries_after_database_path_becomes_writable() {
     assert_eq!(fs::read(&legacy).unwrap(), b"[\"original fixture\"]");
     assert_eq!(store.load().unwrap().1.len(), 1);
 }
+
+#[test]
+fn writer_reuses_only_the_snapshot_current_under_the_write_lock() {
+    let fixture = Fixture::new();
+    let store = SqliteHistory::new(fixture.legacy());
+    let (revision, entries) = store.load().unwrap();
+    let cached = Arc::new(entries);
+    let first = store.begin_write_cached(Some((revision, &cached))).unwrap();
+    assert!(Arc::ptr_eq(&first.load().1, &cached));
+    let external = append(Vec::new(), "external writer");
+    first.commit(&external).unwrap();
+
+    let second = store.begin_write_cached(Some((revision, &cached))).unwrap();
+    let (current, loaded) = second.load();
+    assert_eq!(current, revision + 1);
+    assert_eq!(*loaded, external);
+    assert!(cached.is_empty());
+}

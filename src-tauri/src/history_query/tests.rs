@@ -91,3 +91,37 @@ fn pinned_filter_keeps_pins_beyond_the_ordinary_page_limit() {
     assert_eq!(page.entries.len(), 2);
     assert_eq!(page.next_offset, None);
 }
+
+#[test]
+fn short_literal_search_agrees_with_both_documents_including_masked_entries() {
+    let history = text(
+        text(Vec::new(), "正文İ例"),
+        "-----BEGIN PRIVATE KEY-----\n正文",
+    );
+    for mut entry in history {
+        entry.common_mut().source_app = Some("来源".into());
+        entry.common_mut().id = "标识".into();
+        entry.common_mut().display_text = "显示".into();
+        for reveal in [true, false] {
+            let (desktop, cli) = search_documents(&entry, reveal);
+            for query in [
+                "标识",
+                "显示",
+                "来源",
+                "正文",
+                "文",
+                "文例",
+                "i",
+                "来源 正文",
+                "来源\n正文",
+                "••",
+            ] {
+                assert_eq!(
+                    matches(&entry, query, reveal),
+                    desktop.contains(query) || cli.contains(query),
+                    "{query}"
+                );
+            }
+        }
+    }
+}

@@ -19,7 +19,7 @@ import {
 import { isSensitiveTextEntry } from "../utils/sensitiveContent";
 import { HistoryListText } from "./HistoryListText";
 import { HistoryPreviewFrame } from "./HistoryPreviewFrame";
-import { ImageThumb } from "./ImageThumb";
+import { HistoryThumbnail } from "./HistoryThumbnail";
 
 type HistoryTranslations = ReturnType<typeof getTranslations>["history"];
 const POINTER_POLL_INTERVAL_MS = 48;
@@ -322,9 +322,8 @@ export function HistoryGroupPreviewWindow({
                     ) : null}
                     {item.kind === "image" ? (
                       <span className={ui.itemThumbnailWrap}>
-                        <ImageThumb
+                        <HistoryThumbnail
                           alt={displayText}
-                          className={ui.itemThumbnail}
                           imagePath={item.imagePath}
                         />
                         <span className={ui.historyPreviewText}>{displayText}</span>

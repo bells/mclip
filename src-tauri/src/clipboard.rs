@@ -1,6 +1,6 @@
 //! 剪贴板读写与监听。
 //! Windows 使用系统剪贴板事件；macOS 轻量轮询 NSPasteboard.changeCount；
-//! 其它平台保留完整轮询，并且每次读取都重新打开剪贴板以降低句柄失效风险。
+//! Linux 通过常驻 broker 轮询，像素未变时跳过缩放与 PNG 编码。
 
 use std::borrow::Cow;
 use std::path::PathBuf;
@@ -37,6 +37,8 @@ const CLIPBOARD_CHANGE_SETTLE_DELAY_MS: u64 = 75;
 const AUTO_PASTE_DELAY_MS: u64 = 120;
 const AUTO_PASTE_AFTER_ACTIVATION_DELAY_MS: u64 = 80;
 const MAX_IMAGE_DIMENSION: u32 = 1200;
+const MAX_IMAGE_FILE_BYTES: u64 = 128 * 1024 * 1024;
+const MAX_IMAGE_PIXELS: u64 = 64 * 1024 * 1024;
 #[cfg(any(target_os = "linux", test))]
 const LINUX_CLIPBOARD_REQUEST_CAPACITY: usize = 16;
 #[cfg(any(target_os = "linux", test))]
@@ -226,7 +228,7 @@ pub(crate) fn capture_baseline(app_handle: &AppHandle) -> CaptureBaseline {
     #[cfg(target_os = "linux")]
     let current = app_handle
         .try_state::<LinuxClipboardBroker>()
-        .and_then(|broker| broker.read_snapshot(types).ok().flatten());
+        .and_then(|broker| broker.read_snapshot(types, None).ok().flatten());
     #[cfg(not(target_os = "linux"))]
     let current = read_clipboard_snapshot(&types);
     current
@@ -252,7 +254,7 @@ fn prime_capture_baseline(app_handle: &AppHandle) {
 fn check_clipboard(
     app_handle: &AppHandle,
     cursor: &mut CaptureCursor,
-    read: impl FnOnce(HistoryTypes) -> Option<CapturedClipboardSnapshot>,
+    read: impl FnOnce(HistoryTypes, Option<&str>) -> Option<CapturedClipboardSnapshot>,
 ) {
     let gate = app_handle.state::<CaptureGate>();
     let Some(ticket) = gate.ticket() else { return };
@@ -264,7 +266,10 @@ fn check_clipboard(
     if token.is_some() {
         thread::sleep(Duration::from_millis(CLIPBOARD_CHANGE_SETTLE_DELAY_MS));
     }
-    let Some(captured) = configured_history_types(app_handle).ok().and_then(read) else {
+    let Some(captured) = configured_history_types(app_handle)
+        .ok()
+        .and_then(|types| read(types, cursor.last_signature()))
+    else {
         return;
     };
     let signature = hash_hex(captured.snapshot.signature.as_bytes());
@@ -668,12 +673,13 @@ struct ClipboardSnapshot {
 #[cfg(not(target_os = "linux"))]
 fn read_clipboard_snapshot(enabled_types: &HistoryTypes) -> Option<ClipboardSnapshot> {
     let mut clipboard = Clipboard::new().ok()?;
-    read_clipboard_snapshot_with(&mut clipboard, enabled_types)
+    read_clipboard_snapshot_with(&mut clipboard, enabled_types, None)
 }
 
 fn read_clipboard_snapshot_with(
     clipboard: &mut Clipboard,
     enabled_types: &HistoryTypes,
+    last_signature: Option<&str>,
 ) -> Option<ClipboardSnapshot> {
     if enabled_types.files {
         if let Ok(file_paths) = read_clipboard_files_with(clipboard) {
@@ -697,8 +703,13 @@ fn read_clipboard_snapshot_with(
     }
 
     if enabled_types.image {
-        if let Ok(item) = read_clipboard_image_with(clipboard) {
-            return clipboard_snapshot_from_candidates(None, Some(item), None);
+        if let Ok(image) = clipboard.get_image() {
+            if let Ok(snapshot) =
+                clipboard_image_snapshot(image, cfg!(target_os = "linux"), last_signature)
+            {
+                // An unchanged image still takes precedence over alternative text.
+                return snapshot;
+            }
         }
     }
 
@@ -752,28 +763,45 @@ fn clipboard_file_list_paths(file_paths: Vec<String>) -> Vec<PathBuf> {
         .collect()
 }
 
-fn read_clipboard_image_with(clipboard: &mut Clipboard) -> Result<NewHistoryItem, String> {
-    let clipboard_image = clipboard.get_image().map_err(|error| error.to_string())?;
-
-    let mut rgba = RgbaImage::from_raw(
-        clipboard_image.width as u32,
-        clipboard_image.height as u32,
-        clipboard_image.bytes.as_ref().to_vec(),
-    )
-    .ok_or_else(|| "failed to create image from raw clipboard pixels".to_string())?;
-
+fn clipboard_image_snapshot(
+    image: ImageData<'_>,
+    compare_pixels: bool,
+    last_signature: Option<&str>,
+) -> Result<Option<ClipboardSnapshot>, String> {
+    let width = u32::try_from(image.width).map_err(|_| "clipboardImageInvalid")?;
+    let height = u32::try_from(image.height).map_err(|_| "clipboardImageInvalid")?;
+    if width == 0
+        || height == 0
+        || (image.bytes.len() as u64) / 4 != u64::from(width) * u64::from(height)
+    {
+        return Err("clipboardImageInvalid".into());
+    }
+    // Linux has no portable clipboard sequence number. Compare the raw shape
+    // and pixels against the last accepted capture, never a failed write.
+    let signature = compare_pixels.then(|| pixel_signature(&image));
+    if signature
+        .as_ref()
+        .is_some_and(|key| last_signature == Some(&hash_hex(key.as_bytes())))
+    {
+        return Ok(None);
+    }
+    let mut rgba = RgbaImage::from_raw(width, height, image.bytes.into_owned())
+        .ok_or("clipboardImageInvalid")?;
     normalize_suspicious_clipboard_alpha(&mut rgba);
+    let item = encode_history_image(rgba)?;
+    Ok(Some(ClipboardSnapshot {
+        signature: signature.unwrap_or_else(|| item.dedupe_key()),
+        item,
+    }))
+}
 
-    let (resized, final_width, final_height) = resize_if_large(rgba, MAX_IMAGE_DIMENSION);
-    let png_bytes = encode_png_rgba(&resized)?;
-    let content_hash = hash_hex(&png_bytes);
-
-    Ok(NewHistoryItem::Image {
-        png_bytes,
-        width: final_width,
-        height: final_height,
-        content_hash,
-    })
+fn pixel_signature(image: &ImageData<'_>) -> String {
+    format!(
+        "rgba:{}x{}:{}",
+        image.width,
+        image.height,
+        hash_hex(&image.bytes)
+    )
 }
 
 fn normalize_suspicious_clipboard_alpha(image: &mut RgbaImage) -> bool {
@@ -814,10 +842,30 @@ fn normalize_suspicious_clipboard_alpha(image: &mut RgbaImage) -> bool {
 }
 
 fn read_image_from_file(path: &str) -> Result<NewHistoryItem, String> {
-    let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
+    use image::ImageDecoder;
 
-    let img = image::load_from_memory(&bytes).map_err(|error| error.to_string())?;
-    let rgba = img.to_rgba8();
+    // File lists can point to folders, pipes or multi-GB non-images. Probe the
+    // header before decoding and keep the file-list fallback on any failure.
+    let metadata = std::fs::metadata(path).map_err(|_| "clipboardFileUnavailable")?;
+    if !metadata.is_file() || metadata.len() > MAX_IMAGE_FILE_BYTES {
+        return Err("clipboardFileUnsupported".into());
+    }
+    let file = std::fs::File::open(path).map_err(|_| "clipboardFileUnavailable")?;
+    let reader = image::ImageReader::new(std::io::BufReader::new(file))
+        .with_guessed_format()
+        .map_err(|_| "clipboardFileUnsupported")?;
+    let decoder = reader
+        .into_decoder()
+        .map_err(|_| "clipboardFileUnsupported")?;
+    let (width, height) = decoder.dimensions();
+    if u64::from(width) * u64::from(height) > MAX_IMAGE_PIXELS {
+        return Err("clipboardImageInvalid".into());
+    }
+    let image = image::DynamicImage::from_decoder(decoder).map_err(|_| "clipboardImageInvalid")?;
+    encode_history_image(image.into_rgba8())
+}
+
+fn encode_history_image(rgba: RgbaImage) -> Result<NewHistoryItem, String> {
     let (resized, final_width, final_height) = resize_if_large(rgba, MAX_IMAGE_DIMENSION);
     let png_bytes = encode_png_rgba(&resized)?;
     let content_hash = hash_hex(&png_bytes);
@@ -839,10 +887,10 @@ fn resize_if_large(img: RgbaImage, max_dim: u32) -> (RgbaImage, u32, u32) {
 
     let (new_w, new_h) = if width > height {
         let ratio = max_dim as f64 / width as f64;
-        (max_dim, (height as f64 * ratio) as u32)
+        (max_dim, ((height as f64 * ratio) as u32).max(1))
     } else {
         let ratio = max_dim as f64 / height as f64;
-        ((width as f64 * ratio) as u32, max_dim)
+        (((width as f64 * ratio) as u32).max(1), max_dim)
     };
 
     let resized = imageops::resize(&img, new_w, new_h, FilterType::Lanczos3);
@@ -966,6 +1014,7 @@ fn normalize_file_url_path(path: String) -> String {
 enum LinuxClipboardRequest {
     ReadSnapshot {
         history_types: HistoryTypes,
+        last_signature: Option<String>,
         response: SyncSender<Result<Option<ClipboardSnapshot>, String>>,
     },
     WriteHistoryItem {
@@ -1003,11 +1052,13 @@ impl LinuxClipboardBroker {
     fn read_snapshot(
         &self,
         history_types: HistoryTypes,
+        last_signature: Option<&str>,
     ) -> Result<Option<ClipboardSnapshot>, String> {
         let (response, receiver) = mpsc::sync_channel(1);
         self.sender
             .try_send(LinuxClipboardRequest::ReadSnapshot {
                 history_types,
+                last_signature: last_signature.map(str::to_owned),
                 response,
             })
             .map_err(|_| "linuxClipboardBrokerBusy".to_string())?;
@@ -1067,9 +1118,14 @@ fn run_linux_clipboard_broker(
         match request {
             LinuxClipboardRequest::ReadSnapshot {
                 history_types,
+                last_signature,
                 response,
             } => {
-                let snapshot = read_clipboard_snapshot_with(&mut clipboard, &history_types);
+                let snapshot = read_clipboard_snapshot_with(
+                    &mut clipboard,
+                    &history_types,
+                    last_signature.as_deref(),
+                );
                 let _ = response.send(Ok(snapshot));
             }
             LinuxClipboardRequest::WriteHistoryItem {
@@ -1120,22 +1176,29 @@ fn spawn_platform_clipboard_watcher(app_handle: AppHandle) {
         prime_capture_baseline(&app_handle);
         let mut cursor = CaptureCursor::default();
         loop {
-            check_clipboard(&app_handle, &mut cursor, |history_types| {
-                #[cfg(target_os = "linux")]
-                {
-                    app_handle
-                        .try_state::<LinuxClipboardBroker>()
-                        .and_then(|broker| {
-                            read_current_clipboard_snapshot_with(&app_handle, || {
-                                broker.read_snapshot(history_types).ok().flatten()
+            check_clipboard(
+                &app_handle,
+                &mut cursor,
+                |history_types, _last_signature| {
+                    #[cfg(target_os = "linux")]
+                    {
+                        app_handle
+                            .try_state::<LinuxClipboardBroker>()
+                            .and_then(|broker| {
+                                read_current_clipboard_snapshot_with(&app_handle, || {
+                                    broker
+                                        .read_snapshot(history_types, _last_signature)
+                                        .ok()
+                                        .flatten()
+                                })
                             })
-                        })
-                }
-                #[cfg(not(target_os = "linux"))]
-                {
-                    read_current_clipboard_snapshot(&app_handle, &history_types)
-                }
-            });
+                    }
+                    #[cfg(not(target_os = "linux"))]
+                    {
+                        read_current_clipboard_snapshot(&app_handle, &history_types)
+                    }
+                },
+            );
             thread::sleep(Duration::from_millis(CLIPBOARD_POLL_INTERVAL_MS));
         }
     });
@@ -1340,7 +1403,7 @@ mod windows_clipboard_watcher {
 
             // window_proc 只负责把系统事件转成 channel 信号；实际读取剪贴板放在消息循环里做。
             while event_receiver.try_recv().is_ok() {
-                check_clipboard(&app_handle, &mut cursor, |types| {
+                check_clipboard(&app_handle, &mut cursor, |types, _| {
                     read_current_clipboard_snapshot(&app_handle, &types)
                 });
             }
@@ -1686,6 +1749,65 @@ mod tests {
         ));
         assert_eq!(LINUX_CLIPBOARD_RESPONSE_TIMEOUT, Duration::from_secs(2));
         assert_eq!(LINUX_CLI_OWNERSHIP_HANDOFF_TIMEOUT, Duration::from_secs(2));
+    }
+
+    #[test]
+    fn polled_pixels_skip_only_an_accepted_image_of_the_same_shape() {
+        let capture = |width, height, value, last| {
+            super::clipboard_image_snapshot(
+                super::ImageData {
+                    width,
+                    height,
+                    bytes: vec![value; 8].into(),
+                },
+                true,
+                last,
+            )
+            .unwrap()
+        };
+        let first = capture(1, 2, 22, None).unwrap();
+        let digest = super::hash_hex(first.signature.as_bytes());
+        assert!(capture(1, 2, 22, Some(&digest)).is_none());
+        assert!(capture(2, 1, 22, Some(&digest)).is_some());
+        assert!(capture(1, 2, 23, Some(&digest)).is_some());
+        assert!(capture(1, 2, 22, None).is_some());
+    }
+
+    #[test]
+    fn thin_images_keep_at_least_one_pixel_after_resizing() {
+        for (width, height, expected) in [(1, 2401, (1, 1200)), (2401, 1, (1200, 1))] {
+            let (image, w, h) = super::resize_if_large(RgbaImage::new(width, height), 1200);
+            assert_eq!(image.dimensions(), expected);
+            assert_eq!((w, h), expected);
+            assert!(super::encode_png_rgba(&image).is_ok());
+        }
+    }
+
+    #[test]
+    fn file_probe_uses_content_and_falls_back_for_non_images_and_oversize_files() {
+        let path = std::env::temp_dir().join(format!("mclip-probe-{}.bin", std::process::id()));
+        let name = path.to_str().unwrap();
+        let png = super::encode_png_rgba(&RgbaImage::new(2, 1)).unwrap();
+        std::fs::write(&path, png).unwrap();
+        assert!(matches!(
+            super::read_image_from_file(name),
+            Ok(NewHistoryItem::Image {
+                width: 2,
+                height: 1,
+                ..
+            })
+        ));
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_len(super::MAX_IMAGE_FILE_BYTES + 1)
+            .unwrap();
+        assert!(super::read_image_from_file(name).is_err());
+        std::fs::write(&path, b"not an image").unwrap();
+        assert!(super::read_image_from_file(name).is_err());
+        std::fs::remove_file(&path).unwrap();
+        assert!(super::read_image_from_file(name).is_err());
     }
 
     #[test]
