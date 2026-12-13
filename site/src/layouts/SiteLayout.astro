@@ -37,7 +37,7 @@ const githubUrl = "https://github.com/bells/mclip";
 const installUrl = `${site}/install.sh`;
 const publisherId = `${site}/#organization`;
 const softwareId = `${site}/#software`;
-const productUrl = `${site}${localizedPath(lang, "/en/")}`;
+const productUrl = `${site}${localizedPath(lang, "/")}`;
 const pageId = `${canonicalUrl}#webpage`;
 
 const metadataCopy: Record<
@@ -177,7 +177,7 @@ const jsonLdGraph = [
     softwareVersion: siteVersion,
     url: productUrl,
     mainEntityOfPage: canonicalUrl,
-    releaseNotes: `${site}${localizedPath(lang, "/en/changelog/")}`,
+    releaseNotes: `${site}${localizedPath(lang, "/changelog/")}`,
     codeRepository: githubUrl,
     description: meta.productDescription,
     image: ogImage,
@@ -234,7 +234,7 @@ const jsonLd = {
     <meta name="theme-color" content="#111816" />
     <meta name="color-scheme" content="dark" />
     <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large" />
-    {/* Baidu and ByteDance site ownership checks: keep them after verification. "/" 307-redirects to "/en/", so the shared layout carries them. */}
+    {/* Baidu and ByteDance site ownership checks: keep them after verification. The shared layout carries them so every localized page passes the homepage fetch. */}
     <meta name="baidu-site-verification" content="codeva-ZeckQcoZ1B" />
     <meta name="bytedance-verification-code" content="RNqa569uZ64S7hUq5JdY" />
     <link rel="canonical" href={canonicalUrl} />

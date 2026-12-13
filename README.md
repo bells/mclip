@@ -196,7 +196,7 @@ XWIN_ARCH=x86_64 cargo xwin check --locked --manifest-path src-tauri/Cargo.toml 
 
 官网位于 `site/`，使用 Astro 生成静态页面。`pnpm run site:dev` 用于本地预览官网，`pnpm run site:build` 会输出到 `site/dist/`。
 
-Vercel 部署时，根路径 `/` 由 `site/vercel.json` 在边缘层重定向到 `/en/`，默认进入英文官网，避免先渲染临时中转页面再跳转。
+Vercel 部署时，根路径 `/` 直接渲染英文官网，不经过跳转；中文和日文继续使用 `/zh/`、`/ja/` 前缀。旧的 `/en/` 和 `/en/changelog/` 由 `site/vercel.json` 在边缘层永久重定向到 `/` 和 `/changelog/`，既有的英文链接不会失效。
 
 ### 发布
 
@@ -231,7 +231,7 @@ MClip 的自有源代码及配套文档采用 [MIT 许可证](LICENSE)。第三�
 
 `MClip` is a tray-first clipboard history app for everyday desktop copying. It is designed to open quickly, stay compact, search local history, and restore previous clipboard items without taking over the screen.
 
-[MClip v1.0.0](https://github.com/bells/mclip/releases/tag/v1.0.0) was released on December 13, 2026. [Website](https://www.mclip.cn/en/) · [Download](https://www.mclip.cn/en/#install). See [PRODUCT.md](PRODUCT.md), [AGENTS.md](AGENTS.md), and the [OpenSpec index](openspec/README.md) for product behavior, development guidance, and release status.
+[MClip v1.0.0](https://github.com/bells/mclip/releases/tag/v1.0.0) was released on December 13, 2026. [Website](https://www.mclip.cn/) · [Download](https://www.mclip.cn/#install). See [PRODUCT.md](PRODUCT.md), [AGENTS.md](AGENTS.md), and the [OpenSpec index](openspec/README.md) for product behavior, development guidance, and release status.
 
 ![MClip v1.0.0 filtering text and previewing sample JSON](site/public/screenshots/mclip-v1.0.0-en.png)
 
@@ -245,7 +245,7 @@ MClip 的自有源代码及配套文档采用 [MIT 许可证](LICENSE)。第三�
 - The app and tray have a new maple icon with existing tray icon choices preserved. On macOS, left-click the menu bar icon to toggle the window and right-click to open the native menu.
 - Use `mclip-cli get --latest --kind text --raw` to read the latest text item in its original form. The installer verifies SHA-256 for prebuilt CLI downloads.
 
-[Full changelog](https://www.mclip.cn/en/changelog/) · [v1.0.0 verification and recovery](openspec/changes/prepare-v1-0-0-release/verification.md)
+[Full changelog](https://www.mclip.cn/changelog/) · [v1.0.0 verification and recovery](openspec/changes/prepare-v1-0-0-release/verification.md)
 
 ### Features
 
@@ -416,7 +416,7 @@ XWIN_ARCH=x86_64 cargo xwin check --locked --manifest-path src-tauri/Cargo.toml 
 
 The product site lives in `site/` and uses Astro to generate static pages. Use `pnpm run site:dev` to preview it locally and `pnpm run site:build` to write `site/dist/`.
 
-On Vercel, the root path `/` is redirected to `/en/` by `site/vercel.json` at the edge layer, making the English site the default and avoiding a temporary redirect page flash.
+On Vercel, the root path `/` renders the English site directly without a redirect. Chinese and Japanese keep the `/zh/` and `/ja/` prefixes. `site/vercel.json` permanently redirects the previous `/en/` and `/en/changelog/` routes to `/` and `/changelog/`, so existing English links keep working.
 
 ### Release
 

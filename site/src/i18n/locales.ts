@@ -25,8 +25,10 @@ function localizedSuffix(path: string) {
   return suffix.startsWith("/") ? suffix : `/${suffix}`;
 }
 
+// English is the default locale and lives at the site root; zh and ja keep a path prefix.
 export function localizedPath(locale: SiteLocale, currentPath: string) {
-  return `/${locale}${localizedSuffix(currentPath)}`;
+  const suffix = localizedSuffix(currentPath);
+  return locale === "en" ? suffix : `/${locale}${suffix}`;
 }
 
 export function localizedPaths(currentPath: string) {

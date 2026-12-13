@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { localizedPath, localizedPaths } from "../src/i18n/locales.ts";
 import { parseSitemapUrls } from "../scripts/indexnow.mjs";
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
 test("Chinese, English, and Japanese homepages expose the core product promise", async () => {
   const zh = await read("src/pages/zh/index.astro");
-  const en = await read("src/pages/en/index.astro");
+  const en = await read("src/pages/index.astro");
   const ja = await read("src/pages/ja/index.astro");
 
   assert.match(zh, /轻量、本地优先/);
@@ -26,9 +27,9 @@ test("Chinese, English, and Japanese homepages expose the core product promise",
 
 test("site describes v1.0.0 and links installers through the public release version", async () => {
   const zh = await read("src/pages/zh/index.astro");
-  const en = await read("src/pages/en/index.astro");
+  const en = await read("src/pages/index.astro");
   const zhChangelog = await read("src/pages/zh/changelog.astro");
-  const enChangelog = await read("src/pages/en/changelog.astro");
+  const enChangelog = await read("src/pages/changelog.astro");
   const ja = await read("src/pages/ja/index.astro");
   const jaChangelog = await read("src/pages/ja/changelog.astro");
   const layout = await read("src/layouts/SiteLayout.astro");
@@ -95,7 +96,7 @@ test("site describes v1.0.0 and links installers through the public release vers
 
 test("site includes trust, installation, and FAQ content", async () => {
   const zh = await read("src/pages/zh/index.astro");
-  const en = await read("src/pages/en/index.astro");
+  const en = await read("src/pages/index.astro");
   const ja = await read("src/pages/ja/index.astro");
 
   assert.match(zh, /只保存在本机/);
@@ -111,9 +112,9 @@ test("site includes trust, installation, and FAQ content", async () => {
 
 test("multilingual privacy copy states masking and source-exclusion limits", async () => {
   const zh = await read("src/pages/zh/index.astro");
-  const en = await read("src/pages/en/index.astro");
+  const en = await read("src/pages/index.astro");
   const zhChangelog = await read("src/pages/zh/changelog.astro");
-  const enChangelog = await read("src/pages/en/changelog.astro");
+  const enChangelog = await read("src/pages/changelog.astro");
   const llms = await read("public/llms.txt");
   const ja = await read("src/pages/ja/index.astro");
   const jaChangelog = await read("src/pages/ja/changelog.astro");
@@ -136,23 +137,39 @@ test("multilingual privacy copy states masking and source-exclusion limits", asy
   assert.match(llms, /pure Wayland source exclusion is currently unavailable/);
 });
 
-test("root path redirects at the Vercel edge instead of rendering a temporary page", async () => {
+test("root path renders the English homepage while legacy /en routes redirect permanently", async () => {
   const config = JSON.parse(await read("vercel.json"));
   const redirects = config.redirects ?? [];
+  const englishHome = await read("src/pages/index.astro");
+  const englishChangelog = await read("src/pages/changelog.astro");
 
-  assert.deepEqual(redirects[0], {
-    source: "/",
-    destination: "/en/",
-    permanent: false,
+  assert.match(englishHome, /lang="en"\s+path="\/"/);
+  assert.match(englishChangelog, /lang="en"\s+path="\/changelog\/"/);
+  assert.deepEqual(redirects, [
+    { source: "/en", destination: "/", permanent: true },
+    { source: "/en/", destination: "/", permanent: true },
+    { source: "/en/changelog", destination: "/changelog/", permanent: true },
+    { source: "/en/changelog/", destination: "/changelog/", permanent: true },
+  ]);
+  await assert.rejects(read("src/pages/en/index.astro"), { code: "ENOENT" });
+});
+
+test("English is the unprefixed default route while zh and ja keep their prefixes", async () => {
+  assert.deepEqual(localizedPaths("/"), { zh: "/zh/", en: "/", ja: "/ja/" });
+  assert.deepEqual(localizedPaths("/changelog/"), {
+    zh: "/zh/changelog/",
+    en: "/changelog/",
+    ja: "/ja/changelog/",
   });
-  await assert.rejects(read("src/pages/index.astro"), { code: "ENOENT" });
+  assert.equal(localizedPath("en", "/zh/changelog/"), "/changelog/");
+  assert.equal(localizedPath("zh", "/"), "/zh/");
 });
 
 test("site describes file history as restorable files, not path-only text", async () => {
   const zh = await read("src/pages/zh/index.astro");
-  const en = await read("src/pages/en/index.astro");
+  const en = await read("src/pages/index.astro");
   const zhChangelog = await read("src/pages/zh/changelog.astro");
-  const enChangelog = await read("src/pages/en/changelog.astro");
+  const enChangelog = await read("src/pages/changelog.astro");
   const ja = await read("src/pages/ja/index.astro");
 
   assert.match(zh, /系统文件列表/);
@@ -171,7 +188,7 @@ test("site describes file history as restorable files, not path-only text", asyn
 test("site introduces AI Agent and mclip-cli workflows", async () => {
   const hero = await read("src/components/Hero.astro");
   const zh = await read("src/pages/zh/index.astro");
-  const en = await read("src/pages/en/index.astro");
+  const en = await read("src/pages/index.astro");
   const llms = await read("public/llms.txt");
   const ja = await read("src/pages/ja/index.astro");
 
@@ -236,7 +253,7 @@ test("shared SEO metadata declares three localized routes and social image", asy
 test("layout exposes structured data for search and AI summaries", async () => {
   const layout = await read("src/layouts/SiteLayout.astro");
   const zh = await read("src/pages/zh/index.astro");
-  const en = await read("src/pages/en/index.astro");
+  const en = await read("src/pages/index.astro");
   const ja = await read("src/pages/ja/index.astro");
 
   assert.match(layout, /application\/ld\+json/);
@@ -250,7 +267,7 @@ test("layout exposes structured data for search and AI summaries", async () => {
   assert.match(layout, /FAQPage/);
   assert.match(layout, /installUrl/);
   assert.match(layout, /AI Agent clipboard context/);
-  assert.match(layout, /releaseNotes: .+localizedPath\(lang, "\/en\/changelog\/"\)/);
+  assert.match(layout, /releaseNotes: .+localizedPath\(lang, "\/changelog\/"\)/);
   assert.match(zh, /faqItems=\{faqItems\}/);
   assert.match(en, /faqItems=\{faqItems\}/);
   assert.match(ja, /faqItems=\{faqItems\}/);
@@ -274,24 +291,27 @@ test("public SEO files expose crawl and sitemap hints", async () => {
   assert.match(robots, /User-agent: Bingbot/);
   assert.match(robots, /User-agent: Baiduspider/);
   assert.match(robots, /Sitemap: https:\/\/www\.mclip\.cn\/sitemap\.xml/);
+  assert.match(sitemap, /<loc>https:\/\/www\.mclip\.cn\/<\/loc>/);
   assert.match(sitemap, /<loc>https:\/\/www\.mclip\.cn\/zh\/<\/loc>/);
-  assert.match(sitemap, /<loc>https:\/\/www\.mclip\.cn\/en\/<\/loc>/);
-  assert.match(sitemap, /<loc>https:\/\/www\.mclip\.cn\/zh\/changelog\/<\/loc>/);
-  assert.match(sitemap, /<loc>https:\/\/www\.mclip\.cn\/en\/changelog\/<\/loc>/);
   assert.match(sitemap, /<loc>https:\/\/www\.mclip\.cn\/ja\/<\/loc>/);
+  assert.match(sitemap, /<loc>https:\/\/www\.mclip\.cn\/changelog\/<\/loc>/);
+  assert.match(sitemap, /<loc>https:\/\/www\.mclip\.cn\/zh\/changelog\/<\/loc>/);
   assert.match(sitemap, /<loc>https:\/\/www\.mclip\.cn\/ja\/changelog\/<\/loc>/);
+  assert.match(sitemap, /hreflang="en" href="https:\/\/www\.mclip\.cn\/"/);
   assert.match(sitemap, /hreflang="ja" href="https:\/\/www\.mclip\.cn\/ja\/"/);
-  assert.match(sitemap, /hreflang="x-default" href="https:\/\/www\.mclip\.cn\/en\/"/);
-  assert.match(sitemap, /hreflang="x-default" href="https:\/\/www\.mclip\.cn\/en\/changelog\/"/);
+  assert.match(sitemap, /hreflang="x-default" href="https:\/\/www\.mclip\.cn\/"/);
+  assert.match(sitemap, /hreflang="x-default" href="https:\/\/www\.mclip\.cn\/changelog\/"/);
+  assert.doesNotMatch(sitemap, /mclip\.cn\/en\//);
 });
 
 test("public AI discovery file describes canonical mclip facts", async () => {
   const llms = await read("public/llms.txt");
 
   assert.match(llms, /# MClip/);
-  assert.match(llms, /Default homepage: https:\/\/www\.mclip\.cn\/en\//);
+  assert.match(llms, /Default homepage: https:\/\/www\.mclip\.cn\/$/m);
+  assert.match(llms, /English homepage: https:\/\/www\.mclip\.cn\/$/m);
+  assert.match(llms, /English changelog: https:\/\/www\.mclip\.cn\/changelog\//);
   assert.match(llms, /https:\/\/www\.mclip\.cn\/zh\//);
-  assert.match(llms, /https:\/\/www\.mclip\.cn\/en\//);
   assert.match(llms, /https:\/\/www\.mclip\.cn\/ja\//);
   assert.match(llms, /https:\/\/github\.com\/bells\/mclip\/releases/);
   assert.match(llms, /local-first clipboard history/);
@@ -352,7 +372,7 @@ test("v1.0.0 uses localized product and social screenshots without playback", as
   assert.match(hero, /href=\{screenshot\}/);
   assert.match(hero, /width="1344" height="976" fetchpriority="high"/);
   for (const lang of ["zh", "en", "ja"]) {
-    const page = await read(`src/pages/${lang}/index.astro`);
+    const page = await read(lang === "en" ? "src/pages/index.astro" : `src/pages/${lang}/index.astro`);
     assert.match(page, /SQLite/);
     assert.match(page, /Shift\+Enter/);
     assert.match(page, /mclip-cli get --latest --kind text --json/);

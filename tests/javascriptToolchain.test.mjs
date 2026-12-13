@@ -168,7 +168,7 @@ test("canonical guidance and localized product copy no longer teach npm", async 
     "src/i18n/en.ts",
     "src/i18n/zhCn.ts",
     "src/i18n/ja.ts",
-    "site/src/pages/en/index.astro",
+    "site/src/pages/index.astro",
     "site/src/pages/zh/index.astro",
     "site/src/pages/ja/index.astro",
   ];

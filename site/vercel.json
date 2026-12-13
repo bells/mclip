@@ -4,9 +4,24 @@
   "outputDirectory": "dist",
   "redirects": [
     {
-      "source": "/",
-      "destination": "/en/",
-      "permanent": false
+      "source": "/en",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/en/",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/en/changelog",
+      "destination": "/changelog/",
+      "permanent": true
+    },
+    {
+      "source": "/en/changelog/",
+      "destination": "/changelog/",
+      "permanent": true
     }
   ]
 }

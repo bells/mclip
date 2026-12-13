@@ -1,12 +1,12 @@
 ---
-import AgentCliSection from "../../components/AgentCliSection.astro";
-import Faq from "../../components/Faq.astro";
-import FeatureGrid from "../../components/FeatureGrid.astro";
-import Hero from "../../components/Hero.astro";
-import InstallGuide from "../../components/InstallGuide.astro";
-import SiteFooter from "../../components/SiteFooter.astro";
-import SiteLayout from "../../layouts/SiteLayout.astro";
-import { desktopDownloads, isSiteVersionPublished, macAppBundle, publicReleaseVersion, siteVersion } from "../../releases";
+import AgentCliSection from "../components/AgentCliSection.astro";
+import Faq from "../components/Faq.astro";
+import FeatureGrid from "../components/FeatureGrid.astro";
+import Hero from "../components/Hero.astro";
+import InstallGuide from "../components/InstallGuide.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import SiteLayout from "../layouts/SiteLayout.astro";
+import { desktopDownloads, isSiteVersionPublished, macAppBundle, publicReleaseVersion, siteVersion } from "../releases";
 
 const features = [
   {
@@ -103,7 +103,7 @@ const faqItems = [
 
 <SiteLayout
   lang="en"
-  path="/en/"
+  path="/"
   title="MClip - Lightweight, local-first clipboard history"
   description="MClip is a local-first clipboard history app for macOS, Windows, and Linux x86_64 (preview), with text, image, and file history, independent previews, tray shortcuts, and an AI Agent CLI with Agent Mode."
   faqItems={faqItems}

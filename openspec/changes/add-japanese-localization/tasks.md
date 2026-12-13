@@ -25,7 +25,7 @@
 
 - [x] 4.1 Add a closed `zh`/`en`/`ja` site-locale descriptor and route helpers covering path segment, visible label, HTML/BCP 47 language, Open Graph locale, and equivalent-page alternate URLs.
 - [x] 4.2 Add a shared accessible three-language navigation control, use it on homepages and changelogs, preserve the current page kind when switching, and make the control fit narrow viewports without overflowing primary navigation.
-- [x] 4.3 Refactor `SiteLayout`, Hero, and footer away from binary locale ternaries to the shared locale model while preserving the existing Chinese and English content and routes.
+- [x] 4.3 Refactor `SiteLayout`, Hero, and footer away from binary locale ternaries to the shared locale model while preserving the existing Chinese and English content and the Chinese routes.
 - [x] 4.4 Generate canonical and `hreflang` metadata for `zh-CN`, `en`, and `ja`, keep equivalent English routes as `x-default`, emit current plus alternate Open Graph locales, and make JSON-LD language fields exhaustive and localized.
 
 ## 5. Japanese Website Content And Public Facts
@@ -39,13 +39,20 @@
 
 - [x] 6.1 Expand website content tests to load all six home/changelog pages and assert Japanese core product, file-restore, installation, privacy, signing, platform, version, and in-development-versus-released facts.
 - [x] 6.2 Add tests for three-way home/changelog navigation, active-language accessibility, narrow-layout CSS contracts, canonical/equivalent alternates, `x-default`, Open Graph locale lists, JSON-LD languages, and `llms.txt` Japanese declarations.
-- [x] 6.3 Keep the existing temporary `/` to `/en/` redirect test unchanged and verify the production Astro build emits `/ja/`, `/ja/changelog/`, and sitemap entries for all localized routes.
+- [x] 6.3 Cover the website root route with a regression test (originally keeping the temporary `/` to `/en/` redirect test unchanged; replaced by task 8.2) and verify the production Astro build emits `/ja/`, `/ja/changelog/`, and sitemap entries for all localized routes.
 - [x] 6.4 Audit public Japanese copy against a consistent terminology glossary and verify that it never claims localized CLI output, encryption at rest, guaranteed source exclusion, notarization, Windows signing, or unsupported runtime evidence.
 
 ## 7. Validation And Runtime Evidence
 
 - [x] 7.1 Run formatting and static gates: `cargo fmt --manifest-path src-tauri/Cargo.toml`, `npm run check`, `node --test tests/*.test.mjs`, and `git diff --check`; resolve every language-contract or catalog-parity failure.
-- [x] 7.2 Run website gates with `npm run site:test` and `npm run site:build`, inspect the generated Japanese pages/metadata, and verify the root redirect remains `/en/`.
+- [x] 7.2 Run website gates with `npm run site:test` and `npm run site:build`, inspect the generated Japanese pages/metadata, and verify the production routing contract (originally that the root redirect remained `/en/`; replaced by task 8.2).
 - [ ] 7.3 Run `cargo check --manifest-path src-tauri/Cargo.toml --target x86_64-pc-windows-msvc` and use `windows-2022` CI for compile/test confidence without presenting either as Windows Japanese UI runtime proof.
 - [ ] 7.4 On macOS, select Japanese and smoke main, preview, preview-detail, image-viewer, About, quick-action, Preferences, and shared modals for immediate propagation, untranslated application copy, clipping/overflow, keyboard/focus behavior, and exact copy semantics; record macOS-only results and any remaining Windows device gap.
 - [x] 7.5 Run `openspec validate add-japanese-localization --type change --strict`, reconcile the implemented behavior with both localization specs, and prepare a release note that states the new Japanese application/site support and the unchanged English-first CLI boundary.
+
+## 8. Root English Route Follow-Up (2026-12-13)
+
+- [x] 8.1 Build the English homepage at `/` and the English changelog at `/changelog/` without a root redirect, permanently redirect `/en`, `/en/`, `/en/changelog`, and `/en/changelog/` at the Vercel edge, and align canonical URLs, `hreflang`, `x-default`, JSON-LD, the sitemap, `llms.txt`, and README route facts.
+- [x] 8.2 Replace the root-redirect test with root-route, legacy-redirect, and route-helper tests, then re-run `pnpm run site:test`, `pnpm run site:build`, `node --test tests/*.test.mjs`, `git diff --check`, and `openspec validate --all --strict --no-interactive`.
+- [ ] 8.3 Confirm on the production deployment that `/` returns the English homepage with HTTP 200 and that `/en/` and `/en/changelog/` return permanent redirects.
+- [ ] 8.4 Re-run Baidu and Toutiao site-ownership verification against the root homepage and record whether the earlier "cannot connect to your server" and "site access failed" results are resolved.

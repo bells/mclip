@@ -24,13 +24,13 @@ Every localized homepage and changelog SHALL expose a shared language control fo
 #### Scenario: Switch language from a homepage
 - **GIVEN** the user is on any localized homepage
 - **WHEN** the user chooses Chinese, English, or Japanese
-- **THEN** navigation targets `/zh/`, `/en/`, or `/ja/` respectively
+- **THEN** navigation targets `/zh/`, `/`, or `/ja/` respectively
 - **AND** the active language is identified accessibly without hiding the other two choices.
 
 #### Scenario: Switch language from a changelog
 - **GIVEN** the user is on any localized changelog
 - **WHEN** the user chooses another language
-- **THEN** navigation targets the corresponding `/<locale>/changelog/` page
+- **THEN** navigation targets the corresponding `/zh/changelog/`, `/changelog/`, or `/ja/changelog/` page
 - **AND** it does not send the user back to that locale's homepage.
 
 #### Scenario: Use navigation on a narrow viewport
@@ -62,17 +62,22 @@ Each localized website page SHALL publish self-consistent canonical, language-al
 - **AND** Japanese descriptions and image/video accessible text are used on Japanese pages.
 
 ### Requirement: Stable default routing
-Adding Japanese SHALL preserve English as the stable default route rather than introducing implicit browser-language negotiation.
+English SHALL remain the stable default route, served directly at the site root rather than through implicit browser-language negotiation or a homepage redirect.
 
 #### Scenario: Open the root URL
-- **WHEN** a user requests `/`
-- **THEN** the edge returns the existing temporary redirect to `/en/`
+- **WHEN** a user, crawler, or search-engine ownership verifier requests `/`
+- **THEN** the edge returns the English homepage with HTTP 200 and no redirect
 - **AND** no client-side temporary homepage or locale-detection script is required.
+
+#### Scenario: Request a previous English route
+- **WHEN** a client requests `/en/` or `/en/changelog/`
+- **THEN** the edge returns a permanent redirect to `/` or `/changelog/`
+- **AND** Chinese and Japanese pages keep their `/zh/` and `/ja/` prefixes.
 
 #### Scenario: Resolve x-default
 - **WHEN** a crawler follows the `x-default` alternate for a home or changelog page
-- **THEN** it reaches the equivalent English route
-- **AND** the Japanese addition does not change established English canonical URLs.
+- **THEN** it reaches the English route at `/` or `/changelog/`
+- **AND** adding Japanese does not move the default language or `x-default` away from English.
 
 ### Requirement: Public language facts and content parity
 Public machine-readable facts and website regression checks SHALL identify Japanese support and SHALL keep material product claims aligned across all three localized pages.
@@ -87,7 +92,7 @@ Public machine-readable facts and website regression checks SHALL identify Japan
 - **WHEN** website content tests run
 - **THEN** they load all six localized home/changelog files
 - **AND** verify the current version, macOS and Windows support, installation safety, privacy/masking boundaries, signing limitations, and file-history semantics in each language
-- **AND** verify three-way navigation, canonical URLs, alternates, Open Graph locale data, JSON-LD languages, static-route output, and the unchanged root redirect.
+- **AND** verify three-way navigation, canonical URLs, alternates, Open Graph locale data, JSON-LD languages, static-route output, the root English route, and the permanent legacy `/en/` redirects.
 
 #### Scenario: Keep CLI localization out of scope
 - **GIVEN** Japanese language support is advertised

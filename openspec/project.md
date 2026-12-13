@@ -22,7 +22,7 @@ return to their current work with minimal interruption.
 - Desktop shell: Tauri 2.
 - Backend: Rust 2021.
 - CLI: Rust binary `mclip-cli` in the same Cargo package.
-- Website: Astro 6 static site under `site/`, with `/zh/`, `/en/`, and `/ja/` routes.
+- Website: Astro 6 static site under `site/`. English is the default locale at the root (`/`, `/changelog/`); Chinese and Japanese use `/zh/` and `/ja/` prefixed routes.
 - CI and release: GitHub Actions, `tauri-apps/tauri-action`, Node `>=24 <25`, pnpm 10.33.0, Rust stable.
 - Root `pnpm-lock.yaml` is shared by the workspace; do not create npm or site-only lockfiles.
 - Core frontend dependencies: `@tauri-apps/api`, `@tauri-apps/plugin-positioner`,

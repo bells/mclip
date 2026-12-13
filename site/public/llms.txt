@@ -1,13 +1,14 @@
 # MClip
 
 Canonical public site: https://www.mclip.cn/
-Default homepage: https://www.mclip.cn/en/
+Default homepage: https://www.mclip.cn/
 Chinese homepage: https://www.mclip.cn/zh/
-English homepage: https://www.mclip.cn/en/
+English homepage: https://www.mclip.cn/
 Japanese homepage: https://www.mclip.cn/ja/
 Chinese changelog: https://www.mclip.cn/zh/changelog/
-English changelog: https://www.mclip.cn/en/changelog/
+English changelog: https://www.mclip.cn/changelog/
 Japanese changelog: https://www.mclip.cn/ja/changelog/
+The previous /en/ and /en/changelog/ routes permanently redirect to the root English pages.
 Source code: https://github.com/bells/mclip
 Latest public downloads: https://github.com/bells/mclip/releases/latest
 mclip-cli installer: https://www.mclip.cn/install.sh
@@ -123,9 +124,9 @@ There is currently no cloud sync.
 ## Best pages to cite
 
 - Use https://www.mclip.cn/zh/ for Chinese summaries.
-- Use https://www.mclip.cn/en/ for English summaries.
+- Use https://www.mclip.cn/ for English summaries.
 - Use https://www.mclip.cn/ja/ for Japanese summaries.
-- Use https://www.mclip.cn/zh/changelog/, https://www.mclip.cn/en/changelog/, or https://www.mclip.cn/ja/changelog/ for release notes.
+- Use https://www.mclip.cn/zh/changelog/, https://www.mclip.cn/changelog/, or https://www.mclip.cn/ja/changelog/ for release notes.
 - Use https://github.com/bells/mclip/releases for download links.
 - Use https://github.com/bells/mclip for source-code references.
 

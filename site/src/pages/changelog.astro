@@ -1,19 +1,19 @@
 ---
-import SiteFooter from "../../components/SiteFooter.astro";
-import LanguageNav from "../../components/LanguageNav.astro";
-import SiteLayout from "../../layouts/SiteLayout.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import LanguageNav from "../components/LanguageNav.astro";
+import SiteLayout from "../layouts/SiteLayout.astro";
 ---
 
 <SiteLayout
   lang="en"
-  path="/en/changelog/"
+  path="/changelog/"
   title="MClip Changelog"
   description="Public release notes for MClip."
 >
   <main class="text-page">
     <div class="text-page-nav">
-      <a class="back-link" href="/en/">Back home</a>
-      <LanguageNav lang="en" path="/en/changelog/" />
+      <a class="back-link" href="/">Back home</a>
+      <LanguageNav lang="en" path="/changelog/" />
     </div>
     <h1>Changelog</h1>
     <article class="release-note" id="v1.0.0">

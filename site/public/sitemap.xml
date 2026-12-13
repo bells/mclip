@@ -4,51 +4,51 @@
   xmlns:xhtml="http://www.w3.org/1999/xhtml"
 >
   <url>
-    <loc>https://www.mclip.cn/zh/</loc>
+    <loc>https://www.mclip.cn/</loc>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://www.mclip.cn/zh/" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://www.mclip.cn/en/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.mclip.cn/" />
     <xhtml:link rel="alternate" hreflang="ja" href="https://www.mclip.cn/ja/" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.mclip.cn/en/" />
-    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.mclip.cn/" />
+    <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://www.mclip.cn/en/</loc>
+    <loc>https://www.mclip.cn/zh/</loc>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://www.mclip.cn/zh/" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://www.mclip.cn/en/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.mclip.cn/" />
     <xhtml:link rel="alternate" hreflang="ja" href="https://www.mclip.cn/ja/" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.mclip.cn/en/" />
-    <priority>1.0</priority>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.mclip.cn/" />
+    <priority>0.9</priority>
   </url>
   <url>
     <loc>https://www.mclip.cn/ja/</loc>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://www.mclip.cn/zh/" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://www.mclip.cn/en/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.mclip.cn/" />
     <xhtml:link rel="alternate" hreflang="ja" href="https://www.mclip.cn/ja/" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.mclip.cn/en/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.mclip.cn/" />
     <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://www.mclip.cn/changelog/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://www.mclip.cn/zh/changelog/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.mclip.cn/changelog/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://www.mclip.cn/ja/changelog/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.mclip.cn/changelog/" />
+    <priority>0.4</priority>
   </url>
   <url>
     <loc>https://www.mclip.cn/zh/changelog/</loc>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://www.mclip.cn/zh/changelog/" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://www.mclip.cn/en/changelog/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.mclip.cn/changelog/" />
     <xhtml:link rel="alternate" hreflang="ja" href="https://www.mclip.cn/ja/changelog/" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.mclip.cn/en/changelog/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.mclip.cn/changelog/" />
     <priority>0.3</priority>
-  </url>
-  <url>
-    <loc>https://www.mclip.cn/en/changelog/</loc>
-    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://www.mclip.cn/zh/changelog/" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://www.mclip.cn/en/changelog/" />
-    <xhtml:link rel="alternate" hreflang="ja" href="https://www.mclip.cn/ja/changelog/" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.mclip.cn/en/changelog/" />
-    <priority>0.4</priority>
   </url>
   <url>
     <loc>https://www.mclip.cn/ja/changelog/</loc>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://www.mclip.cn/zh/changelog/" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://www.mclip.cn/en/changelog/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.mclip.cn/changelog/" />
     <xhtml:link rel="alternate" hreflang="ja" href="https://www.mclip.cn/ja/changelog/" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.mclip.cn/en/changelog/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.mclip.cn/changelog/" />
     <priority>0.3</priority>
   </url>
 </urlset>

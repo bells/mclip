@@ -75,7 +75,7 @@ const copy: Record<
 };
 const t = copy[lang];
 const screenshot = productScreenshot(lang);
-const homePath = localizedPath(lang, "/en/");
+const homePath = localizedPath(lang, "/");
 ---
 
 <header class="site-hero">
@@ -95,7 +95,7 @@ const homePath = localizedPath(lang, "/en/");
 
   <div class="hero-shell">
     <div class="hero-content">
-      <a class="hero-release" href={localizedPath(lang, "/en/changelog/")}>
+      <a class="hero-release" href={localizedPath(lang, "/changelog/")}>
         MClip v{publicReleaseVersion} <span aria-hidden="true">→</span>
       </a>
       <h1><span>{title}</span>{" "}<span>{titleAccent}</span></h1>

@@ -83,9 +83,10 @@ CLI 是 AI Agent/终端入口。`pnpm run cli -- ...` 会运行 `mclip-cli`，�
 ```text
 install.sh                             mclip-cli 的 curl | sh 安装脚本，默认安装到用户目录
 site/public/install.sh                 Vercel 官网公开的安装脚本副本，必须和根目录 install.sh 保持一致
-site/vercel.json                       官网 Vercel 配置，根路径 / 直接 307 跳转到 /en/
-site/src/pages/{zh,en,ja}/index.astro     中英日官网首页
-site/src/pages/{zh,en,ja}/changelog.astro 中英日版本更新日志
+site/vercel.json                       官网 Vercel 配置，根路径直接渲染英文，旧 /en/* 永久跳转到根路径
+site/src/pages/{index,changelog}.astro 英文官网首页与更新日志，默认语言无路径前缀
+site/src/pages/{zh,ja}/index.astro      中文、日文官网首页
+site/src/pages/{zh,ja}/changelog.astro  中文、日文版本更新日志
 site/src/i18n/locales.ts                官网语言路由与 locale 元数据
 site/public/llms.txt                   AI/搜索可读取的公开产品事实
 site/public/screenshots/              v1.0.0 三语首屏截图和分享卡片，路径由 productScreenshot 生成

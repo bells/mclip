@@ -51,7 +51,7 @@ The following is a dated snapshot. Refresh it from the CLI and source task lists
 | [optimize-history-preview-layout](changes/optimize-history-preview-layout/tasks.md) | 21/21 | 清单完成，尚未归档 |
 | [add-main-brand-visibility-setting](changes/add-main-brand-visibility-setting/tasks.md) | 17/17 | 清单完成，尚未归档 |
 | [refine-menu-bar-notebook-m-icon](changes/refine-menu-bar-notebook-m-icon/tasks.md) | 8/10 | macOS/Windows 菜单栏与托盘原生视觉验证 |
-| [add-japanese-localization](changes/add-japanese-localization/tasks.md) | 29/31 | change 对应的 Windows 检查与七窗口日语原生验收 |
+| [add-japanese-localization](changes/add-japanese-localization/tasks.md) | 31/35 | change 对应的 Windows 检查与七窗口日语原生验收；根路径英文路由的生产确认与百度/头条重新验证（任务 8.3、8.4） |
 | [add-linux-desktop-support](changes/add-linux-desktop-support/tasks.md) | 28/34 | signature-first polling 尚未完成；原生会话、打包安装、CLI ownership 及公开声明验收 |
 | [optimize-preferences-settings-center](changes/optimize-preferences-settings-center/tasks.md) | 36/38 | macOS/Windows 完整设置中心 smoke |
 | [add-text-quick-actions-and-pipelines](changes/add-text-quick-actions-and-pipelines/tasks.md) | 28/29 | macOS 原生操作与管道 smoke，保留其它平台边界 |
