@@ -3,11 +3,18 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Toaster, toast } from "sonner";
 
 import { getTranslations } from "../i18n";
-import { listenToPinFailureNotice, listenToSettingsUpdated } from "../services/ipc/events";
+import {
+  listenToHistoryFailure,
+  listenToMainWindowShown,
+  listenToPinFailureNotice,
+  listenToSettingsUpdated,
+  type HistoryFailure,
+} from "../services/ipc/events";
+import { createListenerScope } from "../services/ipc/listenerScope";
 import type { AppLanguage } from "../types";
 import { getPinFailureNotice } from "../utils/pinHistory";
 
-const TOAST_ID = "pin-failure";
+const TOAST_ID = "history-failure";
 
 export function PinToastHost({ language }: { language: AppLanguage }) {
   const [currentLanguage, setLanguage] = useState(language);
@@ -15,31 +22,40 @@ export function PinToastHost({ language }: { language: AppLanguage }) {
   languageRef.current = currentLanguage;
   useEffect(() => setLanguage(language), [language]);
   useEffect(() => {
-    let active = true;
-    const cleanups: (() => void)[] = [];
-    const register = (subscription: Promise<() => void>) => {
-      void subscription.then((unsubscribe) => {
-        if (active) cleanups.push(unsubscribe);
-        else unsubscribe();
-      }).catch(() => {});
+    const scope = createListenerScope();
+    const current = getCurrentWindow();
+    let pending: HistoryFailure | null = null;
+    const show = (message: string) => {
+      toast(message, { id: TOAST_ID, duration: 6000, dismissible: false });
     };
-    register(listenToSettingsUpdated((settings) => {
-      if (active) setLanguage(settings.language);
-    }));
-    register(listenToPinFailureNotice((payload) => {
-      void getCurrentWindow().isVisible().then((visible) => {
-        if (!active || !visible) return;
+    const flush = () => {
+      if (!scope.isActive() || !pending) return;
+      show(getTranslations(languageRef.current).history[pending]);
+      pending = null;
+    };
+    scope.subscribe(listenToSettingsUpdated, (settings) => setLanguage(settings.language));
+    if (current.label === "main") {
+      // Paste is dispatched after hiding main. Keep the failure until the user returns.
+      scope.subscribe(listenToMainWindowShown, flush);
+    }
+    scope.subscribe(listenToHistoryFailure, (code) => {
+      pending = code;
+      void current.isVisible().then((visible) => {
+        if (visible) flush();
+      }).catch(flush);
+    });
+    scope.subscribe(listenToPinFailureNotice, (payload) => {
+      void current.isVisible().then((visible) => {
+        if (!scope.isActive() || !visible) return;
         const notice = getPinFailureNotice(payload);
         const t = getTranslations(languageRef.current).history;
-        const message = notice.code === "pinnedHistoryLimitReached"
+        show(notice.code === "pinnedHistoryLimitReached"
           ? `${t.pinLimitTitle} (${notice.current}/${notice.max}) · ${notice.max < 20 ? t.pinLimitAdvice : t.pinLimitUnpinAdvice}`
-          : t.pinMutationFailed;
-        toast(message, { id: TOAST_ID, duration: 6000, dismissible: false });
-      }).catch(() => {});
-    }));
+          : t.pinMutationFailed);
+      }).catch(() => console.error("pinNoticeVisibilityFailed"));
+    });
     return () => {
-      active = false;
-      cleanups.forEach((cleanup) => cleanup());
+      scope.dispose();
       toast.dismiss(TOAST_ID);
     };
   }, []);

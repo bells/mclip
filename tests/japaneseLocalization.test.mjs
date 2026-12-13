@@ -59,13 +59,16 @@ test("Japanese stays symmetric across settings, Preferences, and translation mod
 });
 
 test("language remains presentation-only for canonical clipboard actions", async () => {
-  const [actions, commands, quickActions] = await Promise.all([
+  const [actions, restore, commands, quickActions] = await Promise.all([
     readFile("src/hooks/useClipboardActions.ts", "utf8"),
+    readFile("src/services/restoreHistoryItem.ts", "utf8"),
     readFile("src/services/ipc/commands.ts", "utf8"),
     readFile("src/services/quickActions.ts", "utf8"),
   ]);
 
-  assert.match(actions, /await copyHistoryItem\(id\)/);
+  assert.match(actions, /restoreHistoryItem\(\{\s*id,/);
+  assert.match(restore, /await copyHistoryItem\(options\.id\)/);
+  assert.doesNotMatch(restore, /language/);
   assert.match(
     commands,
     /copyHistoryItem\(id: string\)[\s\S]*invoke(?:<void>)?\("copy_history_item", \{ id \}\)/,

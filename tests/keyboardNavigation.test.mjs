@@ -33,6 +33,7 @@ const {
   getMainPointerActivatedTargetId,
   getNextGroupPreviewItemIndex,
   getNextMainKeyboardNavigationTarget,
+  isCompositionKey,
   hasMainPointerMoved,
   MAIN_SEARCH_TARGET_ID,
   reconcileMainKeyboardNavigationTargetId,
@@ -452,4 +453,10 @@ test("delete key targets only the active main history item", () => {
     }),
     null,
   );
+});
+
+test("IME keys are reserved during composition and on WebKit confirmation", () => {
+  assert.equal(isCompositionKey({ isComposing: true, keyCode: 13 }), true);
+  assert.equal(isCompositionKey({ isComposing: false, keyCode: 229 }), true);
+  assert.equal(isCompositionKey({ isComposing: false, keyCode: 13 }), false);
 });

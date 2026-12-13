@@ -3,12 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 
 import { GROUP_PREVIEW_DETAIL_WINDOW_WIDTH } from "../constants";
+import { reportHistoryFailure } from "../services/ipc/events";
+import { restoreHistoryItem } from "../services/restoreHistoryItem";
 import { usePinHistory } from "../hooks/usePinHistory";
 import { useApplyAppTheme } from "../hooks/useApplyAppTheme";
 import { useHistoryPreviewConnector } from "../hooks/useHistoryPreviewConnector";
 import { getTranslations } from "../i18n";
 import {
-  copyHistoryItem,
   deleteHistoryItem,
   hideHistoryPreviewDetailWindow,
   hideHistoryPreviewWindow,
@@ -22,7 +23,6 @@ import {
   notifyHistoryPreviewPlacementUpdated,
   notifyHistoryPreviewSelectionCancelled,
   notifyHistoryPreviewSelectionStarted,
-  pasteClipboard,
   openImageViewer,
   requestHistoryPreviewClose,
   getHistoryDetail,
@@ -318,7 +318,7 @@ export function HistoryPreviewWindow() {
             activeItemId &&
             currentPreview.items.some((item) => item.id === activeItemId)
           ) {
-            void selectPreviewItem(activeItemId);
+            void selectPreviewItem(activeItemId, payload.copyOnly);
           }
           break;
         }
@@ -339,33 +339,27 @@ export function HistoryPreviewWindow() {
     };
   }, []);
 
-  const selectPreviewItem = async (id: string) => {
-    try {
-      const shouldAutoPaste = shouldAutoPasteAfterHistoryPreviewSelection(
-        previewRef.current,
-      );
-
-      await notifyHistoryPreviewSelectionStarted();
-      await hideHistoryPreviewWindow();
-      await copyHistoryItem(id);
-      await hideMainWindow();
-
-      if (shouldAutoPaste) {
-        await pasteClipboard();
-      }
-    } catch (error) {
-      void notifyHistoryPreviewSelectionCancelled().catch((notifyError) => {
-        console.error("恢复历史预览选择状态失败:", notifyError);
-      });
-      console.error("复制历史分组记录失败:", error);
-    }
-  };
+  const selectPreviewItem = (id: string, copyOnly: boolean) =>
+    restoreHistoryItem({
+      id,
+      autoPaste: shouldAutoPasteAfterHistoryPreviewSelection(previewRef.current, copyOnly),
+      dismissPreview: async () => {
+        await notifyHistoryPreviewSelectionStarted();
+        await hideHistoryPreviewWindow();
+      },
+      hideMain: hideMainWindow,
+      cancelDismissal: () => {
+        void notifyHistoryPreviewSelectionCancelled().catch(() => {
+          console.error("previewSelectionCancellationFailed");
+        });
+      },
+    });
 
   const deletePreviewItem = async (id: string) => {
     try {
       await deleteHistoryItem(id);
-    } catch (error) {
-      console.error("删除历史分组记录失败:", error);
+    } catch {
+      reportHistoryFailure("deleteFailed");
     }
   };
 
@@ -535,9 +529,7 @@ export function HistoryPreviewWindow() {
       onRequestClose={() => {
         void requestHistoryPreviewClose();
       }}
-      onSelectItem={(id) => {
-        void selectPreviewItem(id);
-      }}
+      onSelectItem={selectPreviewItem}
     />
   );
 }

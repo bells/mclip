@@ -64,6 +64,11 @@ const FOOTER_ACTIONS: FooterKeyboardAction[] = [
 
 export const MAIN_SEARCH_TARGET_ID = "search";
 
+export function isCompositionKey(event: Pick<KeyboardEvent, "isComposing" | "keyCode">) {
+  // WebKit can end composition just before dispatching the final keydown.
+  return event.isComposing || event.keyCode === 229;
+}
+
 export function serializeMainKeyboardNavigationTarget(
   target: MainKeyboardNavigationTarget,
 ): string {

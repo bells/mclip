@@ -22,6 +22,7 @@ Use CodeGraph for source structure and call paths when available. Read configura
 | 里程碑 | OpenSpec 记录 |
 | --- | --- |
 | M0／M1 基准与可靠性 | [任务](changes/make-history-writes-reliable/tasks.md) · [验证](changes/make-history-writes-reliable/verification.md) |
+| 搜索与复制交互 | [任务](changes/refine-v1-clipboard-interactions/tasks.md) · [验证](changes/refine-v1-clipboard-interactions/verification.md) |
 | M2 长历史 | [任务](changes/add-long-history-search/tasks.md) · [验证](changes/add-long-history-search/verification.md) |
 | M3 托盘暂停 | [任务](changes/add-capture-pause/tasks.md) · [验证](changes/add-capture-pause/verification.md) |
 | M4 CLI | [任务](changes/stabilize-agent-cli-workflows/tasks.md) · [验证](changes/stabilize-agent-cli-workflows/verification.md) |

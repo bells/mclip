@@ -34,7 +34,7 @@ type HistoryGroupPreviewWindowProps = {
   onPointerNavigation: () => void;
   onPointerInside: () => void;
   onRequestClose: () => void;
-  onSelectItem: (id: string) => void;
+  onSelectItem: (id: string, copyOnly: boolean) => void;
 };
 
 function getLocalDisplayPosition(itemIndex: number) {
@@ -310,9 +310,7 @@ export function HistoryGroupPreviewWindow({
                     onPointerMove={() => {
                       activateItem(item.id);
                     }}
-                    onClick={() => {
-                      onSelectItem(item.id);
-                    }}
+                    onClick={(event) => onSelectItem(item.id, event.shiftKey)}
                     type="button"
                   >
                     {preview.showHistoryItemNumbers ? (

@@ -34,7 +34,9 @@
 - 历史分组使用独立透明 preview 窗口，不会撑宽主窗口。
 - 支持单条历史详情、分组 hover 详情、独立大图查看器、图片缩略图、颜色代码 swatch、常用表情放大展示和文件详情。
 - 文件列表会对过长文件名做中间省略并保留扩展名；文件详情会显示完整绝对路径和完整文件名。
-- 支持搜索、方向键选择、回车复制、`Esc` 收起窗口；搜索、键盘和鼠标导航使用统一激活目标。
+- 支持搜索、方向键选择、回车复制、`Esc` 收起窗口；搜索、键盘和鼠标导航使用统一激活目标。中日文输入法选词时，按键交给输入法处理。
+- 点击搜索框左侧的放大镜，按类型筛选或切换「仅看置顶」。可叠加关键词，如 `type:files is:pinned 合同`。点击右侧 × 清除搜索和筛选，保留历史记录。
+- 启用自动粘贴后，在主列表或分组按住 Shift 单击，或按 `Shift+Enter`，本次只复制。复制、删除、清除失败时会显示提示。若系统拒绝自动粘贴，下次打开主窗口会提示手动粘贴。
 - 支持偏好设置：登录时启动、界面语言、外观主题、菜单栏图标样式、自动粘贴、最大历史条数、主界面/历史分组展示条数、复制项序号显示、主界面 Logo 显示和保存类型。
 - 在「偏好设置 → 行为」手动检查更新，或开启默认关闭的每日自动检查。发现新版本时可以打开 GitHub Releases 下载页。
 - 支持中文、英文和日文界面，语言可选择跟随系统；`zh` locale 显示中文，`ja` locale 显示日文，其它未支持语言显示英文。`mclip-cli` 的命令名、帮助和输出仍以英文为准。
@@ -252,7 +254,9 @@ This README describes `v1.0.0`. Get the installer for your platform from the [la
 - Uses a separate transparent preview window for grouped history, so the main window stays compact.
 - Supports item details, grouped hover details, a dedicated image viewer, image thumbnails, color-code swatches, common emoji display, and file details.
 - Long file names are middle-ellipsized in lists to preserve extensions, while file details show the full absolute path and full file name.
-- Supports search, arrow-key selection, Enter-to-copy, and Escape-to-hide, with one active target shared by search, keyboard, and pointer navigation.
+- Supports search, arrow-key selection, Enter-to-copy, and Escape-to-hide, with one active target shared by search, keyboard, and pointer navigation. During IME composition, candidate selection keys stay with the input method.
+- Click the magnifier to filter by type or toggle Pinned only. Combine filters with keywords, for example `type:files is:pinned contract`. Click × to clear the search and filters without deleting history.
+- With Auto Paste enabled, Shift-click or press `Shift+Enter` in either list to copy just this once without pasting. Copy, delete, and clear failures show a message. If the system rejects auto-paste while the window is hidden, a reminder to paste manually appears when you reopen it.
 - Preferences include launch at login, display language, appearance theme, menu bar icon style, auto paste, maximum history count, main/group display counts, row number visibility, main-window logo visibility, and enabled content types.
 - **Preferences → Behavior** offers manual update checks and optional daily background checks. Automatic checks are off by default. When a new version is found, you can open the GitHub Releases download page.
 - Supports Chinese, English, and Japanese UI. Follow System resolves `zh` locales to Chinese, `ja` locales to Japanese, and unsupported locales to English. `mclip-cli` command names, help, and output remain English-first.

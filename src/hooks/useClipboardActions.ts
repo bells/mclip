@@ -3,13 +3,13 @@ import type { Dispatch, SetStateAction } from "react";
 import {
   clearHistory as clearHistoryCommand,
   clearHistoryKeepPinned,
-  copyHistoryItem,
   deleteHistoryItem as deleteHistoryItemCommand,
-  pasteClipboard,
   quitApp,
   showAboutWindow,
   showPreferencesWindow,
 } from "../services/ipc/commands";
+import { reportHistoryFailure } from "../services/ipc/events";
+import { restoreHistoryItem } from "../services/restoreHistoryItem";
 import { hideCurrentWindow } from "../services/ipc/windows";
 import type { AppSettings, HistoryChange, HistoryListItem } from "../types";
 import { shouldAutoPasteAfterHistorySelection } from "../utils/selectionBehavior";
@@ -34,8 +34,8 @@ type UseClipboardActionsResult = {
   openAboutDialog: () => Promise<void>;
   openPreferencesDialog: () => Promise<void>;
   quit: () => Promise<void>;
-  selectHighlightedHistoryItem: () => Promise<void>;
-  selectHistoryItem: (id: string) => Promise<void>;
+  selectHighlightedHistoryItem: (copyOnly?: boolean) => Promise<void>;
+  selectHistoryItem: (id: string, copyOnly?: boolean) => Promise<void>;
 };
 
 export function useClipboardActions({
@@ -70,22 +70,20 @@ export function useClipboardActions({
     }
   };
 
-  const selectHistoryItem = async (id: string) => {
-    try {
-      beginSelectionPreviewDismissal();
-      await hidePreviewWindow();
-      await copyHistoryItem(id);
-      clearSearchQueryAfterHistorySelection();
-      await hideCurrentWindow();
-
-      if (shouldAutoPasteAfterHistorySelection(settings)) {
-        await pasteClipboard();
-      }
-    } catch (error) {
-      resetSelectionPreviewDismissal();
-      console.error("复制历史记录失败:", error);
-    }
-  };
+  const selectHistoryItem = (id: string, copyOnly = false) =>
+    restoreHistoryItem({
+      id,
+      autoPaste: shouldAutoPasteAfterHistorySelection(settings, copyOnly),
+      dismissPreview: () => {
+        beginSelectionPreviewDismissal();
+        return hidePreviewWindow();
+      },
+      hideMain: () => {
+        clearSearchQueryAfterHistorySelection();
+        return hideCurrentWindow();
+      },
+      cancelDismissal: resetSelectionPreviewDismissal,
+    });
 
   const clearHistory = async (keepPinned = false) => {
     try {
@@ -94,8 +92,8 @@ export function useClipboardActions({
       );
       clearPreviewState();
       setSelectedHistoryIndex(-1);
-    } catch (error) {
-      console.error("清空历史失败:", error);
+    } catch {
+      reportHistoryFailure("clearFailed");
     }
   };
 
@@ -105,8 +103,8 @@ export function useClipboardActions({
       await hidePreviewWindow();
 
       applyHistoryChange(await deleteHistoryItemCommand(id));
-    } catch (error) {
-      console.error("删除历史记录失败:", error);
+    } catch {
+      reportHistoryFailure("deleteFailed");
     }
   };
 
@@ -128,7 +126,7 @@ export function useClipboardActions({
     }
   };
 
-  const selectHighlightedHistoryItem = async () => {
+  const selectHighlightedHistoryItem = async (copyOnly = false) => {
     if (selectedHistoryIndex < 0) {
       return;
     }
@@ -136,7 +134,7 @@ export function useClipboardActions({
     const selectedItem = visibleHistory[selectedHistoryIndex];
 
     if (selectedItem) {
-      await selectHistoryItem(selectedItem.id);
+      await selectHistoryItem(selectedItem.id, copyOnly);
     }
   };
 

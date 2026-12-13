@@ -428,6 +428,7 @@ export type HistoryPreviewKeyboardNavigationPayload =
   | {
       groupIndex: number;
       kind: "select-group-item";
+      copyOnly: boolean;
     };
 
 export type HistoryPreviewGroupItemActivatedPayload = {

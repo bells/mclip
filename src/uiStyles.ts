@@ -58,11 +58,13 @@ export const ui = {
   kicker:
     "max-w-[64px] overflow-hidden text-ellipsis whitespace-nowrap text-[11px] font-semibold text-[var(--mclip-ink)]",
   searchShell: "relative min-w-0 flex-1",
-  searchIcon:
-    "pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[var(--mclip-ink-dim)]",
+  searchFilter:
+    "absolute inset-y-1 left-1 flex w-8 items-center justify-center rounded text-[var(--mclip-ink-dim)] hover:bg-[var(--mclip-control-bg)] hover:text-[var(--mclip-ink)] focus-within:ring-1 focus-within:ring-[var(--mclip-accent-cool)]",
+  searchClear:
+    "absolute right-1 top-1 grid size-[22px] place-items-center rounded-full text-[var(--mclip-ink-dim)] hover:bg-[var(--mclip-control-bg)] hover:text-[var(--mclip-ink)] focus-visible:ring-1 focus-visible:ring-[var(--mclip-accent-cool)]",
   search: (isActive: boolean) =>
     [
-      "h-[30px] w-full rounded-[var(--mclip-radius-sm)] border px-3 pl-8 text-[12px] font-medium text-[var(--mclip-ink)] outline-none transition-colors duration-150 placeholder:text-[var(--mclip-placeholder)]",
+      "h-[30px] w-full rounded-[var(--mclip-radius-sm)] border pl-[38px] pr-7 placeholder-shown:pr-1 text-[12px] font-medium text-[var(--mclip-ink)] outline-none transition-colors duration-150 placeholder:text-[var(--mclip-placeholder)]",
       isActive
         ? "border-[var(--mclip-accent-cool)] bg-[var(--mclip-surface)]"
         : "border-[var(--mclip-line)] bg-[var(--mclip-control-bg)]",

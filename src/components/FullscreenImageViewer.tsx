@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { reportHistoryFailure } from "../services/ipc/events";
 import { usePinHistory } from "../hooks/usePinHistory";
 import { useApplyAppTheme } from "../hooks/useApplyAppTheme";
 import { getTranslations } from "../i18n";
@@ -155,9 +156,9 @@ export function FullscreenImageViewer() {
 
     try {
       await deleteHistoryItem(payload.item.id);
-    } catch (error) {
+    } catch {
       setIsDeleting(false);
-      console.error("从图片查看器删除历史记录失败:", error);
+      reportHistoryFailure("deleteFailed", "image-viewer");
       return;
     }
 

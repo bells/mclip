@@ -27,6 +27,7 @@ import {
   listenToMainWindowShown,
   sendHistoryPreviewKeyboardNavigation,
 } from "./lib/tauri";
+import { reportHistoryFailure } from "./services/ipc/events";
 import { createListenerScope } from "./services/ipc/listenerScope";
 import { adjustWindowHeightToContent } from "./services/ipc/commands";
 import { recordFrontendPerformanceAfterPaint } from "./services/performance";
@@ -37,6 +38,7 @@ import {
   getMainPointerActivatedTargetId,
   getNextMainKeyboardNavigationTarget,
   hasMainPointerMoved,
+  isCompositionKey,
   MAIN_SEARCH_TARGET_ID,
   type MainPointerPosition,
   parseMainKeyboardNavigationTarget,
@@ -328,11 +330,12 @@ function App() {
     [],
   );
 
-  const selectKeyboardPreviewGroupItem = useCallback((groupIndex: number) => {
+  const selectKeyboardPreviewGroupItem = useCallback((groupIndex: number, copyOnly: boolean) => {
     void sendHistoryPreviewKeyboardNavigation({
       groupIndex,
       kind: "select-group-item",
-    });
+      copyOnly,
+    }).catch(() => reportHistoryFailure("copyFailed"));
   }, []);
 
   const handleSearchTargetActivate = useCallback(
@@ -453,7 +456,9 @@ function App() {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      // 浏览器键盘事件来自 DOM，不是 React 的合成事件，所以类型是 KeyboardEvent。
+      if (isCompositionKey(event) || event.target instanceof HTMLSelectElement) {
+        return;
+      }
       const hasMetaModifier = event.metaKey || event.ctrlKey;
       const hasAnyModifier =
         event.metaKey || event.ctrlKey || event.altKey || event.shiftKey;
@@ -569,7 +574,7 @@ function App() {
 
         if (event.key === "Enter") {
           event.preventDefault();
-          selectKeyboardPreviewGroupItem(keyboardPreviewGroupIndex);
+          selectKeyboardPreviewGroupItem(keyboardPreviewGroupIndex, event.shiftKey);
           return;
         }
       }
@@ -599,11 +604,17 @@ function App() {
 
       if (event.key === "Enter") {
         if (event.target instanceof HTMLButtonElement) {
+          // A keyboard-generated click may not carry Shift in every WebView.
+          const focused = parseMainKeyboardNavigationTarget(event.target.dataset.mainKeyboardTarget);
+          if (event.shiftKey && focused?.kind === "history-item") {
+            event.preventDefault();
+            void selectHistoryItem(focused.itemId, true);
+          }
           return;
         }
 
         event.preventDefault();
-        void selectHighlightedHistoryItem();
+        void selectHighlightedHistoryItem(event.shiftKey);
       }
     };
 
@@ -724,6 +735,7 @@ function App() {
             searchQuery={searchQuery}
             showBrand={settings.showMainWindowBrand}
             translations={t.header}
+            kindLabels={t.history.kindLabels}
             onSearchTargetActivate={handleSearchTargetActivate}
             onSearchQueryChange={setSearchQuery}
           />

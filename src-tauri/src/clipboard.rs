@@ -56,59 +56,38 @@ pub struct AutoPastePermissionStatus {
 }
 
 #[tauri::command]
-pub async fn copy_history_item(app_handle: AppHandle, id: String) -> Result<(), String> {
+pub async fn copy_history_item(app_handle: AppHandle, id: String) -> Result<(), &'static str> {
     let repository = app_handle.state::<DesktopStateRepository>().inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let Some(history_item) = repository.find_history_item(&id)? else {
-            return Err("history item not found".to_string());
-        };
-
-        write_history_item_to_desktop_clipboard(&app_handle, history_item)
+        let history_item = repository
+            .find_history_item(&id)
+            .map_err(|_| "copyFailed")?
+            .ok_or("itemMissing")?;
+        write_history_item_to_desktop_clipboard(&app_handle, history_item).map_err(|_| "copyFailed")
     })
     .await
-    .map_err(|error| error.to_string())?
+    .map_err(|_| "copyFailed")?
 }
 
 #[tauri::command]
-pub fn paste_current_clipboard(
+pub async fn paste_current_clipboard(
     app_handle: AppHandle,
     paste_target_state: State<'_, AutoPasteTargetState>,
-) -> Result<(), String> {
-    if let Err(error) = ensure_system_paste_permission() {
-        log_error(
-            &app_handle,
-            "clipboard",
-            &format!("failed to prepare auto paste permission: {error}"),
-        );
-        return Err(error);
-    }
-
+) -> Result<(), &'static str> {
     let paste_target = paste_target_state.take();
-
-    thread::spawn(move || {
+    // Keep the invoke pending until activation and key dispatch have both finished.
+    let worker_handle = app_handle.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        ensure_system_paste_permission().map_err(|_| "pastePermissionDenied")?;
         thread::sleep(Duration::from_millis(AUTO_PASTE_DELAY_MS));
-
-        if let Err(error) = activate_paste_target_on_main_thread(&app_handle, paste_target) {
-            log_error(
-                &app_handle,
-                "clipboard",
-                &format!("failed to activate auto paste target: {error}"),
-            );
-            return;
-        }
-
+        activate_paste_target_on_main_thread(&worker_handle, paste_target)
+            .map_err(|_| "pasteActivationFailed")?;
         thread::sleep(Duration::from_millis(AUTO_PASTE_AFTER_ACTIVATION_DELAY_MS));
-
-        if let Err(error) = trigger_system_paste() {
-            log_error(
-                &app_handle,
-                "clipboard",
-                &format!("failed to auto paste clipboard content: {error}"),
-            );
-        }
-    });
-
-    Ok(())
+        trigger_system_paste().map_err(|_| "pasteDispatchFailed")
+    })
+    .await
+    .unwrap_or(Err("pasteWorkerFailed"))
+    .inspect_err(|code| log_error(&app_handle, "clipboard", code))
 }
 
 #[tauri::command]

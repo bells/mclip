@@ -23,7 +23,7 @@ type HistoryListProps = {
     source: "focus" | "pointer",
   ) => void;
   onScheduleClosePreview: () => void;
-  onSelectItem: (id: string) => void;
+  onSelectItem: (id: string, copyOnly: boolean) => void;
   showItemNumbers: boolean;
   selectedItemId?: string;
 };
@@ -81,7 +81,7 @@ export function HistoryList({
                     : undefined
                 }
                 data-main-keyboard-target={targetId}
-                onClick={() => onSelectItem(item.id)}
+                onClick={(event) => onSelectItem(item.id, event.shiftKey)}
                 onFocus={(event) => {
                   onOpenItemPreview(
                     item,

@@ -23,6 +23,30 @@ export function parseHistoryQuery(input: string): Pick<HistoryQuery, "text" | "k
   }
 }
 
+export function updateHistoryFilter(input: string, value: string): string {
+  const query = parseHistoryQuery(input);
+  switch (value) {
+    case "text":
+    case "image":
+    case "files":
+      query.kind = value;
+      break;
+    case "all":
+      query.kind = undefined;
+      break;
+    case "pinned":
+      query.pinned = !query.pinned;
+      break;
+    default:
+      return input;
+  }
+  const prefix = [
+    query.kind && `type:${query.kind}`,
+    query.pinned && "is:pinned",
+  ].filter(Boolean).join(" ");
+  return prefix ? `${prefix} ${query.text}` : query.text;
+}
+
 export function toHistoryListItems(page: HistoryPage): HistoryListItem[] {
   return page.entries.map((entry) => ({
     ...entry,

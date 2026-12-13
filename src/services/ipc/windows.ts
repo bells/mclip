@@ -22,7 +22,8 @@ export function startCurrentWindowDrag() {
 
 export async function hideMainWindow() {
   const mainWindow = await TauriWindow.getByLabel(MAIN_WINDOW_LABEL);
-  await mainWindow?.hide();
+  if (!mainWindow) throw new Error("mainWindowUnavailable");
+  await mainWindow.hide();
 }
 
 export function getCurrentWindowLabel() {

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { reportHistoryFailure } from "../services/ipc/events";
 import { usePinHistory } from "../hooks/usePinHistory";
 import { useApplyAppTheme } from "../hooks/useApplyAppTheme";
 import { useHistoryPreviewConnector } from "../hooks/useHistoryPreviewConnector";
@@ -130,12 +131,13 @@ export function HistoryPreviewDetailWindow() {
 
     try {
       await deleteHistoryItem(preview.item.id);
-      setPreview(null);
-      await hideHistoryPreviewDetailWindow();
-    } catch (error) {
+    } catch {
       setIsDeleting(false);
-      console.error("删除历史分组详情记录失败:", error);
+      reportHistoryFailure("deleteFailed");
+      return;
     }
+    setPreview(null);
+    await hideHistoryPreviewDetailWindow().catch(() => console.error("previewDetailHideFailed"));
   };
 
   return (

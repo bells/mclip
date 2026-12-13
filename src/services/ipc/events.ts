@@ -381,3 +381,22 @@ export function sendPinFailureNotice(target: "main" | "image-viewer", notice: Pi
 export function listenToPinFailureNotice(handler: (notice: unknown) => void) {
   return listen<unknown>("pin-failure", (event) => handler(event.payload));
 }
+
+const HISTORY_ACTION_FAILED = "history-action-failed";
+const historyFailures = [
+  "copyFailed", "itemMissing", "hideFailed", "pasteFailed", "deleteFailed", "clearFailed",
+] as const;
+export type HistoryFailure = (typeof historyFailures)[number];
+
+export function reportHistoryFailure(code: HistoryFailure, target: "main" | "image-viewer" = "main") {
+  void emitTo(target, HISTORY_ACTION_FAILED, code).catch(() => {
+    console.error("historyFailureNoticeUndelivered");
+  });
+}
+
+export function listenToHistoryFailure(handler: (code: HistoryFailure) => void) {
+  return listen<unknown>(HISTORY_ACTION_FAILED, ({ payload }) => {
+    const code = historyFailures.find((candidate) => candidate === payload);
+    if (code) handler(code);
+  });
+}
