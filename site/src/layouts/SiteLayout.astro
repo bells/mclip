@@ -234,6 +234,8 @@ const jsonLd = {
     <meta name="theme-color" content="#111816" />
     <meta name="color-scheme" content="dark" />
     <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large" />
+    {/* Baidu site ownership check: keep it after verification. "/" 307-redirects to "/en/", so the shared layout carries it. */}
+    <meta name="baidu-site-verification" content="codeva-ZeckQcoZ1B" />
     <link rel="canonical" href={canonicalUrl} />
     {
       SITE_LOCALE_LIST.map((candidate) => (

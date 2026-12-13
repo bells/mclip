@@ -228,6 +228,7 @@ test("shared SEO metadata declares three localized routes and social image", asy
   assert.match(layout, /og:image:alt/);
   assert.match(layout, /twitter:card/);
   assert.match(layout, /twitter:url/);
+  assert.match(layout, /<meta name="baidu-site-verification" content="[^"]+" \/>/);
 });
 
 test("layout exposes structured data for search and AI summaries", async () => {
