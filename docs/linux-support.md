@@ -1,8 +1,8 @@
 # Linux desktop support
 
 This document defines the v1.0.0 Linux x86_64 preview and its native
-verification protocol. Check the [latest public release](https://github.com/bells/mclip/releases/latest)
-for downloadable packages and the [v1.0.0 verification record](../openspec/changes/prepare-v1-0-0-release/verification.md)
+verification protocol. The [December 13, 2026 release](https://github.com/bells/mclip/releases/tag/v1.0.0) includes
+`MClip_1.0.0_amd64.deb` and `MClip_1.0.0_amd64.AppImage`. See the [v1.0.0 verification record](../openspec/changes/prepare-v1-0-0-release/verification.md)
 for candidate builds and session evidence.
 
 ## Build target and prerequisites

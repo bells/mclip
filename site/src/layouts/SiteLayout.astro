@@ -2,6 +2,7 @@
 import {
   localizedPath,
   localizedPaths,
+  productScreenshot,
   SITE_LOCALE_LIST,
   SITE_LOCALES,
   type SiteLocale,
@@ -31,9 +32,7 @@ const alternateUrls = Object.fromEntries(
 ) as Record<SiteLocale, string>;
 const locale = SITE_LOCALES[lang];
 const alternateLocales = SITE_LOCALE_LIST.filter((candidate) => candidate !== lang);
-const ogImage = `${site}/og-image.png`;
-const demoVideo = `${site}/videos/mclip-v0.2.0-demo.mp4`;
-const demoPoster = `${site}/videos/mclip-v0.2.0-demo-poster.png`;
+const ogImage = `${site}${productScreenshot(lang, true)}`;
 const githubUrl = "https://github.com/bells/mclip";
 const installUrl = `${site}/install.sh`;
 const publisherId = `${site}/#organization`;
@@ -44,8 +43,6 @@ const pageId = `${canonicalUrl}#webpage`;
 const metadataCopy: Record<
   SiteLocale,
   {
-    demoDescription: string;
-    demoName: string;
     featureList: string[];
     imageAlt: string;
     keywords: string[];
@@ -53,8 +50,6 @@ const metadataCopy: Record<
   }
 > = {
   zh: {
-    demoDescription: "演示 mclip 搜索剪贴板历史、选择条目和打开独立详情预览的流程。",
-    demoName: "mclip 0.2.0 产品演示",
     featureList: [
       "本地优先的剪贴板历史",
       "文本、图片和文件历史",
@@ -68,7 +63,7 @@ const metadataCopy: Record<
       "AI Agent 上下文与受控操作的 mclip-cli Agent 模式",
       "中文、英文和日文界面",
     ],
-    imageAlt: "mclip 剪贴板历史主窗口与预览窗口",
+    imageAlt: "MClip 剪贴板历史主窗口与预览窗口",
     keywords: [
       "剪贴板历史",
       "本地优先剪贴板工具",
@@ -78,12 +73,9 @@ const metadataCopy: Record<
       "mclip-cli",
     ],
     productDescription:
-      "mclip 是面向 macOS、Windows 和 Linux 的轻量、本地优先剪贴板历史工具，支持文本、图片、文件历史、搜索、预览、托盘快捷唤起和带 Agent 模式的 mclip-cli。",
+      "MClip 是面向 macOS、Windows 和 Linux x86_64 预览版的轻量、本地优先剪贴板历史工具，支持文本、图片、文件历史、搜索、预览、托盘快捷唤起和带 Agent 模式的 mclip-cli。",
   },
   en: {
-    demoDescription:
-      "Shows mclip searching clipboard history, selecting an item, and opening an independent detail preview.",
-    demoName: "mclip 0.2.0 product demo",
     featureList: [
       "Local-first clipboard history",
       "Text, image, and file history",
@@ -97,7 +89,7 @@ const metadataCopy: Record<
       "mclip-cli Agent Mode for AI Agent context and controlled actions",
       "Chinese, English, and Japanese interface",
     ],
-    imageAlt: "mclip clipboard history main window and preview window",
+    imageAlt: "MClip clipboard history main window and preview window",
     keywords: [
       "clipboard history",
       "local-first clipboard manager",
@@ -108,12 +100,9 @@ const metadataCopy: Record<
       "mclip-cli",
     ],
     productDescription:
-      "mclip is a lightweight, local-first clipboard history app for macOS, Windows, and Linux, with text, image, file history, search, previews, tray shortcuts, and mclip-cli with Agent Mode.",
+      "MClip is a lightweight, local-first clipboard history app for macOS, Windows, and Linux x86_64 (preview), with text, image, file history, search, previews, tray shortcuts, and mclip-cli with Agent Mode.",
   },
   ja: {
-    demoDescription:
-      "mclip でクリップボード履歴を検索し、項目を選択して独立した詳細プレビューを開く流れを紹介します。",
-    demoName: "mclip 0.2.0 製品デモ",
     featureList: [
       "ローカルファーストのクリップボード履歴",
       "テキスト、画像、ファイルの履歴",
@@ -127,7 +116,7 @@ const metadataCopy: Record<
       "AI Agent のコンテキストと制御された操作に対応する mclip-cli Agent Mode",
       "中国語、英語、日本語のインターフェース",
     ],
-    imageAlt: "mclip のクリップボード履歴メインウィンドウとプレビューウィンドウ",
+    imageAlt: "MClip のクリップボード履歴メインウィンドウとプレビューウィンドウ",
     keywords: [
       "クリップボード履歴",
       "ローカルファースト",
@@ -137,7 +126,7 @@ const metadataCopy: Record<
       "mclip-cli",
     ],
     productDescription:
-      "mclip は macOS、Windows、Linux 向けの軽量でローカルファーストなクリップボード履歴アプリです。テキスト、画像、ファイルの履歴、検索、プレビュー、トレイショートカット、Agent Mode 対応の mclip-cli を備えています。",
+      "MClip は macOS、Windows、Linux x86_64（プレビュー）向けの軽量でローカルファーストなクリップボード履歴アプリです。テキスト、画像、ファイルの履歴、検索、プレビュー、トレイショートカット、Agent Mode 対応の mclip-cli を備えています。",
   },
 };
 const meta = metadataCopy[lang];
@@ -146,7 +135,7 @@ const jsonLdGraph = [
   {
     "@type": "WebSite",
     "@id": `${site}/#website`,
-    name: "mclip",
+    name: "MClip",
     url: `${site}/`,
     inLanguage: SITE_LOCALE_LIST.map((candidate) => SITE_LOCALES[candidate].htmlLang),
     publisher: { "@id": publisherId },
@@ -161,7 +150,6 @@ const jsonLdGraph = [
     isPartOf: { "@id": `${site}/#website` },
     about: { "@id": softwareId },
     mainEntity: { "@id": softwareId },
-    video: { "@id": `${site}/#demo-video` },
     primaryImageOfPage: {
       "@type": "ImageObject",
       url: ogImage,
@@ -172,7 +160,7 @@ const jsonLdGraph = [
   {
     "@type": "Organization",
     "@id": publisherId,
-    name: "mclip",
+    name: "MClip",
     url: `${site}/`,
     logo: {
       "@type": "ImageObject",
@@ -181,20 +169,9 @@ const jsonLdGraph = [
     sameAs: [githubUrl],
   },
   {
-    "@type": "VideoObject",
-    "@id": `${site}/#demo-video`,
-    name: meta.demoName,
-    description: meta.demoDescription,
-    thumbnailUrl: demoPoster,
-    contentUrl: demoVideo,
-    uploadDate: "2026-09-19",
-    duration: "PT8S",
-    inLanguage: locale.htmlLang,
-  },
-  {
     "@type": "SoftwareApplication",
     "@id": softwareId,
-    name: "mclip",
+    name: "MClip",
     applicationCategory: "UtilitiesApplication",
     operatingSystem: ["macOS", "Windows", "Linux x86_64 (preview)"],
     softwareVersion: siteVersion,
@@ -204,8 +181,7 @@ const jsonLdGraph = [
     codeRepository: githubUrl,
     description: meta.productDescription,
     image: ogImage,
-    screenshot: `${site}/screenshots/mclip-product-preview.png`,
-    video: { "@id": `${site}/#demo-video` },
+    screenshot: `${site}${productScreenshot(lang)}`,
     inLanguage: locale.htmlLang,
     isAccessibleForFree: true,
     publisher: { "@id": publisherId },
@@ -254,10 +230,10 @@ const jsonLd = {
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <meta name="application-name" content="mclip" />
+    <meta name="application-name" content="MClip" />
     <meta name="theme-color" content="#111816" />
     <meta name="color-scheme" content="dark" />
-    <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
+    <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large" />
     <link rel="canonical" href={canonicalUrl} />
     {
       SITE_LOCALE_LIST.map((candidate) => (
@@ -277,7 +253,7 @@ const jsonLd = {
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
     <meta property="og:url" content={canonicalUrl} />
-    <meta property="og:site_name" content="mclip" />
+    <meta property="og:site_name" content="MClip" />
     <meta property="og:locale" content={locale.ogLocale} />
     {
       alternateLocales.map((candidate) => (

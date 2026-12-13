@@ -1,8 +1,8 @@
 # OpenSpec 项目索引 / Project Index
 
-源码版本为 `1.0.0`。2026-12-04 核对时，远端标签已存在，首次发布工作流停在版本校验，最新公开版仍为 `v0.2.0`。查看 [v1.0.0 发布记录](changes/prepare-v1-0-0-release/verification.md#正式发布流水线) 和 [最新公开 Release](https://github.com/bells/mclip/releases/latest)。
+[v1.0.0](https://github.com/bells/mclip/releases/tag/v1.0.0) 已于 2026-12-13 发布，源码版本为 `1.0.0`。查看 [v1.0.0 发布记录](changes/prepare-v1-0-0-release/verification.md#正式发布流水线) 和 [最新公开 Release](https://github.com/bells/mclip/releases/latest)。
 
-The source version is `1.0.0`. On 2026-12-04, its tag existed and the first release workflow had stopped at version validation. The latest public Release was still `v0.2.0`.
+MClip v1.0.0 was released on December 13, 2026. Native desktop checks are tracked separately.
 
 ## 阅读顺序 / Reading Order
 
@@ -96,7 +96,7 @@ On macOS, with LLVM, the Rust Windows target, and cargo-xwin installed:
 XWIN_ARCH=x86_64 cargo xwin check --locked --manifest-path src-tauri/Cargo.toml --target x86_64-pc-windows-msvc --all-targets
 ```
 
-Linux 安装包与会话协议见 [Linux support](../docs/linux-support.md)。`v0.2.0` 已执行同一 Release 的资产、checksum 与 CLI 版本矩阵；未完成的是各平台安装包/会话原生行为和公开安装器的实测。
+Linux 安装包与会话协议见 [Linux support](../docs/linux-support.md)。`v1.0.0` 已执行同一 Release 的资产、checksum 与 CLI 版本矩阵；未完成的是各平台安装包/会话原生行为和公开安装器的实测。
 
 Future release readiness still requires migration, packaged native behavior, and same-Release asset/checksum/version verification. Preserve explicit release-owner authorization for tag pushes, Draft publication, and remote asset replacement.
 

@@ -7,8 +7,8 @@ import SiteLayout from "../../layouts/SiteLayout.astro";
 <SiteLayout
   lang="en"
   path="/en/changelog/"
-  title="mclip Changelog"
-  description="Public release notes for mclip."
+  title="MClip Changelog"
+  description="Public release notes for MClip."
 >
   <main class="text-page">
     <div class="text-page-nav">
@@ -17,7 +17,7 @@ import SiteLayout from "../../layouts/SiteLayout.astro";
     </div>
     <h1>Changelog</h1>
     <article class="release-note" id="v1.0.0">
-      <p class="eyebrow">1.0.0</p>
+      <p class="eyebrow">1.0.0 · Released December 13, 2026</p>
       <h2>Find history faster and pause capture from the tray</h2>
       <p>
         Search supports short Chinese terms, partial identifiers, and filters such as <code>type:text</code>, <code>type:image</code>, <code>type:files</code>, and <code>is:pinned</code>. Older entries load by page. The desktop app and CLI share a local SQLite history by default. On first use, MClip imports your old history and keeps the original JSON file and images.
@@ -28,6 +28,8 @@ import SiteLayout from "../../layouts/SiteLayout.astro";
       <p>
         <code>mclip-cli get --latest --kind text --raw</code> prints the latest text item in its original form. Linux x86_64 remains a preview with session-specific capabilities.
       </p>
+      <p>Keep 200 items by default or up to 5,000, plus pins. Use the magnifier to combine type and pin filters with keywords. With Auto Paste enabled, Shift-click or press Shift+Enter to copy without pasting.</p>
+      <a class="back-link" href="https://github.com/bells/mclip/releases/tag/v1.0.0">Download MClip v1.0.0 ↗</a>
     </article>
     <article class="release-note">
       <p class="eyebrow">0.2.0 · Released September 19, 2026</p>

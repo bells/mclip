@@ -11,7 +11,7 @@ import { desktopDownloads, isSiteVersionPublished, macAppBundle, publicReleaseVe
 const features = [
   {
     title: "从托盘，随手唤起",
-    body: "从菜单栏或系统托盘打开 mclip。v1.0.0 支持在托盘暂停记录，也可在行为设置中自定义全局快捷键。",
+    body: "从菜单栏或系统托盘打开 MClip。v1.0.0 支持在托盘暂停记录，也可在行为设置中自定义全局快捷键。",
   },
   {
     title: "文字、图片、文件",
@@ -23,14 +23,14 @@ const features = [
   },
   {
     title: "键盘操作，一气呵成",
-    body: "输入搜索，方向键选择，回车复制。v1.0.0 支持用 type:text 或 is:pinned 等条件筛选历史。",
+    body: "点放大镜选择类型或仅看置顶，也可输入 type:text 或 is:pinned 搭配关键词。开启自动粘贴后，按 Shift+Enter 可让本次操作只复制、不粘贴。",
   },
   {
     title: "内容留在本机",
     body: "剪贴板历史只保存在本机。可开启敏感文本遮罩，也可排除指定来源应用。",
   },
   {
-    title: "三个平台，同样顺手",
+    title: "跨平台与多语言",
     body: "支持 macOS、Windows 和 Linux x86_64 预览版。外观可跟随系统，界面支持中文、英文和日文。",
   },
 ];
@@ -75,7 +75,11 @@ const installItems = [
 
 const faqItems = [
   {
-    question: "mclip 会上传我的剪贴板内容吗？",
+    question: "从旧版升级，原来的历史还在吗？",
+    answer: "请先退出旧版并备份配置目录。首次访问时，MClip 会把旧 JSON 历史和可用图片导入本地 SQLite 历史库，保留原文件。请同步升级 mclip-cli，旧版 CLI 无法读取新增记录。",
+  },
+  {
+    question: "MClip 会上传我的剪贴板内容吗？",
     answer: "不会。历史记录、设置和图片历史资源只保存在本机系统配置目录里。Windows 安装器仅在缺少 WebView2 运行时时可能联网下载运行时组件。",
   },
   {
@@ -92,7 +96,7 @@ const faqItems = [
   },
   {
     question: "历史能保存多少条？",
-    answer: "v1.0.0 新安装默认最多保存 200 条普通历史，可在偏好设置里调整为 10–5,000 条。主界面展示条数和历史分组展示条数可独立调整，也可以只保存文本、图片或文件中的一部分类型。 置顶上限默认为 10 条，可在历史设置中调整为 5–20；降低上限保留已有置顶，置顶不占普通历史和列表展示条数。",
+    answer: "v1.0.0 新安装默认最多保存 200 条普通历史，可在偏好设置里调整为 10–5,000 条。主界面展示条数和历史分组展示条数可独立调整，也可以只保存文本、图片或文件中的一部分类型。置顶上限默认为 10 条，可在历史设置中调整为 5–20；降低上限保留已有置顶，置顶不占普通历史和列表展示条数。",
   },
 ];
 ---
@@ -100,18 +104,18 @@ const faqItems = [
 <SiteLayout
   lang="zh"
   path="/zh/"
-  title="mclip - 轻量、本地优先的剪贴板历史工具"
-  description="mclip 是面向 macOS、Windows 和 Linux 的本地优先剪贴板历史工具，支持文本、图片、文件历史、搜索、独立预览、托盘快捷唤起和带 Agent 模式的 AI Agent CLI。"
+  title="MClip - 轻量、本地优先的剪贴板历史工具"
+  description="MClip 是面向 macOS、Windows 和 Linux x86_64 预览版的本地优先剪贴板历史工具，支持文本、图片、文件历史、搜索、独立预览、托盘快捷唤起和带 Agent 模式的 AI Agent CLI。"
   faqItems={faqItems}
 >
   <Hero
     lang="zh"
     title="复制过的，"
     titleAccent="随时找回来。"
-    description="文字、图片、文件，留在本机。需要时唤起，搜索、预览，再复制回手头的工作。"
-    primaryCta="下载 mclip"
+    description="复制过的文字、图片和文件都留在本机。按类型或关键词找到那一条，预览后再复制。"
+    primaryCta="下载 MClip"
     secondaryCta="查看 GitHub"
-    utilityLabel="macOS · Windows · Linux"
+    utilityLabel="macOS · Windows · Linux 预览版"
     proofItems={["文字 · 图片 · 文件", "本地保存", "开源"]}
   />
 
@@ -131,6 +135,7 @@ const faqItems = [
       exampleLabel="常用命令"
       examples={[
         "mclip-cli agent --last 5 --json",
+        "mclip-cli get --latest --kind text --json",
         "mclip-cli list --limit 5 --json",
         "mclip-cli context --last 3 --format markdown",
         "mclip-cli add \"note from agent\"",
@@ -152,7 +157,7 @@ const faqItems = [
         <h2>你的剪贴板，留在你的电脑。</h2>
       </div>
       <p>
-        mclip 不上传剪贴板内容。检测到的敏感文本默认遮罩，历史原文仍以明文保存。遮罩不是静态加密，敏感内容与来源应用识别都可能误判。
+        MClip 不上传剪贴板内容。检测到的敏感文本默认遮罩，历史原文仍以明文保存。遮罩不是静态加密，敏感内容与来源应用识别都可能误判。
       </p>
     </section>
 

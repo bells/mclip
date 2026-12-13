@@ -10,7 +10,9 @@
 
 `MClip` 是一个常驻托盘的剪贴板历史工具。它专注于桌面日常复制场景：快速唤起、搜索、回填历史内容，并在不打断当前工作的前提下查看更早的记录。
 
-本 README 描述 `v1.0.0`。下载安装请从 [GitHub 最新公开 Release](https://github.com/bells/mclip/releases/latest) 选择对应平台。开发和发布状态见 [PRODUCT.md](PRODUCT.md)、[AGENTS.md](AGENTS.md) 与 [OpenSpec 索引](openspec/README.md)。
+[MClip v1.0.0](https://github.com/bells/mclip/releases/tag/v1.0.0) 已于 2026-12-13 发布。[中文官网](https://www.mclip.cn/zh/) · [下载安装包](https://www.mclip.cn/zh/#install)。开发和发布状态见 [PRODUCT.md](PRODUCT.md)、[AGENTS.md](AGENTS.md) 与 [OpenSpec 索引](openspec/README.md)。
+
+![MClip v1.0.0 用示例数据展示文本筛选和 JSON 详情](site/public/screenshots/mclip-v1.0.0-zh.png)
 
 ### v1.0.0 更新重点
 
@@ -202,7 +204,7 @@ GitHub Actions 在推送 `refs/tags/v*` 时构建三平台安装包，以及各�
 
 创建新标签前同步根 `package.json`、`site/package.json`、Cargo manifest/lock 和前端版本回退值。官网结构化版本直接读取 `site/package.json`。提交前运行 `pnpm run site:test`、`pnpm run site:build` 和根目录契约测试。
 
-对于尚未创建的版本标签，从已验证的发布提交创建标签，推送完整的 `refs/tags/<tag>`，避免与同名分支混淆。用以下命令核对当前 v1.0.0 标签、公开版本和候选资产。
+对于尚未创建的版本标签，从已验证的发布提交创建标签，推送完整的 `refs/tags/<tag>`，避免与同名分支混淆。用以下命令核对当前 v1.0.0 标签、公开版本和发布资产。
 
 ```bash
 git ls-remote origin refs/tags/v1.0.0
@@ -210,7 +212,7 @@ gh release view v1.0.0 --repo bells/mclip --json isDraft,assets
 gh release view --repo bells/mclip --json tagName,publishedAt
 ```
 
-`v1.0.0` 已有远端标签，原运行和恢复步骤见 [v1.0.0 验收记录](openspec/changes/prepare-v1-0-0-release/verification.md#正式发布流水线)。安装包公开并核验后，再更新 `site/src/releases.ts` 中的 `publicReleaseVersion` 并部署官网。
+v1.0.0 的 12 个公开资产及流水线见 [发布记录](openspec/changes/prepare-v1-0-0-release/verification.md#正式发布流水线)。后续版本公开后，核对文件名，再更新官网 `site/src/releases.ts` 的 `publicReleaseVersion`。
 
 ### 当前限制
 
@@ -229,7 +231,9 @@ MClip 的自有源代码及配套文档采用 [MIT 许可证](LICENSE)。第三�
 
 `MClip` is a tray-first clipboard history app for everyday desktop copying. It is designed to open quickly, stay compact, search local history, and restore previous clipboard items without taking over the screen.
 
-This README describes `v1.0.0`. Get the installer for your platform from the [latest public GitHub Release](https://github.com/bells/mclip/releases/latest). See [PRODUCT.md](PRODUCT.md), [AGENTS.md](AGENTS.md), and the [OpenSpec index](openspec/README.md) for product behavior, development guidance, and release status.
+[MClip v1.0.0](https://github.com/bells/mclip/releases/tag/v1.0.0) was released on December 13, 2026. [Website](https://www.mclip.cn/en/) · [Download](https://www.mclip.cn/en/#install). See [PRODUCT.md](PRODUCT.md), [AGENTS.md](AGENTS.md), and the [OpenSpec index](openspec/README.md) for product behavior, development guidance, and release status.
+
+![MClip v1.0.0 filtering text and previewing sample JSON](site/public/screenshots/mclip-v1.0.0-en.png)
 
 ### What's new in v1.0.0
 
@@ -420,7 +424,7 @@ Pushing a `refs/tags/v*` tag builds desktop installers and supported `mclip-cli`
 
 Before creating a tag, align the root and site packages, Cargo manifest and lockfile, and the frontend fallback version. Website structured data reads `site/package.json` directly. Run `pnpm run site:test`, `pnpm run site:build`, and the root contract tests before tagging.
 
-For a new version, create the tag from the verified release commit and push the full `refs/tags/<tag>` ref to avoid ambiguity with a same-named branch. These commands inspect the current v1.0.0 tag, draft assets, and latest public release.
+For a new version, create the tag from the verified release commit and push the full `refs/tags/<tag>` ref to avoid ambiguity with a same-named branch. These commands inspect the current v1.0.0 tag, published assets, and latest public release.
 
 ```bash
 git ls-remote origin refs/tags/v1.0.0
@@ -428,7 +432,7 @@ gh release view v1.0.0 --repo bells/mclip --json isDraft,assets
 gh release view --repo bells/mclip --json tagName,publishedAt
 ```
 
-The remote v1.0.0 tag already exists. See the [v1.0.0 verification record](openspec/changes/prepare-v1-0-0-release/verification.md#正式发布流水线) for the original run and recovery. After the public installers have been verified, update `publicReleaseVersion` in `site/src/releases.ts` and deploy the website.
+See the [release record](openspec/changes/prepare-v1-0-0-release/verification.md#正式发布流水线) for the 12 public v1.0.0 assets and workflow results. For future releases, check the published filenames before updating `publicReleaseVersion` in `site/src/releases.ts`.
 
 ### Known Limitations
 

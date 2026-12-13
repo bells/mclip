@@ -1,6 +1,6 @@
-# mclip v1.0.0 候选包与原生验收
+# MClip v1.0.0 发布与原生验收
 
-最后更新于 2026-12-07。此前的原生验收使用 v1.0.0 的 ad-hoc／未签名候选。当前公开下载以 GitHub Releases 为准。
+最后更新于 2026-12-13。[v1.0.0](https://github.com/bells/mclip/releases/tag/v1.0.0) 已公开发布。下方早期候选包的文件名、哈希和原生验收结果仅对应当时的构建。
 
 ## 正式发布流水线
 
@@ -8,9 +8,18 @@
 - 2026-12-04，核对到远端同名分支仍指向 `ebeeaaa`，标签仍指向首次运行 SHA；GitHub 最新公开版为 `v0.2.0`。从旧 run 直接重试会继续使用首次触发的提交。
 - 2026-12-04，官网结构化版本改为读取 CI 已检查的 `site/package.json`，公开安装链接由 `site/src/releases.ts` 维护。
 - 2026-12-07，Watson 决定从 v1.0.0 起默认使用 SQLite。正式发布、候选包与普通源码构建均沿用 Cargo 的默认特性，桌面与同版本 CLI 共用 SQLite。
-- 发布负责人确认修复提交、远端标签指向及 Release 状态后，可将现有未发布标签移到已验证的提交并用完整 tag ref 推送，观察新运行生成 Draft。核验安装包和 CLI 校验资产、公开 Release 后，更新官网的公开版本并部署。
+- 2026-12-13，[正式发布工作流 49049070995](https://github.com/bells/mclip/actions/runs/49049070995) 在提交 `55160eb971584c8374d9676b7c1b2e181dc33fcb` 完成。三平台打包和三个 Draft 校验作业均成功，覆盖 CLI 校验和与版本，以及 Linux 两个桌面包的存在性。
+- GitHub 于 2026-12-13 09:41:46（北京时间）公开 v1.0.0，非草稿、非预发布。以下共 12 个资产，每个 CLI 均另附同名 `.sha256`。
 
-## 当前候选下载
+| 平台 | 桌面包 | CLI |
+| --- | --- | --- |
+| macOS ARM64 | `MClip_1.0.0_aarch64.dmg`、`MClip_aarch64.app.tar.gz` | `mclip-cli-darwin-arm64` |
+| Windows x64 | `MClip_1.0.0_x64-setup.exe`、`MClip_1.0.0_x64_en-US.msi` | `mclip-cli-windows-x64.exe` |
+| Linux x86_64 预览 | `MClip_1.0.0_amd64.deb`、`MClip_1.0.0_amd64.AppImage` | `mclip-cli-linux-x64` |
+
+<a id="当前候选下载"></a>
+
+## 发布前候选下载（历史记录）
 
 流水线 `46886908380` 的三个作业均成功，提交为 `a8c2d7c64be5131d0e78c7cbefd363cbbfbfb561`。本机核验三份归档的 GitHub SHA-256、三个 `build.json` 和八个制品文件的 SHA-256。三个 runner 实际执行独立 CLI，版本均为 1.0.0。[构建详情](https://github.com/bells/mclip/actions/runs/46886908380)
 
@@ -31,7 +40,7 @@ Windows MSI 模板为 `x64;0`，独立 CLI 为 PE32+ x64。NSIS 安装器启动�
 | Linux x86_64 X11／XWayland | 原生 CI 与 SQLite 候选构建通过，DEB、AppImage 与 CLI SHA-256 已核对 | Watson 验收 DEB/AppImage 安装升级、托盘、三种剪贴板类型、CLI 退出后所有权、暂停与恢复、自启及多屏 |
 | Linux x86_64 Wayland | 纯 Wayland 来源排除不可用的已有产品约束仍适用 | 指定 compositor 名称和版本，分别记录三个剪贴板类型、托盘、全局唤起、暂停、自动粘贴、CLI 与自启 |
 
-macOS 原生样本使用合成历史配置，真实采集和自动登录启动留待设备验证。Windows 和 Linux 的 CI 在对应系统 runner 上验证源码和打包。Windows 代码签名、macOS Developer ID 和公证属于正式发布门禁。
+macOS 原生样本使用合成历史配置，真实采集和自动登录启动留待设备验证。Windows 和 Linux 的 CI 在对应系统 runner 上验证源码和打包。公开版仍缺少 Windows 代码签名、macOS Developer ID 签名和公证。
 
 ## 数据升级和回退
 
@@ -93,7 +102,7 @@ Linux DEB 元数据为 `mclip` `1.0.0` `amd64`，包内 CLI 和独立 CLI 的 SH
 
 ## Windows 与 Linux 原生验收交接
 
-Watson 于 2026-12-01 确认由自己执行 Windows 与 Linux 原生验收。本轮使用 ad-hoc／未签名候选，单独记录系统信任提示。用当前候选的平台制品，核对 `build.json`、SHA-256 与 `mclip-cli --version`（1.0.0）。
+Watson 于 2026-12-01 确认由自己执行 Windows 与 Linux 原生验收。复验公开版时请下载上表对应平台的桌面包、CLI 与 CLI 校验文件，记录系统信任提示和实际版本。早期候选包的 build.json 不随公开版分发。
 
 Windows 在解压的目录中用 PowerShell 校验全部制品并运行 CLI。
 
@@ -111,11 +120,11 @@ Linux 在解压的目录中校验文件，然后给独立 CLI 与 AppImage 添�
 
 ```sh
 sha256sum -c -- ./*.sha256 &&
-  chmod +x mclip-cli-linux-x64 mclip_1.0.0_amd64.AppImage &&
+  chmod +x mclip-cli-linux-x64 MClip_1.0.0_amd64.AppImage &&
   ./mclip-cli-linux-x64 --version
 ```
 
-1. 在测试账户用 v0.2.0 准备合成文本、图片、文件和置顶记录。退出旧桌面及 CLI 写入，备份旧历史、设置和图片，再用候选升级复验。确认源文件保留，候选新增内容可导出给 v0.2.0。
+1. 在测试账户用 v0.2.0 准备合成文本、图片、文件和置顶记录。退出旧桌面及 CLI 写入，备份旧历史、设置和图片，再用公开版升级复验。确认源文件保留，候选新增内容可导出给 v0.2.0。
 2. Windows 验收 MSI 和 EXE、WebView2、托盘按钮及全局唤起、跨屏混合 DPI、三种内容回填、自启与 SmartScreen。记录系统架构。若使用 ARM64 上的 x64 模拟，单独记下这一条件。
 3. Linux 验收 DEB 与 AppImage，记录桌面、会话类型与 Wayland compositor。检查托盘打开入口、三种内容、CLI 进程退出后粘贴、全局唤起、自启和预览定位。
 4. 两端复验暂停后重启仍保持、期间复制不入库、恢复后第一次新变化可采集、手动使用已有历史仍可用。窗口可见时用同候选 CLI 插入记录并删除正在查看的图片，确认桌面更新。搜索用两字中文、标识符中段、置顶和类型筛选。

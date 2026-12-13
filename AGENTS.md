@@ -12,7 +12,7 @@ MClip 是一个跨平台剪贴板历史工具，面向 macOS 和 Windows，并�
 - 官网：Astro 6，目录 `site/`
 - 打包发布：GitHub Actions + `tauri-apps/tauri-action`
 
-当前源码版本为 `1.0.0`，最新公开版见 [GitHub Releases](https://github.com/bells/mclip/releases/latest)。根目录 `package.json` 是应用版本来源，Tauri 通过 `"version": "../package.json"` 读取。Cargo、官网 package 和前端版本回退值需同步；官网结构化版本直接读取 `site/package.json`。v1.0.0 的发布和原生验收分别记录在 [验收文档](openspec/changes/prepare-v1-0-0-release/verification.md)。
+当前源码与 [公开版 v1.0.0](https://github.com/bells/mclip/releases/tag/v1.0.0) 一致（2026-12-13 发布）。根目录 `package.json` 是应用版本来源，Tauri 通过 `"version": "../package.json"` 读取。Cargo、官网 package 和前端版本回退值需同步；官网结构化版本直接读取 `site/package.json`。v1.0.0 的发布和原生验收分别记录在 [验收文档](openspec/changes/prepare-v1-0-0-release/verification.md)。
 
 ## 文档与代码上下文
 
@@ -29,7 +29,7 @@ MClip 是一个跨平台剪贴板历史工具，面向 macOS 和 Windows，并�
 
 ## 核心体验
 
-- 托盘或菜单栏常驻，点击托盘图标显示或隐藏主窗口。右键菜单提供偏好设置、分隔线与退出；语言保存后更新已有菜单项，不重建 status item。
+- 托盘或菜单栏常驻，点击托盘图标显示或隐藏主窗口。右键菜单提供暂停或继续记录、偏好设置与退出；语言保存后更新已有菜单项，不重建 status item。
 - macOS 左键释放切换主窗口，右键释放临时给 `NSStatusItem` 绑定菜单，由 AppKit 在状态栏图标下方展示，关闭后解除绑定。Windows 保留原生右键菜单；Linux AppIndicator 不发送点击事件或图标位置，菜单额外提供“打开 MClip”，使用居中后备位置且不依赖快捷键。
 - macOS 菜单栏图标设置稳定 `NSStatusItem.autosaveName`，用于恢复用户拖动后的菜单栏位置；不要承诺可强制最右排序。
 - macOS 的浅色菜单栏图标必须设置为原生 Template Image，让系统根据菜单栏/壁纸/深浅色状态自动着色。
@@ -87,8 +87,9 @@ site/src/pages/{zh,en,ja}/index.astro     中英日官网首页
 site/src/pages/{zh,en,ja}/changelog.astro 中英日版本更新日志
 site/src/i18n/locales.ts                官网语言路由与 locale 元数据
 site/public/llms.txt                   AI/搜索可读取的公开产品事实
-site/public/videos/                    官网 Hero 视频及 poster
-site/scripts/render-hero-video.m       使用 macOS AVFoundation 生成可复现 Hero MP4/poster
+site/public/screenshots/              v1.0.0 三语首屏截图和分享卡片，路径由 productScreenshot 生成
+site/public/videos/                   历史演示视频及 poster，保留旧链接
+site/scripts/render-hero-video.m       历史演示生成脚本
 performance/final-v0.1.1-runtime-performance.md
                                         v0.1.1 性能协议、结果与验证边界
 

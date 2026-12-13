@@ -14,9 +14,9 @@ MClip is a tray-first clipboard history tool for macOS and Windows, with a Linux
 
 ## Current Release Baseline
 
-This document describes v1.0.0. As of 2026-12-04, its tag exists and the first release run stopped at version validation. [GitHub's latest public Release](https://github.com/bells/mclip/releases/latest) remains v0.2.0. See the [v1.0.0 verification record](openspec/changes/prepare-v1-0-0-release/verification.md) for draft assets, native checks, and recovery.
+[MClip v1.0.0](https://github.com/bells/mclip/releases/tag/v1.0.0) was published on December 13, 2026. See the [verification record](openspec/changes/prepare-v1-0-0-release/verification.md) for release assets, native coverage and rollback.
 
-本文描述 v1.0.0。2026-12-04 核对时，v1.0.0 已有标签，首次流水线停在版本校验，最新公开版仍为 v0.2.0。
+MClip v1.0.0 已于 2026-12-13 发布，提供 macOS ARM64、Windows x64 和 Linux x86_64 预览包，另有对应的 CLI 和 SHA-256 校验文件。
 
 The desktop shell provides:
 
@@ -53,7 +53,7 @@ The app has no accounts, cloud sync, remote clipboard storage, or uploaded usage
 - macOS uses ad-hoc signing and is not notarized; Windows installers are unsigned and may need the WebView2 bootstrapper.
 - Linux x86_64 preview assets include DEB, AppImage, CLI, and checksum files. Installation, clipboard ownership, tray positioning and compositor behavior are covered by the [Linux native smoke protocol](docs/linux-support.md#native-smoke-protocol).
 - Linux capabilities are reported independently as available, degraded, or unavailable. X11/XWayland and each named Wayland compositor require their own native evidence; Linux signature-first polling remains an open implementation task.
-- Version synchronization, synthetic migration/downgrade tests, tag publication, and same-Release CLI/checksum verification are recorded for v0.2.0. Native packaged smoke and public-installer verification remain independently open; a public Release does not convert those scenarios into native passes.
+- The v1.0.0 workflow verified all three CLI binaries against their SHA-256 companions and checked Linux package availability. Packaged desktop behavior and public installer tests are tracked separately.
 
 ## Brand Personality
 

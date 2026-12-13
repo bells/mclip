@@ -7,8 +7,8 @@ import SiteLayout from "../../layouts/SiteLayout.astro";
 <SiteLayout
   lang="zh"
   path="/zh/changelog/"
-  title="mclip 更新日志"
-  description="mclip 的公开版本更新记录。"
+  title="MClip 更新日志"
+  description="MClip 的公开版本更新记录。"
 >
   <main class="text-page">
     <div class="text-page-nav">
@@ -17,7 +17,7 @@ import SiteLayout from "../../layouts/SiteLayout.astro";
     </div>
     <h1>更新日志</h1>
     <article class="release-note" id="v1.0.0">
-      <p class="eyebrow">1.0.0</p>
+      <p class="eyebrow">1.0.0 · 2026-12-13 正式发布</p>
       <h2>更快找到历史，随时暂停记录</h2>
       <p>
         搜索支持中文短词、标识符片段，以及 <code>type:text</code>、<code>type:image</code>、<code>type:files</code> 和 <code>is:pinned</code> 筛选。较早的记录按页载入。桌面和 CLI 默认共用本地 SQLite 历史，首次使用时会导入旧历史并保留原有 JSON 文件和图片。
@@ -28,6 +28,8 @@ import SiteLayout from "../../layouts/SiteLayout.astro";
       <p>
         <code>mclip-cli get --latest --kind text --raw</code> 可输出最近一条文本的本地原文。Linux x86_64 仍为预览版，实际能力取决于桌面会话。
       </p>
+      <p>普通历史默认保留 200 条，最多 5,000 条，置顶另计。点击放大镜可组合类型、置顶和关键词。开启自动粘贴时，按住 Shift 单击或按 Shift+Enter 可临时只复制。</p>
+      <a class="back-link" href="https://github.com/bells/mclip/releases/tag/v1.0.0">下载 MClip v1.0.0 ↗</a>
     </article>
     <article class="release-note">
       <p class="eyebrow">0.2.0 · 2026-09-19 正式发布</p>

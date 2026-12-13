@@ -1,5 +1,6 @@
 ---
-import { localizedPath, type SiteLocale } from "../i18n/locales";
+import { publicReleaseVersion } from "../releases";
+import { productScreenshot, localizedPath, type SiteLocale } from "../i18n/locales";
 import LanguageNav from "./LanguageNav.astro";
 
 interface Props {
@@ -28,67 +29,60 @@ const copy: Record<
   SiteLocale,
   {
     agents: string;
-    demoAlt: string;
-    demoCaption: string;
-    demoLabel: string;
+    screenshotAlt: string;
+    enlarge: string;
+    screenshotCaption: string;
     features: string;
     install: string;
     mainNavigation: string;
     productSummary: string;
-    pause: string;
-    play: string;
     shortcut: string;
   }
 > = {
   zh: {
     agents: "Agent/CLI",
-    demoAlt: "mclip 主窗口与独立详情预览",
-    demoCaption: "搜索、选择、独立详情与复制，一次完成。",
-    demoLabel: "mclip 搜索、选择和独立详情预览演示",
+    screenshotAlt: "MClip 筛选文本历史，右侧显示所选 JSON 和格式化操作",
+    screenshotCaption: "用 type:text 筛选文本，在右侧预览 JSON。",
+    enlarge: "查看大图",
     features: "功能",
     install: "安装",
     mainNavigation: "主导航",
     productSummary: "产品摘要",
-    pause: "暂停演示",
-    play: "播放演示",
     shortcut: "默认快捷键",
   },
   en: {
     agents: "Agent CLI",
-    demoAlt: "mclip main window and independent detail preview",
-    demoCaption: "Search, select, preview independently, and copy.",
-    demoLabel: "mclip search, selection, and independent detail preview demo",
+    screenshotAlt: "MClip filtered to text with the selected JSON and formatting tools on the right",
+    screenshotCaption: "Filter with type:text and preview the selected JSON.",
+    enlarge: "View full size",
     features: "Features",
     install: "Install",
     mainNavigation: "Main navigation",
     productSummary: "Product summary",
-    pause: "Pause demo",
-    play: "Play demo",
     shortcut: "Default shortcut",
   },
   ja: {
     agents: "Agent CLI",
-    demoAlt: "mclip のメインウィンドウと独立した詳細プレビュー",
-    demoCaption: "検索、選択、独立プレビュー、コピーをすばやく完了。",
-    demoLabel: "mclip の検索、選択、独立した詳細プレビューのデモ",
+    screenshotAlt: "MClip でテキスト履歴を絞り込み、右側に JSON と整形操作を表示",
+    screenshotCaption: "type:text で絞り込み、右側で JSON を確認。",
+    enlarge: "画像を拡大",
     features: "機能",
     install: "インストール",
     mainNavigation: "メインナビゲーション",
     productSummary: "製品概要",
-    pause: "デモを一時停止",
-    play: "デモを再生",
     shortcut: "既定のショートカット",
   },
 };
 const t = copy[lang];
+const screenshot = productScreenshot(lang);
 const homePath = localizedPath(lang, "/en/");
 ---
 
 <header class="site-hero">
   <nav class="topbar" aria-label={t.mainNavigation}>
-    <a class="brand" href={homePath} aria-label="mclip">
+    <a class="brand" href={homePath} aria-label="MClip">
       <img src="/app-icon.png" alt="" />
-      <span>mclip</span>
+      <span>MClip</span>
     </a>
     <div class="nav-links">
       <a href="#features">{t.features}</a>
@@ -101,6 +95,9 @@ const homePath = localizedPath(lang, "/en/");
 
   <div class="hero-shell">
     <div class="hero-content">
+      <a class="hero-release" href={localizedPath(lang, "/en/changelog/")}>
+        MClip v{publicReleaseVersion} <span aria-hidden="true">→</span>
+      </a>
       <h1><span>{title}</span>{" "}<span>{titleAccent}</span></h1>
       <p class="hero-copy">{description}</p>
       <div class="hero-actions">
@@ -118,30 +115,13 @@ const homePath = localizedPath(lang, "/en/");
     </div>
 
     <figure class="hero-figure">
-      <video
-        class="hero-product"
-        loop
-        muted
-        playsinline
-        preload="metadata"
-        controls
-        poster="/videos/mclip-v0.2.0-demo-poster.png"
-        width="1280"
-        height="960"
-        aria-label={t.demoLabel}
-        data-hero-demo
-      >
-        <source src="/videos/mclip-v0.2.0-demo.mp4" type="video/mp4" />
-        <img
-          src="/videos/mclip-v0.2.0-demo-poster.png"
-          alt={t.demoAlt}
-          width="1280"
-          height="960"
-        />
-      </video>
+      <a href={screenshot} aria-label={`${t.enlarge} · ${t.screenshotAlt}`}>
+        <img class="hero-product" src={screenshot} alt={t.screenshotAlt}
+          width="1344" height="976" fetchpriority="high" />
+      </a>
       <figcaption>
-        <span>{t.demoCaption}</span>
-        <button type="button" data-demo-toggle data-play-label={t.play} data-pause-label={t.pause} hidden>{t.play}</button>
+        <span>{t.screenshotCaption}</span>
+        <a href={screenshot}>{t.enlarge} <span aria-hidden="true">↗</span></a>
       </figcaption>
     </figure>
   </div>
@@ -150,24 +130,3 @@ const homePath = localizedPath(lang, "/en/");
     {proofItems.map((item) => <li>{item}</li>)}
   </ul>
 </header>
-
-<script>
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const heroVideos = document.querySelectorAll<HTMLVideoElement>("[data-hero-demo]");
-  heroVideos.forEach((video) => {
-    const button = video.closest("figure")?.querySelector<HTMLButtonElement>("[data-demo-toggle]");
-    if (!button) return;
-    button.hidden = false;
-    const syncLabel = () => {
-      button.textContent = (video.paused ? button.dataset.playLabel : button.dataset.pauseLabel) ?? "";
-    };
-    const play = () => { void video.play().catch(syncLabel); };
-    button.addEventListener("click", () => video.paused ? play() : video.pause());
-    video.addEventListener("play", syncLabel);
-    video.addEventListener("pause", syncLabel);
-    // Native controls remain usable without JavaScript; reduced motion starts on the poster.
-    const syncMotion = () => reducedMotion.matches ? video.pause() : play();
-    syncMotion();
-    reducedMotion.addEventListener("change", syncMotion);
-  });
-</script>

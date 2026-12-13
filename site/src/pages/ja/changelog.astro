@@ -7,8 +7,8 @@ import SiteLayout from "../../layouts/SiteLayout.astro";
 <SiteLayout
   lang="ja"
   path="/ja/changelog/"
-  title="mclip 更新履歴"
-  description="mclip の公開リリースノートです。"
+  title="MClip 更新履歴"
+  description="MClip の公開リリースノートです。"
 >
   <main class="text-page">
     <div class="text-page-nav">
@@ -17,7 +17,7 @@ import SiteLayout from "../../layouts/SiteLayout.astro";
     </div>
     <h1>更新履歴</h1>
     <article class="release-note" id="v1.0.0">
-      <p class="eyebrow">1.0.0</p>
+      <p class="eyebrow">1.0.0 · 2026 年 12 月 13 日正式公開</p>
       <h2>履歴をすばやく検索し、トレイから記録を一時停止</h2>
       <p>
         中国語の短い語句や識別子の一部を検索でき、<code>type:text</code>、<code>type:image</code>、<code>type:files</code>、<code>is:pinned</code> で絞り込めます。古い履歴はページ単位で読み込みます。アプリと CLI は標準で同じローカル SQLite 履歴を使います。初回利用時に以前の履歴を取り込み、元の JSON ファイルと画像を保持します。
@@ -28,6 +28,8 @@ import SiteLayout from "../../layouts/SiteLayout.astro";
       <p>
         <code>mclip-cli get --latest --kind text --raw</code> は直近のテキスト項目をそのまま出力します。Linux x86_64 は引き続きプレビュー版で、利用できる機能はセッションによって異なります。
       </p>
+      <p>通常の履歴は既定で 200 件、最大 5,000 件まで保存でき、ピン留めは別枠です。虫眼鏡から種類やピン留めを選び、キーワードで絞り込めます。自動ペーストが有効でも Shift＋クリックまたは Shift+Enter でコピーだけを実行できます。</p>
+      <a class="back-link" href="https://github.com/bells/mclip/releases/tag/v1.0.0">ダウンロード MClip v1.0.0 ↗</a>
     </article>
     <article class="release-note">
       <p class="eyebrow">0.2.0 · 2026 年 9 月 19 日正式公開</p>

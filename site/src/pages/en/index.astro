@@ -11,7 +11,7 @@ import { desktopDownloads, isSiteVersionPublished, macAppBundle, publicReleaseVe
 const features = [
   {
     title: "Open from the tray",
-    body: "Open mclip from the menu bar or system tray. In v1.0.0, pause capture from the tray or change the global shortcut in Behavior settings.",
+    body: "Open MClip from the menu bar or system tray. In v1.0.0, pause capture from the tray or change the global shortcut in Behavior settings.",
   },
   {
     title: "Text, images, and files",
@@ -23,7 +23,7 @@ const features = [
   },
   {
     title: "Keyboard first",
-    body: "Type to search, use arrow keys to select, and press Enter to copy. In v1.0.0, use filters like type:text or is:pinned to narrow your history.",
+    body: "Use the magnifier or combine type:text and is:pinned with keywords. With Auto Paste on, press Shift+Enter to copy without pasting.",
   },
   {
     title: "Local by default",
@@ -75,7 +75,11 @@ const installItems = [
 
 const faqItems = [
   {
-    question: "Does mclip upload my clipboard contents?",
+    question: "What happens to my history when I upgrade?",
+    answer: "Quit the old app and back up its configuration folder first. MClip imports legacy JSON history and available images into its local SQLite store on first access and keeps the originals. Update mclip-cli too so it can see new entries.",
+  },
+  {
+    question: "Does MClip upload my clipboard contents?",
     answer: "No. History, settings, and generated image assets stay on your computer in the local app configuration directory. The Windows installer may only access the network to install WebView2 when it is missing.",
   },
   {
@@ -91,8 +95,8 @@ const faqItems = [
     answer: "Yes for now. The Windows package is not code-signed yet, so SmartScreen may warn about an unknown publisher. Install only GitHub Releases you trust.",
   },
   {
-    question: "How many items can mclip keep?",
-    answer: "In v1.0.0, new installs keep up to 200 ordinary items by default, configurable from 10 to 5,000. Main-window and archive-group counts are separate, and mclip can save text, images, files, or only selected types. The pin limit defaults to 10, adjustable from 5 to 20 in History settings. Lowering it keeps existing pins; pins do not consume ordinary history or display counts.",
+    question: "How many items can MClip keep?",
+    answer: "In v1.0.0, new installs keep up to 200 ordinary items by default, configurable from 10 to 5,000. Main-window and archive-group counts are separate, and MClip can save text, images, files, or only selected types. The pin limit defaults to 10, adjustable from 5 to 20 in History settings. Lowering it keeps existing pins; pins do not consume ordinary history or display counts.",
   },
 ];
 ---
@@ -100,18 +104,18 @@ const faqItems = [
 <SiteLayout
   lang="en"
   path="/en/"
-  title="mclip - Lightweight, local-first clipboard history"
-  description="mclip is a local-first clipboard history app for macOS, Windows, and Linux, with text, image, and file history, independent previews, tray shortcuts, and an AI Agent CLI with Agent Mode."
+  title="MClip - Lightweight, local-first clipboard history"
+  description="MClip is a local-first clipboard history app for macOS, Windows, and Linux x86_64 (preview), with text, image, and file history, independent previews, tray shortcuts, and an AI Agent CLI with Agent Mode."
   faqItems={faqItems}
 >
   <Hero
     lang="en"
     title="Copy once."
     titleAccent="Find it again."
-    description="Text, images, and files. Search your clipboard history, preview what you need, and copy it back."
-    primaryCta="Download mclip"
+    description="Search text, images, and files on your device. Filter by type, preview a match, and copy it again."
+    primaryCta="Download MClip"
     secondaryCta="View on GitHub"
-    utilityLabel="macOS · Windows · Linux"
+    utilityLabel="macOS · Windows · Linux preview"
     proofItems={["Text · Images · Files", "Local history", "Open source"]}
   />
 
@@ -131,6 +135,7 @@ const faqItems = [
       exampleLabel="Common commands"
       examples={[
         "mclip-cli agent --last 5 --json",
+        "mclip-cli get --latest --kind text --json",
         "mclip-cli list --limit 5 --json",
         "mclip-cli context --last 3 --format markdown",
         "mclip-cli add \"note from agent\"",
@@ -152,7 +157,7 @@ const faqItems = [
         <h2>Your clipboard history stays on your computer.</h2>
       </div>
       <p>
-        mclip keeps clipboard contents on your device. Detected sensitive text is masked by default, while the local history is stored as plaintext. Masking is not encryption at rest. Detection and source exclusions use best-effort rules.
+        MClip keeps clipboard contents on your device. Detected sensitive text is masked by default, while the local history is stored as plaintext. Masking is not encryption at rest. Detection and source exclusions use best-effort rules.
       </p>
     </section>
 

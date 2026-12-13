@@ -61,11 +61,13 @@ p { color: var(--muted); font-size: 15px; line-height: 1.75; overflow-wrap: anyw
 .shortcut-hint { display: flex; align-items: center; gap: 8px; margin-top: 24px; font-size: 12px; }
 kbd { display: inline-flex; align-items: center; justify-content: center; min-height: 29px; padding: 3px 9px; color: var(--muted); border: 1px solid #46574b; border-radius: 4px; font-family: var(--mono); font-size: 11px; }
 .hero-figure { margin: 0; }
-.hero-product { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; background: #080d09; border: 1px solid #3a493d; border-radius: 6px; }
+.hero-product { display: block; width: 100%; height: auto; aspect-ratio: 84 / 61; background: #080d09; border: 1px solid #3a493d; border-radius: 14px; }
 .hero-figure figcaption { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 8px 0 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
 .hero-figure figcaption > span { min-width: 0; }
-.hero-figure button { flex-shrink: 0; min-height: 44px; padding: 0; color: var(--muted); background: none; border: none; font-size: 12px; }
-.hero-figure button:hover { color: var(--leaf); }
+.hero-release, .hero-figure figcaption a { display: inline-flex; align-items: center; gap: 6px; color: var(--leaf); min-height: 44px; white-space: nowrap; }
+.hero-release { margin-bottom: 6px; font: 14px var(--mono); }
+.hero-release:hover, .hero-figure figcaption a:hover { text-decoration: underline; }
+.hero-figure > a { display: block; cursor: zoom-in; }
 .proof-strip { display: flex; justify-content: center; gap: 0; padding: 20px 0; list-style: none; border-block: 1px solid var(--line); }
 .proof-strip li { padding-inline: 42px; font-size: 13px; color: var(--muted); }
 .proof-strip li + li { border-left: 1px solid #46574b; }
@@ -129,6 +131,7 @@ summary::-webkit-details-marker { display: none; }
 .release-note { max-width: 820px; padding-block: 32px; border-top: 1px solid var(--line); }
 .release-note h2 { margin-bottom: 20px; font-size: 27px; }
 .release-note p + p { margin-top: 18px; }
+.release-note > a { display: inline-block; margin-top: 18px; }
 .release-note code { font-family: var(--mono); font-size: .85em; color: var(--ink); overflow-wrap: anywhere; }
 
 @media (max-width: 980px) {
@@ -164,9 +167,11 @@ summary::-webkit-details-marker { display: none; }
 
 @media (max-width: 620px) {
   .language-nav { flex-basis: 100%; justify-content: flex-end; }
-  .nav-links { gap: 0 14px; font-size: 12px; }
+  .topbar { position: relative; padding-block: 10px 0; }
+  .topbar .language-nav { position: absolute; top: 10px; right: 0; gap: 8px; }
+  .nav-links { gap: 0 10px; font-size: 12px; }
   .language-nav a { min-height: 44px; }
-  .hero-shell { gap: 30px; padding-block: 28px 34px; }
+  .hero-shell { gap: 24px; padding-block: 12px 34px; }
   h1 { font-size: clamp(36px, 10vw, 48px); letter-spacing: -.05em; }
   :lang(ja) .hero-content h1 { font-size: clamp(28px, 8.5vw, 44px); }
   .hero-copy { font-size: 16px; }

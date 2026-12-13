@@ -34,3 +34,7 @@ export function localizedPaths(currentPath: string) {
     SITE_LOCALE_LIST.map((locale) => [locale, localizedPath(locale, currentPath)]),
   ) as Record<SiteLocale, string>;
 }
+
+export function productScreenshot(lang: SiteLocale, social = false) {
+  return `/screenshots/mclip-v1.0.0-${lang}${social ? "-social" : ""}.png`;
+}

@@ -2,7 +2,7 @@
 
 Reviewed against source on 2026-09-16. This is implementation context for new changes; it does not certify a release. See [the OpenSpec index](README.md) for baseline specs, active changes, and evidence boundaries, and [AGENTS.md](../AGENTS.md) for the detailed code map.
 
-项目源码版本为 `1.0.0`，包含七个窗口、中英日三语、托盘暂停、可配置全局快捷键和长历史搜索。Linux 是 x86_64 预览实现。原生场景和发布状态见 [v1.0.0 验收记录](changes/prepare-v1-0-0-release/verification.md)。
+项目源码与 2026-12-13 公开发布的 `v1.0.0` 一致，包含七个窗口、中英日三语、托盘暂停、可配置全局快捷键和长历史搜索。Linux 是 x86_64 预览实现。原生场景和发布状态见 [v1.0.0 验收记录](changes/prepare-v1-0-0-release/verification.md)。
 
 ## Purpose
 

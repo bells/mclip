@@ -23,7 +23,7 @@ const features = [
   },
   {
     title: "キーボードで素早く",
-    body: "入力して検索、矢印キーで選択、Enter でコピー。v1.0.0 では type:text や is:pinned で履歴を絞り込めます。",
+    body: "虫眼鏡から種類を選ぶか、type:text や is:pinned とキーワードを組み合わせて検索。自動ペーストが有効でも Shift+Enter で今回はコピーだけにできます。",
   },
   {
     title: "履歴はこの端末に",
@@ -75,7 +75,11 @@ const installItems = [
 
 const faqItems = [
   {
-    question: "mclip はクリップボードの内容をアップロードしますか？",
+    question: "アップグレード後も履歴は残りますか？",
+    answer: "旧版を終了し、設定フォルダーをバックアップしてください。初回アクセス時に旧 JSON 履歴と利用可能な画像をローカルの SQLite 履歴に移行し、元のファイルも残します。新しい履歴を参照するには mclip-cli も更新してください。",
+  },
+  {
+    question: "MClip はクリップボードの内容をアップロードしますか？",
     answer: "いいえ。履歴、設定、生成した画像アセットはローカルのアプリ設定ディレクトリに保存されます。Windows インストーラーは WebView2 がない場合に限り、そのランタイムを取得するためネットワークへ接続することがあります。",
   },
   {
@@ -92,7 +96,7 @@ const faqItems = [
   },
   {
     question: "履歴は何件保存できますか？",
-    answer: "v1.0.0 の新規インストールでは、通常の履歴を既定で 200 件まで保存し、10～5,000 件の範囲で設定できます。メインウィンドウと履歴グループの表示件数は別々に設定でき、テキスト、画像、ファイルから保存する種類も選べます。 ピン留めは既定で 10 件、履歴設定で 5〜20 件に変更できます。上限を下げても既存項目を保持し、通常履歴や表示件数には含まれません。",
+    answer: "v1.0.0 の新規インストールでは、通常の履歴を既定で 200 件まで保存し、10～5,000 件の範囲で設定できます。メインウィンドウと履歴グループの表示件数は別々に設定でき、テキスト、画像、ファイルから保存する種類も選べます。ピン留めは既定で 10 件、履歴設定で 5〜20 件に変更できます。上限を下げても既存項目を保持し、通常履歴や表示件数には含まれません。",
   },
 ];
 ---
@@ -100,18 +104,18 @@ const faqItems = [
 <SiteLayout
   lang="ja"
   path="/ja/"
-  title="mclip - 軽量でローカルファーストなクリップボード履歴"
-  description="mclip は macOS、Windows、Linux 向けのローカルファーストなクリップボード履歴アプリです。テキスト、画像、ファイルの履歴、独立したプレビュー、トレイショートカット、Agent Mode 対応の AI Agent CLI を備えています。"
+  title="MClip - 軽量でローカルファーストなクリップボード履歴"
+  description="MClip は macOS、Windows、Linux x86_64（プレビュー）向けのローカルファーストなクリップボード履歴アプリです。テキスト、画像、ファイルの履歴、独立したプレビュー、トレイショートカット、Agent Mode 対応の AI Agent CLI を備えています。"
   faqItems={faqItems}
 >
   <Hero
     lang="ja"
     title="コピーしたものを、"
     titleAccent="もう一度手元に。"
-    description="テキスト、画像、ファイルをローカルに保存。検索して確認し、必要な内容をすぐにコピー。"
-    primaryCta="mclip をダウンロード"
+    description="テキスト、画像、ファイルを端末に保存。種類やキーワードで絞り込み、内容を確認してもう一度コピー。"
+    primaryCta="MClip をダウンロード"
     secondaryCta="GitHub で見る"
-    utilityLabel="macOS · Windows · Linux"
+    utilityLabel="macOS · Windows · Linux プレビュー"
     proofItems={["テキスト · 画像 · ファイル", "ローカル保存", "オープンソース"]}
   />
 
@@ -131,6 +135,7 @@ const faqItems = [
       exampleLabel="よく使うコマンド"
       examples={[
         "mclip-cli agent --last 5 --json",
+        "mclip-cli get --latest --kind text --json",
         "mclip-cli list --limit 5 --json",
         "mclip-cli context --last 3 --format markdown",
         "mclip-cli add \"note from agent\"",
@@ -152,7 +157,7 @@ const faqItems = [
         <h2>クリップボード履歴は、このコンピューターに。</h2>
       </div>
       <p>
-        mclip はクリップボードの内容を端末内に保存します。検出した機密テキストは既定でマスクされ、履歴は平文で保存されます。マスクは保存時の暗号化ではなく、検出やコピー元の除外はベストエフォートです。
+        MClip はクリップボードの内容を端末内に保存します。検出した機密テキストは既定でマスクされ、履歴は平文で保存されます。マスクは保存時の暗号化ではなく、検出やコピー元の除外はベストエフォートです。
       </p>
     </section>
 

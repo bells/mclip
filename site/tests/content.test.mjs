@@ -11,15 +11,15 @@ test("Chinese, English, and Japanese homepages expose the core product promise",
 
   assert.match(zh, /轻量、本地优先/);
   assert.match(zh, /macOS、Windows 和 Linux/);
-  assert.match(zh, /下载 mclip/);
+  assert.match(zh, /下载 MClip/);
   assert.match(zh, /Linux x86_64 预览版/);
   assert.match(en, /Lightweight, local-first/);
   assert.match(en, /macOS, Windows, and Linux/);
-  assert.match(en, /Download mclip/);
+  assert.match(en, /Download MClip/);
   assert.match(en, /Linux x86_64 preview/);
   assert.match(ja, /軽量でローカルファースト/);
   assert.match(ja, /macOS、Windows、Linux/);
-  assert.match(ja, /mclip をダウンロード/);
+  assert.match(ja, /MClip をダウンロード/);
   assert.match(ja, /Linux x86_64 プレビュー/);
 });
 
@@ -242,8 +242,8 @@ test("layout exposes structured data for search and AI summaries", async () => {
   assert.match(layout, /WebPage/);
   assert.match(layout, /Organization/);
   assert.match(layout, /SoftwareApplication/);
-  assert.match(layout, /VideoObject/);
-  assert.match(layout, /mclip-v0\.2\.0-demo\.mp4/);
+  assert.doesNotMatch(layout, /VideoObject|demo-video|\/videos\//);
+  assert.match(layout, /productScreenshot\(lang, true\)/);
   assert.match(layout, /FAQPage/);
   assert.match(layout, /installUrl/);
   assert.match(layout, /AI Agent clipboard context/);
@@ -252,7 +252,7 @@ test("layout exposes structured data for search and AI summaries", async () => {
   assert.match(en, /faqItems=\{faqItems\}/);
   assert.match(ja, /faqItems=\{faqItems\}/);
   assert.match(layout, /SITE_LOCALE_LIST\.map/);
-  assert.match(layout, /meta\.demoDescription/);
+  assert.match(layout, /screenshot: .*productScreenshot\(lang\)/);
 });
 
 test("public SEO files expose crawl and sitemap hints", async () => {
@@ -285,7 +285,7 @@ test("public SEO files expose crawl and sitemap hints", async () => {
 test("public AI discovery file describes canonical mclip facts", async () => {
   const llms = await read("public/llms.txt");
 
-  assert.match(llms, /# mclip/);
+  assert.match(llms, /# MClip/);
   assert.match(llms, /Default homepage: https:\/\/www\.mclip\.cn\/en\//);
   assert.match(llms, /https:\/\/www\.mclip\.cn\/zh\//);
   assert.match(llms, /https:\/\/www\.mclip\.cn\/en\//);
@@ -298,7 +298,7 @@ test("public AI discovery file describes canonical mclip facts", async () => {
   assert.match(llms, /mclip-cli command names, help, and output remain English-first/);
   assert.match(llms, /macOS and Windows/);
   assert.match(llms, /does not upload clipboard contents/);
-  assert.match(llms, /Do not claim that mclip has cloud sync/);
+  assert.match(llms, /Do not claim that MClip has cloud sync/);
 });
 
 test("footer exposes the AI-readable llms.txt file", async () => {
@@ -323,47 +323,31 @@ test("layout bundles the site stylesheet through Astro", async () => {
   assert.doesNotMatch(layout, /href="\/styles\/global\.css"/);
 });
 
-test("hero uses a controllable product video and respects reduced motion", async () => {
+test("v1.0.0 uses localized product and social screenshots without playback", async () => {
   const hero = await read("src/components/Hero.astro");
-  const css = await read("src/styles/global.css");
-  const renderer = await read("scripts/render-hero-video.m");
-  const video = await readFile(
-    new URL("../public/videos/mclip-v0.2.0-demo.mp4", import.meta.url),
-  );
-  const poster = await readFile(
-    new URL("../public/videos/mclip-v0.2.0-demo-poster.png", import.meta.url),
-  );
-  const width = poster.readUInt32BE(16);
-  const height = poster.readUInt32BE(20);
-
-  assert.match(hero, /<video/);
-  assert.match(hero, /controls/);
-  assert.match(hero, /data-demo-toggle/);
-  assert.doesNotMatch(hero, /\n\s*autoplay\s*\n/);
-  assert.match(hero, /loop/);
-  assert.match(hero, /muted/);
-  assert.match(hero, /playsinline/);
-  assert.match(hero, /preload="metadata"/);
-  assert.match(hero, /poster="\/videos\/mclip-v0\.2\.0-demo-poster\.png"/);
-  assert.match(hero, /src="\/videos\/mclip-v0\.2\.0-demo\.mp4" type="video\/mp4"/);
-  assert.match(hero, new RegExp(`width="${width}"`));
-  assert.match(hero, new RegExp(`height="${height}"`));
-  assert.equal(video.subarray(4, 8).toString("ascii"), "ftyp");
-  assert.ok(video.byteLength < 1_500_000, "hero video should stay below 1.5 MB");
-  assert.match(hero, /prefers-reduced-motion: reduce/);
-  assert.match(css, /\.hero-product\s*{[^}]*height:\s*auto;/s);
-  assert.match(css, /\.hero-product\s*{[^}]*aspect-ratio:\s*4 \/ 3;/s);
-  assert.match(css, /\.hero-figure figcaption\s*{[^}]*margin:\s*8px 0 0;/s);
-  assert.doesNotMatch(css, /\.hero-figure figcaption\s*{[^}]*margin:\s*-/s);
-  assert.match(renderer, /@"history"/);
-  assert.match(renderer, /searchNumbers = @\[ @2, @7, @12, @18/);
-  assert.match(renderer, /11 - 60/);
-  assert.match(renderer, /Files #18/);
-  assert.match(renderer, /File history pastes back as real files/);
-  assert.match(renderer, /Finder or Explorer/);
-  assert.doesNotMatch(renderer, /OpenSpec|http_proxy|IMG_1363|Almanac|Sublime Text/);
-  assert.match(renderer, /height = 842\.0 - filtered \* 128\.0/);
-  assert.match(renderer, /footerY = y \+ height - 142\.0/);
+  const llms = await read("public/llms.txt");
+  const releases = await read("src/releases.ts");
+  assert.match(releases, /publicReleaseVersion = "1\.0\.0"/);
+  assert.match(llms, /Public release: v1\.0\.0, published 2026-12-13/);
+  assert.doesNotMatch(llms, /\/videos\//);
+  assert.doesNotMatch(hero, /<video|data-demo-toggle|<script/);
+  assert.match(hero, /productScreenshot\(lang\)/);
+  assert.match(hero, /href=\{screenshot\}/);
+  assert.match(hero, /width="1344" height="976" fetchpriority="high"/);
+  for (const lang of ["zh", "en", "ja"]) {
+    const page = await read(`src/pages/${lang}/index.astro`);
+    assert.match(page, /SQLite/);
+    assert.match(page, /Shift\+Enter/);
+    assert.match(page, /mclip-cli get --latest --kind text --json/);
+    for (const [suffix, width, height] of [["", 1344, 976], ["-social", 1200, 630]]) {
+      const url = new URL(`../public/screenshots/mclip-v1.0.0-${lang}${suffix}.png`, import.meta.url);
+      const png = await readFile(url);
+      assert.equal(png.subarray(1, 4).toString("ascii"), "PNG");
+      assert.equal(png.readUInt32BE(16), width);
+      assert.equal(png.readUInt32BE(20), height);
+      assert.ok(png.length < 512 * 1024);
+    }
+  }
 });
 
 test("mobile layout wraps long copy and isolates the hero image", async () => {
