@@ -12,7 +12,8 @@
     "dev": "node scripts/run-astro.mjs dev",
     "build": "node scripts/run-astro.mjs build",
     "preview": "node scripts/run-astro.mjs preview",
-    "test": "node --test tests/content.test.mjs"
+    "test": "node --test tests/content.test.mjs",
+    "indexnow": "node scripts/indexnow.mjs"
   },
   "dependencies": {
     "astro": "^6.4.4"

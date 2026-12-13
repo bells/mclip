@@ -63,6 +63,7 @@ pnpm run cli:build
 pnpm run cli:install
 pnpm run site:test
 pnpm run site:build
+pnpm run site:indexnow
 ```
 
 `pnpm run check` 会执行：
@@ -90,6 +91,7 @@ site/public/llms.txt                   AI/搜索可读取的公开产品事实
 site/public/screenshots/              v1.0.0 三语首屏截图和分享卡片，路径由 productScreenshot 生成
 site/public/videos/                   历史演示视频及 poster，保留旧链接
 site/scripts/render-hero-video.m       历史演示生成脚本
+site/scripts/indexnow.mjs              官网部署后向 IndexNow 推送 sitemap 内 URL，key 文件位于 site/public/
 performance/final-v0.1.1-runtime-performance.md
                                         v0.1.1 性能协议、结果与验证边界
 

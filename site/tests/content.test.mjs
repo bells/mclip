@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { parseSitemapUrls } from "../scripts/indexnow.mjs";
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -229,6 +230,7 @@ test("shared SEO metadata declares three localized routes and social image", asy
   assert.match(layout, /twitter:card/);
   assert.match(layout, /twitter:url/);
   assert.match(layout, /<meta name="baidu-site-verification" content="[^"]+" \/>/);
+  assert.match(layout, /<meta name="bytedance-verification-code" content="[^"]+" \/>/);
 });
 
 test("layout exposes structured data for search and AI summaries", async () => {
@@ -306,6 +308,20 @@ test("footer exposes the AI-readable llms.txt file", async () => {
   const footer = await read("src/components/SiteFooter.astro");
 
   assert.match(footer, /href="\/llms\.txt"/);
+});
+
+test("IndexNow key file matches the submission script and covers every sitemap URL", async () => {
+  const script = await read("scripts/indexnow.mjs");
+  const sitemap = await read("public/sitemap.xml");
+  const [, key] = script.match(/const KEY = "([^"]+)";/) ?? [];
+  const urls = parseSitemapUrls(sitemap);
+
+  assert.match(key ?? "", /^[a-zA-Z0-9-]{8,128}$/);
+  assert.equal(await read(`public/${key}.txt`), key);
+  assert.match(script, /const HOST = "www\.mclip\.cn";/);
+  assert.match(script, /https:\/\/api\.indexnow\.org\/indexnow/);
+  assert.equal(urls.length, sitemap.match(/<loc>/g).length);
+  assert.ok(urls.every((url) => url.startsWith("https://www.mclip.cn/")));
 });
 
 test("public install script mirrors the root mclip-cli installer", async () => {

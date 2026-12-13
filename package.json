@@ -30,6 +30,7 @@
     "site:build": "pnpm --dir site run build",
     "site:preview": "pnpm --dir site run preview --",
     "site:test": "pnpm --dir site run test",
+    "site:indexnow": "pnpm --dir site run indexnow",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build"
