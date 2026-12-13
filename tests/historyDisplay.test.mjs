@@ -111,10 +111,10 @@ test("multiple file history list display keeps the count suffix", () => {
   );
 });
 
-test("archive groups use compact rows without decorative gaps", async () => {
+test("archive groups keep compact rows with space only below the last group", async () => {
   const stylesSource = await readFile("src/uiStyles.ts", "utf8");
 
-  assert.match(stylesSource, /archive: "-mt-1[^"]*pb-0/);
+  assert.match(stylesSource, /archive: "-mt-1[^"]*pb-0\.5\b/);
   assert.match(
     stylesSource,
     /archiveDivider:\s*\n\s*"[^"]*-mb-px[^"]*h-px/,

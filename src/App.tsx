@@ -79,6 +79,7 @@ function App() {
   const isKeyboardNavigatingRef = useRef(false);
   const lastMainPointerPositionRef = useRef<MainPointerPosition | null>(null);
   const mainPointerMovedRef = useRef(false);
+  const panelRef = useRef<HTMLDivElement>(null);
   const headerMeasureRef = useRef<HTMLDivElement | null>(null);
   const contentMeasureRef = useRef<HTMLDivElement | null>(null);
   const footerMeasureRef = useRef<HTMLDivElement | null>(null);
@@ -122,13 +123,18 @@ function App() {
   );
 
   const measureAndApplyMainWindowHeight = useCallback((force = false) => {
+    const panel = panelRef.current;
+    if (!panel) return;
+
+    // 子区域的高度不含面板上下边框，漏算会让底栏裁掉末行高亮。
+    const panelBorderHeight = panel.offsetHeight - panel.clientHeight;
     const headerHeight = headerMeasureRef.current?.getBoundingClientRect().height ?? 0;
     // scrollHeight can report a stretched viewport after moving monitors. The
     // max-content grid rect tracks only rendered history and archive rows.
     const contentHeight =
       contentMeasureRef.current?.getBoundingClientRect().height ?? 0;
     const footerHeight = footerMeasureRef.current?.getBoundingClientRect().height ?? 0;
-    const contentWindowHeight = Math.ceil(headerHeight + contentHeight + footerHeight);
+    const contentWindowHeight = Math.ceil(headerHeight + contentHeight + footerHeight + panelBorderHeight);
 
     if (contentWindowHeight <= 0) {
       return;
@@ -710,7 +716,7 @@ function App() {
       onPointerMoveCapture={handleMainPointerMoveCapture}
     >
       <PinToastHost language={settings.language} />
-      <div className={ui.appPanel}>
+      <div className={ui.appPanel} ref={panelRef}>
         <div className={ui.mainHeaderMeasure} ref={headerMeasureRef}>
           <AppHeader
             inputRef={searchInputRef}

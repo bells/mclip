@@ -42,7 +42,7 @@ export const ui = {
   appBody: "relative z-[1] shrink-0 overflow-hidden px-[6px] py-1",
   mainScrollRegion: (isScrollable: boolean) =>
     [
-      "relative z-[1] min-h-0 flex-1 overflow-x-hidden overscroll-contain",
+      "relative z-[1] min-h-0 flex-1 overflow-x-hidden overscroll-contain scroll-pb-0.5",
       isScrollable ? "mclip-scrollbar overflow-y-auto" : "overflow-y-hidden",
     ].join(" "),
   mainScrollContent: "grid h-max content-start",
@@ -92,7 +92,7 @@ export const ui = {
   deleteIcon: "size-3.5",
   pinIcon: "size-3.5",
 
-  archive: "-mt-1 px-[6px] pb-0 pt-0",
+  archive: "-mt-1 px-[6px] pb-0.5 pt-0",
   archiveDivider:
     "relative z-[1] mx-1 -mb-px h-px bg-[var(--mclip-line)]",
   archiveList: "grid content-start gap-0",

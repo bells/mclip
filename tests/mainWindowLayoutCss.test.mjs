@@ -45,6 +45,9 @@ test("main window height follows measured content instead of row-count estimates
   );
   assert.doesNotMatch(appSource, /contentMeasureRef\.current\?\.scrollHeight/);
   assert.match(appSource, /footerMeasureRef/);
+  assert.match(appSource, /className=\{ui\.appPanel\} ref=\{panelRef\}/);
+  assert.match(appSource, /panel\.offsetHeight - panel\.clientHeight/);
+  assert.match(appSource, /Math\.ceil\(headerHeight \+ contentHeight \+ footerHeight \+ panelBorderHeight\)/);
   assert.match(appSource, /adjustWindowHeightToContent\(contentWindowHeight\)/);
   assert.doesNotMatch(hookSource, /adjustWindowHeight\(/);
   assert.match(commandSource, /adjustWindowHeightToContent/);
@@ -90,7 +93,8 @@ test("history row density compacts text and files without shrinking images", asy
   assert.match(stylesSource, /historyItem[\s\S]*historyRowPadding\(kind\)/);
   assert.match(stylesSource, /previewItem[\s\S]*historyRowPadding\(kind\)/);
   assert.match(stylesSource, /archiveRow[\s\S]*h-\[28px\]/);
-  assert.match(stylesSource, /archive: "-mt-1[^"]*pb-0/);
+  assert.match(stylesSource, /archive: "-mt-1[^"]*pb-0\.5\b/);
+  assert.match(stylesSource, /mainScrollRegion:[\s\S]*?scroll-pb-0\.5\b/);
   assert.match(
     stylesSource,
     /archiveDivider:\s*\n\s*"[^"]*-mb-px[^"]*h-px/,
