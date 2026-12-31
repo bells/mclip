@@ -54,5 +54,5 @@
 
 - [x] 8.1 Build the English homepage at `/` and the English changelog at `/changelog/` without a root redirect, permanently redirect `/en`, `/en/`, `/en/changelog`, and `/en/changelog/` at the Vercel edge, and align canonical URLs, `hreflang`, `x-default`, JSON-LD, the sitemap, `llms.txt`, and README route facts.
 - [x] 8.2 Replace the root-redirect test with root-route, legacy-redirect, and route-helper tests, then re-run `pnpm run site:test`, `pnpm run site:build`, `node --test tests/*.test.mjs`, `git diff --check`, and `openspec validate --all --strict --no-interactive`.
-- [ ] 8.3 Confirm on the production deployment that `/` returns the English homepage with HTTP 200 and that `/en/` and `/en/changelog/` return permanent redirects.
+- [x] 8.3 Confirm on the production deployment that `/` returns the English homepage with HTTP 200 and that `/en/` and `/en/changelog/` return permanent redirects (verified 2026-12-13 at commit `c31d362`: `/` 200 with both ownership meta tags; `/en`, `/en/`, `/en/changelog`, and `/en/changelog/` 308).
 - [ ] 8.4 Re-run Baidu and Toutiao site-ownership verification against the root homepage and record whether the earlier "cannot connect to your server" and "site access failed" results are resolved.
