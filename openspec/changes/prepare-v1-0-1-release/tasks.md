@@ -1,16 +1,16 @@
 ## 1. 前置门禁
 
-- [ ] 1.1 逐个核对 `refine-v1-0-1-text-and-file-detail`、`highlight-v1-0-1-search-matches`、`add-v1-0-1-shortcut-reference`、`enhance-v1-0-1-image-viewer`、`add-timed-capture-pause`、`bound-v1-0-1-text-capture`、`add-history-retention-ttl` 的实现任务与 `verification.md` 自动化结果；未就绪的 P1 change 由发布负责人决定是否整体后移。
+- [ ] 1.1 逐个核对 `refine-v1-0-1-text-and-file-detail`、`highlight-v1-0-1-search-matches`、`add-v1-0-1-shortcut-reference`、`enhance-v1-0-1-image-viewer`、`add-timed-capture-pause`、`bound-v1-0-1-text-capture`、`add-history-retention-ttl` 的实现任务与 `verification.md` 自动化结果，以及 `add-linux-desktop-support` 任务 2.4 的实现；未就绪的 P1 change 由发布负责人决定是否整体后移。
 - [ ] 1.2 运行 `openspec validate --all --strict --no-interactive`、`pnpm run check`、`node --test tests/*.test.mjs`、`pnpm run cli:test`、`pnpm run site:test`、`pnpm run site:build` 与 `git diff --check`。
 - [ ] 1.3 在 macOS 上运行 `XWIN_ARCH=x86_64 cargo xwin check --locked --manifest-path src-tauri/Cargo.toml --target x86_64-pc-windows-msvc --all-targets`，记录为源兼容证据而非 Windows 运行证据。
-- [ ] 1.4 确认 Linux signature-first polling 是否纳入本版本；未纳入则在文档中保持待办，不描述为已完成。
+- [ ] 1.4 核对 `add-linux-desktop-support` 任务 2.4（Linux signature-first polling）已实现，并在 X11 与命名 Wayland 会话记录未变化周期不读取完整 payload 的证据；未取得证据则保持未勾选，文档不描述为已完成。
 
 ## 2. 原生验收（合并矩阵）
 
 - [ ] 2.1 以 v1.0.0 遗留矩阵为底表加入 v1.0.1 新增场景，建立 macOS、Windows、Linux X11/XWayland 与命名 Wayland 会话的逐场景记录表。
 - [ ] 2.2 macOS：安装升级、七个功能的原生场景、托盘定时暂停到期恢复、另存为对话框、保留期限清理（隔离配置）、三语两主题。
 - [ ] 2.3 Windows：MSI/NSIS、WebView2、混合 DPI 下的对话框定位、托盘子菜单、定时器恢复精度、文件路径粘贴语义。
-- [ ] 2.4 Linux：DEB/AppImage、平铺托盘菜单、对话框可用性、超限文本轮询行为；按会话记录可用与降级。
+- [ ] 2.4 Linux：DEB/AppImage、平铺托盘菜单、对话框可用性、超限文本轮询行为、signature-first 轮询在未变化周期不读取完整 payload；按会话记录可用与降级。
 - [ ] 2.5 缺项保持未勾选并汇总到 Release 说明，不从构建结果或 mock 推断。
 
 ## 3. 版本与文档对齐

@@ -60,7 +60,7 @@ The following is a dated snapshot. Refresh it from the CLI and source task lists
 | [add-main-brand-visibility-setting](changes/add-main-brand-visibility-setting/tasks.md) | 17/17 | 清单完成，尚未归档 |
 | [refine-menu-bar-notebook-m-icon](changes/refine-menu-bar-notebook-m-icon/tasks.md) | 8/10 | macOS/Windows 菜单栏与托盘原生视觉验证 |
 | [add-japanese-localization](changes/add-japanese-localization/tasks.md) | 32/35 | change 对应的 Windows 检查与七窗口日语原生验收；百度/头条针对根路径首页的重新验证（任务 8.4） |
-| [add-linux-desktop-support](changes/add-linux-desktop-support/tasks.md) | 28/34 | signature-first polling 尚未完成；原生会话、打包安装、CLI ownership 及公开声明验收 |
+| [add-linux-desktop-support](changes/add-linux-desktop-support/tasks.md) | 28/34 | signature-first polling（任务 2.4）纳入 v1.0.1；原生会话、打包安装、CLI ownership 及公开声明验收 |
 | [optimize-preferences-settings-center](changes/optimize-preferences-settings-center/tasks.md) | 36/38 | macOS/Windows 完整设置中心 smoke |
 | [add-text-quick-actions-and-pipelines](changes/add-text-quick-actions-and-pipelines/tasks.md) | 28/29 | macOS 原生操作与管道 smoke，保留其它平台边界 |
 | [add-sensitive-content-protection](changes/add-sensitive-content-protection/tasks.md) | 30/32 | macOS/Windows 遮罩与来源排除、X11/Wayland 能力证据 |
@@ -73,7 +73,7 @@ The following is a dated snapshot. Refresh it from the CLI and source task lists
 
 ## 证据沿用 / Reusing Evidence
 
-2026-12-31 新增 v1.0.1 的八个 change，范围与优先级见 [v1.0.1 开发范围](../docs/v1.0.1-roadmap.md)：七个功能 change 与 [prepare-v1-0-1-release](changes/prepare-v1-0-1-release/tasks.md)。四件套产物已创建并通过严格校验，实现、自动化验证与原生证据均未开始。定时暂停的托盘菜单形态（子菜单，Linux 平铺）与单条文本采集上限（1 MiB，超限不记录）已由 Watson 于当日确认，其余规格细节在各 change 的 design 中定稿。v1.0.1 新增的原生场景与 v1.0.0 遗留矩阵合并为同一轮验收，不单独开矩阵。
+2026-12-31 新增 v1.0.1 的八个 change，范围与优先级见 [v1.0.1 开发范围](../docs/v1.0.1-roadmap.md)：七个功能 change 与 [prepare-v1-0-1-release](changes/prepare-v1-0-1-release/tasks.md)。四件套产物已创建并通过严格校验，实现、自动化验证与原生证据均未开始。定时暂停的托盘菜单形态（子菜单，Linux 平铺）与单条文本采集上限（1 MiB，超限不记录）已由 Watson 于当日确认，其余规格细节在各 change 的 design 中定稿。同日 Watson 决定把 `add-linux-desktop-support` 的 signature-first polling（任务 2.4）纳入 v1.0.1，规格沿用该 change，不新建 delta。v1.0.1 新增的原生场景与 v1.0.0 遗留矩阵合并为同一轮验收，不单独开矩阵。
 
 2026-10-25 新增 [refresh-maple-icon-identity](changes/refresh-maple-icon-identity/tasks.md)：落实已选的第二稿枫叶图标，保留三种状态栏设置及原有记事本资源；当前范围见 [v1.0.0 roadmap](../docs/v1.0.0-roadmap.md)。它的自动化与原生验收状态由该 change 独立记录，不重算上表历史快照。
 

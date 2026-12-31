@@ -29,6 +29,11 @@
 - **WHEN** 发布负责人审核
 - **THEN** 可决定整体后移，不带半成品进入候选包
 
+#### Scenario: Linux 轮询未达 signature-first
+
+- **WHEN** Linux watcher 仍在每个轮询周期读取完整 payload
+- **THEN** `add-linux-desktop-support` 任务 2.4 保持未勾选，Release 说明不把 Linux 轮询描述为 signature-first
+
 ### Requirement: v1.0.1 回退不损坏数据
 
 v1.0.1 MUST NOT 要求数据迁移。回退到 v1.0.0 后历史数据 MUST 可读，新增的可选字段 MUST 被忽略。

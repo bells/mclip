@@ -15,18 +15,19 @@ OpenSpec 索引显示多个 change 清单完成但未归档，v1.0.0 自身仍�
 **Non-Goals:**
 
 - 自动更新、代码签名与公证。
-- Linux signature-first polling 是否纳入 v1.0.1（待 Watson 决定，默认挂起）。
 - 修复 v1.0.0 遗留的非 v1.0.1 功能缺陷（按具体问题另行登记）。
 
 ## Decisions
 
 ### 1. 前置门禁按 change 逐个核对
 
-发布前逐个确认七个功能 change：实现任务已勾选、`verification.md` 记录了自动化结果、原生任务按矩阵逐场景记录。任何原生任务不得从构建结果或交叉编译勾选。P1 的 `bound-v1-0-1-text-capture` 与 `add-history-retention-ttl` 若未就绪，由发布负责人决定整体后移到 v1.0.2，不带半成品进入候选包。
+发布前逐个确认七个功能 change，以及 `add-linux-desktop-support` 的任务 2.4（Linux signature-first 轮询，由 Watson 于 2026-12-31 决定纳入）：实现任务已勾选、`verification.md` 记录了自动化结果、原生任务按矩阵逐场景记录。任何原生任务不得从构建结果或交叉编译勾选。P1 的 `bound-v1-0-1-text-capture` 与 `add-history-retention-ttl` 若未就绪，由发布负责人决定整体后移到 v1.0.2，不带半成品进入候选包。
+
+任务 2.4 沿用该 change 既有的规格（`linux-desktop-runtime` 要求签名未变时不读取完整 payload），不新建 change 或 delta。它的证据依赖 X11 与命名 Wayland 会话；取不到证据时保持未勾选并在 Release 说明中如实声明，不以 macOS 或 Windows 结果推断。
 
 ### 2. 原生验收合并为一轮
 
-以 v1.0.0 遗留矩阵为底表，加入 v1.0.1 的新增场景：详情元信息与大文本、复制路径、搜索高亮、快捷键目录、托盘定时暂停、查看器另存为与复制、保留期限、超限文本。每条记录平台、会话、主题、语言与结果；缺项保持未勾选，不从 macOS 或 Windows 推断 Linux。
+以 v1.0.0 遗留矩阵为底表，加入 v1.0.1 的新增场景：详情元信息与大文本、复制路径、搜索高亮、快捷键目录、托盘定时暂停、查看器另存为与复制、保留期限、超限文本、Linux signature-first 轮询。每条记录平台、会话、主题、语言与结果；缺项保持未勾选，不从 macOS 或 Windows 推断 Linux。
 
 ### 3. 版本对齐与回退
 
@@ -47,6 +48,7 @@ OpenSpec 索引显示多个 change 清单完成但未归档，v1.0.0 自身仍�
 ## Risks / Trade-offs
 
 - [原生验收窗口不足] → 缺项保持未勾选并在 Release 说明中如实声明；不以交叉编译或浏览器 mock 替代。
+- [signature-first 的签名来源未定稿] → 实现前先在 `add-linux-desktop-support` 的 design 中补签名机制；若无法在 Linux 会话取证，保持未勾选并如实声明。
 - [P1 change 拖延整体] → 允许负责人决定整体后移，不带半成品。
 - [回退丢失新字段] → 记录为已知回退行为，不影响历史数据。
 - [归档引入规格冲突] → `capture-pause` 与 `timed-capture-pause` 等相关 delta 在显式同步时按各 design 协调。

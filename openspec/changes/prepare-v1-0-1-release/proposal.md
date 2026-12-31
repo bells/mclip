@@ -5,7 +5,7 @@ v1.0.1 带九项功能变更，其中定时暂停修改采集状态机，保留�
 ## What Changes
 
 - 对齐源版本到 1.0.1 并构建三平台桌面与 CLI 制品。
-- 以七个功能 change 的实现与自动化验证为前置门禁，原生证据按合并矩阵逐场景记录。
+- 以七个功能 change 与 Linux signature-first 轮询（`add-linux-desktop-support` 任务 2.4）的实现与自动化验证为前置门禁，原生证据按合并矩阵逐场景记录。
 - 对齐 OpenSpec 状态：归档清单完成的 change，保留原生验收缺口记录。
 - 同步 README、PRODUCT、AGENTS、memory、`llms.txt` 与三语 changelog。
 - 保留发布负责人对远端 tag、正式制品与公开发布的授权。
