@@ -40,6 +40,14 @@ The following is a dated snapshot. Refresh it from the CLI and source task lists
 
 | Change / 任务入口 | 完成 / Total | 待核实事项 / Evidence boundary |
 | --- | --- | --- |
+| [refine-v1-0-1-text-and-file-detail](changes/refine-v1-0-1-text-and-file-detail/tasks.md) | 0/13 | v1.0.1 文本统计、文件路径复制与大文本详情；实现未开始，macOS/Windows 原生场景待执行 |
+| [highlight-v1-0-1-search-matches](changes/highlight-v1-0-1-search-matches/tasks.md) | 0/12 | v1.0.1 搜索关键词高亮；实现未开始，preview payload 与行高回归、三平台原生渲染待执行 |
+| [add-v1-0-1-shortcut-reference](changes/add-v1-0-1-shortcut-reference/tasks.md) | 0/9 | v1.0.1 快捷键速查；目录随其它 change 的按键定稿补齐 |
+| [enhance-v1-0-1-image-viewer](changes/enhance-v1-0-1-image-viewer/tasks.md) | 0/13 | v1.0.1 图片查看器复制与另存为；三平台原生保存对话框待验证 |
+| [add-timed-capture-pause](changes/add-timed-capture-pause/tasks.md) | 0/14 | v1.0.1 定时暂停；托盘子菜单与 Linux 平铺、到期恢复、重启保留的原生证据待记录 |
+| [bound-v1-0-1-text-capture](changes/bound-v1-0-1-text-capture/tasks.md) | 0/10 | v1.0.1 单条文本采集上限；三平台超限处理与游标行为待验证 |
+| [add-history-retention-ttl](changes/add-history-retention-ttl/tasks.md) | 0/11 | v1.0.1 保留期限；隔离配置下的清理、预览关闭与回退读取待验证 |
+| [prepare-v1-0-1-release](changes/prepare-v1-0-1-release/tasks.md) | 0/19 | v1.0.1 前置门禁、合并原生矩阵、版本对齐与发布授权 |
 | [prepare-v0-2-0-release](changes/prepare-v0-2-0-release/tasks.md) | 26/35 | 三平台 CI、tag、公开 Release 与同一 Release CLI/checksum 验证已完成；前置 waiver、原生安装验收和公开安装器实测仍开放 |
 | [optimize-v0-2-0-performance-and-size](changes/optimize-v0-2-0-performance-and-size/tasks.md) | 23/28 | 自动化、打包与已记录性能证据完成；完整 macOS/Windows/Linux 原生响应验收仍开放 |
 | [refine-v0-2-0-interface](changes/refine-v0-2-0-interface/tasks.md) | 17/31 | 实施与自动化证据已记录；主窗口、preview、六设置页、三语与三平台原生矩阵仍开放 |
@@ -64,6 +72,8 @@ The following is a dated snapshot. Refresh it from the CLI and source task lists
 | [introduce-tailwind-ui-refactor](changes/introduce-tailwind-ui-refactor/tasks.md) | 26/27 | 原生窗口深浅色视觉 smoke |
 
 ## 证据沿用 / Reusing Evidence
+
+2026-12-31 新增 v1.0.1 的八个 change，范围与优先级见 [v1.0.1 开发范围](../docs/v1.0.1-roadmap.md)：七个功能 change 与 [prepare-v1-0-1-release](changes/prepare-v1-0-1-release/tasks.md)。四件套产物已创建并通过严格校验，实现、自动化验证与原生证据均未开始。定时暂停的托盘菜单形态（子菜单，Linux 平铺）与单条文本采集上限（1 MiB，超限不记录）已由 Watson 于当日确认，其余规格细节在各 change 的 design 中定稿。v1.0.1 新增的原生场景与 v1.0.0 遗留矩阵合并为同一轮验收，不单独开矩阵。
 
 2026-10-25 新增 [refresh-maple-icon-identity](changes/refresh-maple-icon-identity/tasks.md)：落实已选的第二稿枫叶图标，保留三种状态栏设置及原有记事本资源；当前范围见 [v1.0.0 roadmap](../docs/v1.0.0-roadmap.md)。它的自动化与原生验收状态由该 change 独立记录，不重算上表历史快照。
 
