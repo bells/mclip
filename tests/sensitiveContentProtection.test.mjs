@@ -7,22 +7,41 @@ import test from "node:test";
 import ts from "typescript";
 import { readTranslationSources } from "./helpers/translations.mjs";
 
-async function importTypeScriptModule(sourcePath) {
-  const absoluteSourcePath = path.resolve(sourcePath);
-  const source = await readFile(absoluteSourcePath, "utf8");
-  const output = ts.transpileModule(source, {
-    compilerOptions: {
-      module: ts.ModuleKind.ESNext,
-      target: ts.ScriptTarget.ES2022,
-    },
-    fileName: absoluteSourcePath,
-  });
-  const compiledPath = path.join(
-    tmpdir(),
-    `mclip-sensitive-${Date.now()}-${Math.random()}.mjs`,
+// 转译产物写到临时目录后，相对导入会指向不存在的路径；把依赖一起转译并改写说明符。
+async function importTypeScriptModule(sourcePath, dependencies = []) {
+  const compilationId = `mclip-sensitive-${Date.now()}-${Math.random()}`;
+  const transpile = async (filePath) =>
+    ts.transpileModule(await readFile(path.resolve(filePath), "utf8"), {
+      compilerOptions: {
+        module: ts.ModuleKind.ESNext,
+        target: ts.ScriptTarget.ES2022,
+      },
+      fileName: path.resolve(filePath),
+    }).outputText;
+  const dependencyNames = new Map(
+    dependencies.map((dependency) => [
+      path.basename(dependency, ".ts"),
+      `${compilationId}-${path.basename(dependency, ".ts")}.mjs`,
+    ]),
   );
-  await writeFile(compiledPath, output.outputText, "utf8");
-  return import(pathToFileURL(compiledPath).href);
+  const [mainOutput, ...dependencyOutputs] = await Promise.all([
+    transpile(sourcePath),
+    ...dependencies.map(transpile),
+  ]);
+
+  let compiledSource = mainOutput;
+  for (const [moduleName, compiledName] of dependencyNames) {
+    compiledSource = compiledSource.replace(`"./${moduleName}"`, `"./${compiledName}"`);
+  }
+
+  await Promise.all([
+    writeFile(path.join(tmpdir(), `${compilationId}.mjs`), compiledSource, "utf8"),
+    ...dependencyOutputs.map((output, index) =>
+      writeFile(path.join(tmpdir(), [...dependencyNames.values()][index]), output, "utf8"),
+    ),
+  ]);
+
+  return import(pathToFileURL(path.join(tmpdir(), `${compilationId}.mjs`)).href);
 }
 
 const {
@@ -33,6 +52,23 @@ const {
   normalizeSensitiveHistoryRevealError,
   SENSITIVE_CONTENT_MASK,
 } = await importTypeScriptModule("src/utils/sensitiveContent.ts");
+const { findMatchRanges, normalizeHighlightQuery } = await importTypeScriptModule(
+  "src/utils/searchHighlight.ts",
+  ["src/utils/historyQuery.ts"],
+);
+
+// 与 HighlightedText 的拆分逻辑一致，便于在没有 DOM 的情况下核对渲染结果。
+function splitHighlightedText(text, highlight) {
+  const parts = [];
+  let cursor = 0;
+  for (const [start, end] of findMatchRanges(text, highlight)) {
+    if (start > cursor) parts.push({ isMatch: false, value: text.slice(cursor, start) });
+    parts.push({ isMatch: true, value: text.slice(start, end) });
+    cursor = end;
+  }
+  if (cursor < text.length) parts.push({ isMatch: false, value: text.slice(cursor) });
+  return parts;
+}
 
 function secretEntry() {
   return {
@@ -126,6 +162,55 @@ test("detail panel renders statistics only from unmasked display text", async ()
     5,
     "four fixed rows plus the gated statistics rows",
   );
+});
+
+test("search highlight only ever sees the masked text and reveals nothing before reveal", async () => {
+  const original = secretEntry();
+  const masked = maskSensitiveHistoryEntry(original, true);
+  const [componentSource, contentSource] = await Promise.all([
+    readFile("src/components/HighlightedText.tsx", "utf8"),
+    readFile("src/components/HistoryPreviewDetailContent.tsx", "utf8"),
+  ]);
+  const plaintextOnlyKeyword = normalizeHighlightQuery("SYNTHETIC");
+
+  // A keyword that only occurs in the plaintext never matches the view model the frontend holds.
+  assert.equal(plaintextOnlyKeyword, "SYNTHETIC");
+  for (const text of [masked.text, masked.displayText]) {
+    assert.deepEqual(findMatchRanges(text, plaintextOnlyKeyword), []);
+  }
+
+  // Whatever keyword is used, the rendered result is built from the masked text alone:
+  // every marked fragment is a bullet run and the concatenation is exactly the mask.
+  for (const text of [masked.text, masked.displayText]) {
+    for (const query of ["•", "••", "••••••••", "8", "a", "SYNTHETIC", null]) {
+      const parts = splitHighlightedText(text, query);
+      assert.equal(parts.map((part) => part.value).join(""), text);
+      for (const part of parts) {
+        assert.match(part.value, /^•+$/);
+      }
+      for (const part of parts.filter((candidate) => candidate.isMatch)) {
+        assert.equal(text.includes(part.value), true);
+      }
+    }
+  }
+  // Searching for mask bullets highlights the mask itself, which the badge already discloses.
+  const bulletParts = splitHighlightedText(masked.text, "••");
+  assert.deepEqual(bulletParts.map((part) => part.isMatch), [true, true, true, true]);
+
+  // The component cannot fetch plaintext: it only slices the text it is given.
+  assert.match(componentSource, /findMatchRanges\(text, highlight\)/);
+  assert.doesNotMatch(componentSource, /revealSensitiveHistoryText|sensitiveContent|commands|events/);
+
+  // After an explicit reveal the detail highlights the plaintext the panel already shows.
+  const revealedDisplayItem = { ...masked, displayText: original.text, text: original.text };
+  assert.equal(getDisplayTextForStats(revealedDisplayItem), original.text);
+  const revealed = splitHighlightedText(revealedDisplayItem.text, plaintextOnlyKeyword);
+  assert.deepEqual(
+    revealed.filter((part) => part.isMatch).map((part) => part.value),
+    ["SYNTHETIC"],
+  );
+  // The detail body receives the revealed item, never the masked one.
+  assert.match(contentSource, /<HighlightedText highlight=\{highlight\} text=\{item\.text\} \/>/);
 });
 
 test("reveal is explicit and clears on item and window lifecycle events", async () => {

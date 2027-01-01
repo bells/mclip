@@ -47,6 +47,8 @@
   --mclip-titlebar-line: rgba(226, 232, 240, 0.14);
   --mclip-titlebar-ink: #dbe5f0;
   --mclip-scroll-thumb: rgba(229, 168, 75, 0.55);
+  --mclip-search-match-bg: rgba(229, 168, 75, 0.26);
+  --mclip-search-match-ink: #ffd98a;
   --mclip-radius-lg: 20px;
   --mclip-radius-md: 14px;
   --mclip-radius-sm: 8px;
@@ -105,6 +107,8 @@
   --mclip-titlebar-line: rgba(15, 31, 26, 0.14);
   --mclip-titlebar-ink: #32443d;
   --mclip-scroll-thumb: rgba(122, 75, 6, 0.62);
+  --mclip-search-match-bg: rgba(245, 190, 60, 0.38);
+  --mclip-search-match-ink: #5a3700;
   --mclip-panel-bg: linear-gradient(180deg, var(--mclip-panel), var(--mclip-base-deep));
   --mclip-surface-bg: linear-gradient(
     180deg,

@@ -64,3 +64,16 @@ payload 只多传一个已发给 Rust 的查询词，不增加隐私面。
 - [`<mark>` 撑高行] → 只改颜色与字重 token，并以 `tests/mainWindowLayoutCss.test.mjs`、`tests/fileDetailCss.test.mjs` 做行高回归。
 - [深浅主题对比度不足] → 两套 token 各自核对，并保留非颜色提示。
 - [极端 case folding 不一致] → 表现为未高亮而非错误，记录为已知限制。
+
+## Implementation Notes（2027-01-01）
+
+实现时相对上文做了以下调整，均不改变规格要求：
+
+1. 非颜色提示选下划线，不用粗体。粗体会改变字形宽度，进而改变 `text-ellipsis` 的截断位置；下划线（`decoration-current`，1.5px、偏移 2px）对布局零影响。`ui.searchMatchHighlight` 只含颜色、圆角、下划线与 `box-decoration-clone`，`tests/mainWindowLayoutCss.test.mjs` 以负向正则禁止它携带内边距、外边距、高度、行高、字号、字重或 display 类。
+2. `findMatchRanges` 增加一道守卫：文本或关键词小写后 UTF-16 长度变化（如土耳其语 `İ` 小写为两个码元）时直接返回空范围。此时小写索引无法映射回原文，与其高亮错位或切出半个代理对，不如不高亮。这是规格「极端大小写折叠」场景「行仍显示，只是不高亮」在 JS 内部的延伸，有单测覆盖。
+3. `HighlightedText` 的未命中片段渲染为文本节点而非 `<span>`，行内布局相同、节点更少；没有搜索词或没有命中时直接返回原字符串，与接入前的 DOM 一致。组件 `memo`，范围按 `[text, highlight]` 缓存。
+4. `HistoryDetailPanel` 与 `HistoryPreviewDetailContent` 的 `highlight` 为可选、默认 `null`，因此图片查看器（没有搜索上下文）无需改动。`findMatchRanges` 对运行时 `undefined` 同样返回空范围，性能脚本或旧 payload 缺少该字段不会让渲染崩溃。
+5. 「reconciliation 纳入比较」的实现：`reconcilePreviewWithInvalidation` 通过既有展开把 `highlight` 随 revision 一起带到新 payload；搜索词变化的刷新由 `useHistoryPreviewController` 的 effect 依赖 `searchQuery` 保证——改动搜索词会重新下发 payload，`HistoryPreviewWindow` 再从新的 group payload 派生 preview-detail。`tests/searchInteraction.test.mjs` 固定该依赖项，`tests/previewHistoryReconciliation.test.mjs` 固定 `highlight` 在 upsert 与过期失效路径上的行为。
+6. 关键词上限按 Rust 的字节语义镜像（`self.text.len() > 16_384`）：不超过 5,461 个 UTF-16 码元时必定在上限内，无需编码；更长时才用 `TextEncoder` 精确计数。
+7. Token 取值与实测对比度：深色 `--mclip-search-match-ink: #ffd98a` 叠在 `rgba(229, 168, 75, 0.26)` 上，在 base / hover / selected / raised / 详情内容框五种行底色上为 5.75–9.41:1；浅色 `#5a3700` 叠在 `rgba(245, 190, 60, 0.38)` 上为 6.97–8.65:1。`tests/lightThemeReadability.test.mjs` 以同一套 WCAG 公式在两个主题下守住 4.5:1。
+8. 已知且接受的不高亮情形：命中不在该行被省略号截断前的可见部分（文本条目的 `displayText` 是完整文本，截断只发生在 CSS），或只命中来源应用、中间省略掉的文件名等不可见字段。行照常显示，只是没有标记。

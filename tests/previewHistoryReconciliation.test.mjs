@@ -71,6 +71,7 @@ function createGroupPreview(items) {
     appearanceTheme: "system",
     autoPaste: false,
     group: { endPosition: 20, index: 0, label: "11 - 20", startPosition: 11 },
+    highlight: "err",
     historyRevision: 4,
     items,
     kind: "group",
@@ -201,6 +202,49 @@ test("duplicate invalidation cannot close a newer preview payload", () => {
   });
 
   assert.strictEqual(result.preview, preview);
+});
+
+test("reconciliation carries the search highlight with the refreshed revision", () => {
+  const item = createItem("error log", 11);
+  const invalidation = {
+    baseRevision: 4,
+    closeCurrentPreview: false,
+    entry: { ...item, isPinned: false, pinnedAt: null },
+    kind: "upsert",
+    removedIds: [],
+    revision: 5,
+  };
+
+  const group = reconcilePreviewWithInvalidation(
+    { ...createGroupPreview([item, createItem("other", 12)]), highlight: "err" },
+    item.id,
+    invalidation,
+  );
+  assert.equal(group.preview.historyRevision, 5);
+  assert.equal(group.preview.highlight, "err");
+
+  const detail = reconcilePreviewWithInvalidation(
+    {
+      appearanceTheme: "system",
+      autoPaste: false,
+      highlight: "err",
+      historyRevision: 4,
+      item,
+      kind: "item",
+      language: "system",
+    },
+    null,
+    invalidation,
+  );
+  assert.equal(detail.preview.highlight, "err");
+
+  // A highlight-only refresh never rewrites revision semantics: stale payloads still close.
+  const stale = reconcilePreviewWithInvalidation(
+    { ...createGroupPreview([item]), highlight: "err" },
+    null,
+    { baseRevision: 4, closeCurrentPreview: true, kind: "clear", revision: 5 },
+  );
+  assert.equal(stale.preview, null);
 });
 
 test("a missing preview revision closes conservatively", () => {

@@ -108,6 +108,38 @@ test("history row density compacts text and files without shrinking images", asy
   );
 });
 
+test("search match highlight recolors and underlines without touching row geometry", async () => {
+  const [stylesSource, cssSource] = await Promise.all([
+    readSource("src/uiStyles.ts"),
+    readSource("src/styles.css"),
+  ]);
+  const highlightClass = stylesSource.match(
+    /searchMatchHighlight:\s*\n?\s*"([^"]+)"/,
+  )?.[1];
+
+  assert.ok(highlightClass, "searchMatchHighlight class should exist");
+  assert.match(highlightClass, /bg-\[var\(--mclip-search-match-bg\)\]/);
+  assert.match(highlightClass, /text-\[var\(--mclip-search-match-ink\)\]/);
+  // Underline is the non-color cue; a weight change would shift the ellipsis instead.
+  assert.match(highlightClass, /\bunderline\b/);
+  // No padding, margin, height, line-height, font size/weight or display change may ride along:
+  // the 28px text/file row and the 64px image row must measure the same with and without hits.
+  for (const geometryUtility of [
+    /\b(?:p|px|py|pt|pb|pl|pr)-/,
+    /\b(?:m|mx|my|mt|mb|ml|mr)-/,
+    /\b(?:h|min-h|max-h)-/,
+    /\bleading-/,
+    /\btext-\[\d/,
+    /\bfont-/,
+    /\b(?:inline-block|inline-flex|inline-grid|flex|grid|block)\b/,
+  ]) {
+    assert.doesNotMatch(highlightClass, geometryUtility);
+  }
+  // Both themes define the two tokens the class consumes.
+  assert.equal(cssSource.match(/--mclip-search-match-bg:/g)?.length, 2);
+  assert.equal(cssSource.match(/--mclip-search-match-ink:/g)?.length, 2);
+});
+
 test("main history rows and archive rows align their leading affordance with footer icons", async () => {
   const stylesSource = await readSource("src/uiStyles.ts");
   const appBodyMatch = stylesSource.match(/appBody:\s*"([^"]+)"/);

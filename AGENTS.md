@@ -48,6 +48,7 @@ MClip 是一个跨平台剪贴板历史工具，面向 macOS 和 Windows，并�
 - 文本 JSON/Base64/URL-component 快速操作按类型分行，结果在独立 `quick-action` 窗口展示；复制为主操作并写系统剪贴板，替换历史必须确认。详情高度按启用类型预留空间；关闭预览必须使未完成的转换请求失效。
 - 文本详情元信息区显示字符数（Unicode code point）、行数（编辑器语义，`\r\n` 算一个换行符）与 UTF-8 大小；敏感条目未揭示时不渲染统计。正文超过 64 KiB 时只渲染开头片段并提供「显示全部」，片段按 code point 边界截取，复制与统计始终基于完整文本。文件详情提供「复制路径」，写入换行分隔的纯绝对路径（不加引号、不做 `file://` 包装），与选中条目共用收起与自动粘贴管线，Shift 点击跳过自动粘贴；写入后该路径会按普通文本进入历史。
 - 主窗口 footer 使用简短动作与平台快捷键 keycap，显示和触发逻辑共用 `src/utils/mainWindowShortcuts.ts`；清空历史仍确认。
+- 搜索含关键词时，主列表行、分组预览行与详情正文高亮全部命中片段：子串、大小写不敏感，只作用于前端已持有的可见文本，Rust 搜索契约不变。关键词经 `src/utils/searchHighlight.ts` 去掉 `type:` / `is:pinned` 前缀并镜像 Rust 的 16 KiB 字节上限，用 `toLowerCase().indexOf` 定位，禁止用关键词构造 `RegExp`。高亮只改颜色与下划线，不得引入内边距、字号、行高或字重变化；小写后 UTF-16 长度变化时宁不高亮。未揭示的敏感条目只有固定遮罩串参与高亮。`highlight` 随 preview payload 进入独立窗口，由 `useHistoryPreviewController` 的 effect 依赖 `searchQuery` 保证搜索词变化时刷新。
 
 ## 常用命令
 
@@ -122,6 +123,8 @@ src/
   components/AppHeader.tsx            搜索栏
   components/AppFooter.tsx            紧凑动作与平台快捷键 keycap
   components/HistoryList.tsx          最新历史列表，文件名列表展示使用中间省略以保留扩展名
+  components/HistoryListText.tsx      主列表与分组预览共用的文本行，含敏感徽标与 emoji/色块 affordance
+  components/HighlightedText.tsx      按搜索命中范围把文本拆成文本节点与 <mark>，无命中时保持单节点
   components/HistoryGroupNav.tsx      历史分组按钮
   components/HistoryPreviewWindow.tsx 独立 preview 容器，按 payload kind 分发
   components/HistoryGroupPreviewWindow.tsx
@@ -163,6 +166,7 @@ src/
   utils/settings.ts                   前端设置 normalize
   utils/mainWindowShortcuts.ts        footer 快捷键显示与触发契约
   utils/sensitiveContent.ts           敏感文本展示判断、固定遮罩与统计文本门控
+  utils/searchHighlight.ts            搜索关键词规范化与命中范围定位，纯函数，Rust 搜索契约不变
   utils/historyChanges.ts             revision snapshot/delta reducer
   utils/imageDataUrl.ts                图片读取与失败处理辅助
 
@@ -543,6 +547,7 @@ WiX `upgradeCode` 沿用改名前的 MSI 升级标识，确保既有安装可作
 - 改保存类型时，同步检查 `HistoryKind`、`HistoryTypes`、`PreferencesWindow`、`clipboard.rs` 和 `history.rs`。
 - 改文件历史展示时，同步检查 `src/utils/history.ts`、`HistoryList.tsx`、`HistoryGroupPreviewWindow.tsx` 和 `HistoryPreviewDetailContent.tsx`；列表可省略，详情不能省略。
 - 改文本详情时，同步检查 `src/utils/textStats.ts`、`getDisplayTextForStats`、`HistoryDetailPanel.tsx`、`HistoryPreviewDetailContent.tsx` 和 `src/utils/preview.ts` 的文本统计高度估算；统计只在详情计算，不在主列表或分组列表计算。
+- 改搜索高亮时，同步检查 `src/utils/searchHighlight.ts`、`HighlightedText.tsx`、`ui.searchMatchHighlight`、两套主题 token 与 preview payload 的 `highlight` 字段；高亮只改颜色与下划线，新增渲染位置只传前端已持有的可见文本，不把来源应用、元信息或遮罩原文送进高亮。
 - 改复制路径时，保持路径文本为换行分隔的纯绝对路径（不加引号、不做 `file://` 包装），并经 `restoreHistoryItemFromPreview` 复用选中条目的收起与粘贴管线。
 - 改文件复制/粘贴语义时，同步检查 `src-tauri/src/clipboard.rs` 的文件列表读取、`file://` 文本兼容和 `HistoryEntry::Files` 写回逻辑。
 - 改语言文案时，中文、英文和日文都要补齐。

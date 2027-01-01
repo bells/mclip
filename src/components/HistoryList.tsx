@@ -1,11 +1,15 @@
 // 主历史列表：展示设置允许的最新记录或搜索结果，并支持点击复制。
 
+import { useMemo } from "react";
+
 import type { AppTranslations } from "../i18n";
 import type { HistoryListItem } from "../types";
 import { historyItem, historyItemRow, ui } from "../uiStyles";
 import { getHistoryListDisplayText } from "../utils/history";
 import { serializeMainKeyboardNavigationTarget } from "../utils/keyboardNavigation";
+import { normalizeHighlightQuery } from "../utils/searchHighlight";
 import { isSensitiveTextEntry } from "../utils/sensitiveContent";
+import { HighlightedText } from "./HighlightedText";
 import { PinIcon } from "./UiIcons";
 import { HistoryThumbnail } from "./HistoryThumbnail";
 import { HistoryListText } from "./HistoryListText";
@@ -24,6 +28,8 @@ type HistoryListProps = {
   ) => void;
   onScheduleClosePreview: () => void;
   onSelectItem: (id: string, copyOnly: boolean) => void;
+  // 搜索框原文；去掉筛选前缀后用于高亮命中片段。
+  searchQuery: string;
   showItemNumbers: boolean;
   selectedItemId?: string;
 };
@@ -36,9 +42,16 @@ export function HistoryList({
   onOpenItemPreview,
   onScheduleClosePreview,
   onSelectItem,
+  searchQuery,
   showItemNumbers,
   selectedItemId,
 }: HistoryListProps) {
+  // 每次渲染只规范化一次，行内只做 indexOf 扫描。
+  const highlight = useMemo(
+    () => normalizeHighlightQuery(searchQuery),
+    [searchQuery],
+  );
+
   if (items.length === 0) {
     // 同一个空状态组件根据 hasHistory 区分“没有记录”和“搜索无匹配”。
     return (
@@ -113,18 +126,23 @@ export function HistoryList({
                       alt={displayText}
                       imagePath={item.imagePath}
                     />
-                    <span className={ui.itemText}>{displayText}</span>
+                    <span className={ui.itemText}>
+                      <HighlightedText highlight={highlight} text={displayText} />
+                    </span>
                   </span>
                 ) : item.kind === "text" ? (
                   <HistoryListText
                     className={ui.itemText}
                     displayText={displayText}
+                    highlight={highlight}
                     isSensitive={isSensitiveTextEntry(item)}
                     sensitiveLabel={translations.sensitiveBadge}
                     text={item.text}
                   />
                 ) : (
-                  <span className={ui.itemText}>{displayText}</span>
+                  <span className={ui.itemText}>
+                    <HighlightedText highlight={highlight} text={displayText} />
+                  </span>
                 )}
               </button>
             </div>

@@ -15,7 +15,7 @@ test("performance payload has an allowlisted privacy-safe shape", async () => {
   assert.match(rustSource, /MCLIP_PERF_MODE/);
   assert.match(typeSource, /export type PerformanceMilestone = \{/);
 
-  for (const forbidden of ["clipboardText", "filePath", "sourceApp", "searchQuery", "imageBytes"]) {
+  for (const forbidden of ["clipboardText", "filePath", "sourceApp", "searchQuery", "highlight", "imageBytes"]) {
     const performanceType = typeSource.slice(
       typeSource.indexOf("export type PerformanceMilestone = {"),
       typeSource.indexOf("};", typeSource.indexOf("export type PerformanceMilestone = {")),

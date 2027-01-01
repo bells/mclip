@@ -82,6 +82,10 @@ export const ui = {
   itemText: listText,
   historyTextWithAffordance: "flex min-w-0 items-center gap-2",
   historyDisplayText: "min-w-0 overflow-hidden text-ellipsis whitespace-nowrap",
+  // 只改颜色与下划线，不带内边距、字号或行高，命中不会改变 28px / 64px 的行高节奏；
+  // 下划线是非颜色提示，深浅主题都不只靠颜色区分命中。
+  searchMatchHighlight:
+    "box-decoration-clone rounded-[2px] bg-[var(--mclip-search-match-bg)] text-[var(--mclip-search-match-ink)] underline decoration-current decoration-[1.5px] underline-offset-[2px]",
   historyAffordance: "inline-flex size-5 shrink-0 items-center justify-center",
   historyColorSwatch:
     "size-[15px] rounded-[5px] border border-[var(--mclip-line-strong)] shadow-sm",

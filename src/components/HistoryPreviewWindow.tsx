@@ -421,6 +421,7 @@ export function HistoryPreviewWindow() {
         await updateHistoryPreviewDetailWindow({
           autoPaste: requestedPreview.autoPaste,
           appearanceTheme: requestedPreview.appearanceTheme,
+          highlight: requestedPreview.highlight,
           historyRevision: requestedPreview.historyRevision,
           item,
           kind: "item",

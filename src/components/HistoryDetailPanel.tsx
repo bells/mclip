@@ -35,6 +35,8 @@ type HistoryDetailPanelProps = {
   className?: string;
   draggableHeader?: boolean;
   headerAction?: ReactNode;
+  // 已规范化的搜索关键词，用于高亮正文；不传或为 null 时不高亮。
+  highlight?: string | null;
   onCopyFilePaths?: (filePaths: readonly string[], copyOnly: boolean) => void;
   onSensitiveItemStale?: () => void;
   performanceInteractionId?: string | null;
@@ -66,6 +68,7 @@ export function HistoryDetailPanel({
   className = "",
   draggableHeader = false,
   headerAction,
+  highlight = null,
   onCopyFilePaths,
   onSensitiveItemStale,
   performanceInteractionId = null,
@@ -221,6 +224,7 @@ export function HistoryDetailPanel({
         <div className={ui.historyDetailContentRegion} data-detail-content-region>
           <div data-detail-natural-content className={presentation === "viewer" ? "h-full" : "flow-root"}>
             <HistoryPreviewDetailContent
+              highlight={highlight}
               item={contentItem}
               onCopyFilePaths={onCopyFilePaths}
               performanceInteractionId={performanceInteractionId}

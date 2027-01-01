@@ -37,6 +37,37 @@ test("history detail content does not create empty filler below short values", a
   assert.doesNotMatch(contentClass, /min-h-full/);
 });
 
+test("search highlight in details wraps only body text and file paths", async () => {
+  const [contentSource, stylesSource] = await Promise.all([
+    readSource("src/components/HistoryPreviewDetailContent.tsx"),
+    readSource("src/uiStyles.ts"),
+  ]);
+  const contentClass = stylesSource.match(/historyDetailContent:\s*\n\s*"([^"]*)"/)?.[1];
+  const fileClass = stylesSource.match(/historyDetailFile:\s*\n\s*"([^"]*)"/)?.[1];
+
+  assert.ok(contentClass);
+  assert.ok(fileClass);
+  // The container classes stay as they are; only inline fragments inside them change color.
+  assert.doesNotMatch(contentClass, /searchMatchHighlight/);
+  assert.doesNotMatch(fileClass, /searchMatchHighlight/);
+  assert.match(
+    contentSource,
+    /<span>\s*<HighlightedText highlight=\{highlight\} text=\{item\.text\} \/>\s*<\/span>/,
+  );
+  assert.match(
+    contentSource,
+    /<div className=\{ui\.historyDetailFile\} key=\{filePath\}>\s*<HighlightedText highlight=\{highlight\} text=\{filePath\} \/>\s*<\/div>/,
+  );
+  // Image details and metadata stay outside the highlight path.
+  const imageBranch = contentSource.slice(
+    contentSource.indexOf('if (item.kind === "image")'),
+    contentSource.indexOf('if (item.kind === "files")'),
+  );
+  assert.match(imageBranch, /imageSizeLabel/);
+  assert.doesNotMatch(imageBranch, /<HighlightedText/);
+  assert.equal(contentSource.match(/<HighlightedText/g)?.length, 2);
+});
+
 test("independent history detail keeps metadata visible near the screen bottom", async () => {
   const [stylesSource, detailWindowSource, frameSource] = await Promise.all([
     readSource("src/uiStyles.ts"),

@@ -2,10 +2,13 @@ import { memo } from "react";
 
 import { ui } from "../uiStyles";
 import { getTextHistoryAffordance } from "../utils/historyAffordance";
+import { HighlightedText } from "./HighlightedText";
 
 type HistoryListTextProps = {
   className: string;
   displayText: string;
+  // 已规范化的搜索关键词；null 时不拆分，保持单个文本节点。
+  highlight: string | null;
   sensitiveLabel: string;
   isSensitive: boolean;
   text: string;
@@ -14,6 +17,7 @@ type HistoryListTextProps = {
 export const HistoryListText = memo(function HistoryListText({
   className,
   displayText,
+  highlight,
   sensitiveLabel,
   isSensitive,
   text,
@@ -24,7 +28,9 @@ export const HistoryListText = memo(function HistoryListText({
         <span aria-label={sensitiveLabel} className={ui.historySensitiveBadge}>
           {sensitiveLabel}
         </span>
-        <span className={ui.historyDisplayText}>{displayText}</span>
+        <span className={ui.historyDisplayText}>
+          <HighlightedText highlight={highlight} text={displayText} />
+        </span>
       </span>
     );
   }
@@ -55,7 +61,9 @@ export const HistoryListText = memo(function HistoryListText({
           />
         </span>
       ) : null}
-      <span className={ui.historyDisplayText}>{displayText}</span>
+      <span className={ui.historyDisplayText}>
+        <HighlightedText highlight={highlight} text={displayText} />
+      </span>
     </span>
   );
 });

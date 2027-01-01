@@ -17,6 +17,7 @@ import {
   shouldApplyMeasuredPreviewHeight,
 } from "../utils/preview";
 import { isSensitiveTextEntry } from "../utils/sensitiveContent";
+import { HighlightedText } from "./HighlightedText";
 import { HistoryListText } from "./HistoryListText";
 import { HistoryPreviewFrame } from "./HistoryPreviewFrame";
 import { HistoryThumbnail } from "./HistoryThumbnail";
@@ -324,18 +325,23 @@ export function HistoryGroupPreviewWindow({
                           alt={displayText}
                           imagePath={item.imagePath}
                         />
-                        <span className={ui.historyPreviewText}>{displayText}</span>
+                        <span className={ui.historyPreviewText}>
+                          <HighlightedText highlight={preview.highlight} text={displayText} />
+                        </span>
                       </span>
                     ) : item.kind === "text" ? (
                       <HistoryListText
                         className={ui.historyPreviewText}
                         displayText={displayText}
+                        highlight={preview.highlight}
                         isSensitive={isSensitiveTextEntry(item)}
                         sensitiveLabel={translations.sensitiveBadge}
                         text={item.text}
                       />
                     ) : (
-                      <span className={ui.historyPreviewText}>{displayText}</span>
+                      <span className={ui.historyPreviewText}>
+                        <HighlightedText highlight={preview.highlight} text={displayText} />
+                      </span>
                     )}
                   </button>
                 </div>

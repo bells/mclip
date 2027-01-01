@@ -5,12 +5,15 @@ import type { HistoryListItem } from "../types";
 import { ui } from "../uiStyles";
 import { getTextHistoryAffordance } from "../utils/historyAffordance";
 import { formatByteSize } from "../utils/textStats";
+import { HighlightedText } from "./HighlightedText";
 import { ImageThumb } from "./ImageThumb";
 
 type HistoryTranslations = ReturnType<typeof getTranslations>["history"];
 
 type HistoryPreviewDetailContentProps = {
   item: HistoryListItem;
+  // 已规范化的搜索关键词；图片查看器等没有搜索上下文的宿主不传，正文保持单个文本节点。
+  highlight?: string | null;
   onCopyFilePaths?: (filePaths: readonly string[], copyOnly: boolean) => void;
   performanceInteractionId?: string | null;
   presentation?: "compact" | "viewer";
@@ -19,6 +22,7 @@ type HistoryPreviewDetailContentProps = {
 
 export function HistoryPreviewDetailContent({
   item,
+  highlight = null,
   onCopyFilePaths,
   performanceInteractionId = null,
   presentation = "compact",
@@ -82,7 +86,7 @@ export function HistoryPreviewDetailContent({
       <div className={ui.historyDetailFiles}>
         {item.filePaths.map((filePath) => (
           <div className={ui.historyDetailFile} key={filePath}>
-            {filePath}
+            <HighlightedText highlight={highlight} text={filePath} />
           </div>
         ))}
         {onCopyFilePaths ? (
@@ -126,7 +130,9 @@ export function HistoryPreviewDetailContent({
           <span>{textAffordance.color}</span>
         </div>
       ) : null}
-      <span>{item.text}</span>
+      <span>
+        <HighlightedText highlight={highlight} text={item.text} />
+      </span>
     </div>
   );
 }

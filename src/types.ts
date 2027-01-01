@@ -375,6 +375,8 @@ export type HistoryGroupPreviewPayload = {
   appearanceTheme: AppearanceTheme;
   kind: "group";
   group: HistoryGroupInfo;
+  // 已规范化的搜索关键词，供独立窗口高亮；null 表示没有搜索词。
+  highlight: string | null;
   historyRevision: number;
   items: HistoryListItem[];
   language: AppLanguage;
@@ -387,6 +389,7 @@ export type HistoryGroupPreviewPayload = {
 export type HistoryItemPreviewPayload = {
   autoPaste: boolean;
   appearanceTheme: AppearanceTheme;
+  highlight: string | null;
   historyRevision: number;
   kind: "item";
   item: HistoryListItem;

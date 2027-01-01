@@ -29,6 +29,7 @@ import {
 } from "../services/ipc/events";
 import type { AppSettings, HistoryGroupInfo, HistoryListItem } from "../types";
 import { parseHistoryQuery, toHistoryListItems } from "../utils/historyQuery";
+import { normalizeHighlightQuery } from "../utils/searchHighlight";
 import { createPerformanceInteractionId } from "../services/performance";
 import { ensureAuxiliaryWindowReady } from "../services/auxiliaryWindows";
 import {
@@ -302,6 +303,8 @@ export function useHistoryPreviewController({
   useEffect(() => {
     let stopTrackingRow: (() => void) | undefined;
     const stopTracking = () => stopTrackingRow?.();
+    // 搜索词随 payload 进入 preview 家族供独立窗口高亮；只多传一个已发给 Rust 的查询词。
+    const highlight = normalizeHighlightQuery(searchQuery);
     const trackRow = (row: HTMLElement, interactionId: string) => {
       stopTrackingRow = observePreviewRowCenter(row, (centerY) => {
         void updateHistoryPreviewConnectorRow("preview", interactionId, centerY).catch(() => {
@@ -336,6 +339,7 @@ export function useHistoryPreviewController({
           await updateHistoryPreviewWindow({
             autoPaste: settings.autoPaste,
             appearanceTheme: settings.appearanceTheme,
+            highlight,
             historyRevision,
             item: detailItem,
             kind: "item",
@@ -419,6 +423,7 @@ export function useHistoryPreviewController({
           autoPaste: settings.autoPaste,
           appearanceTheme: settings.appearanceTheme,
           group: previewGroup,
+          highlight,
           historyRevision,
           items,
           kind: "group",

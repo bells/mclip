@@ -194,6 +194,7 @@ export function HistoryPreviewDetailWindow() {
             />
           </>
         }
+        highlight={preview.highlight}
         item={preview.item}
         language={preview.language}
         onCopyFilePaths={copyPreviewFilePaths}

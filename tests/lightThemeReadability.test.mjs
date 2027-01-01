@@ -178,6 +178,77 @@ test("theme action tokens meet contrast targets in light and dark modes", async 
   }
 });
 
+test("search match highlight tokens meet contrast targets in light and dark modes", async () => {
+  const css = await readStylesCss();
+  const darkVariables = themeVariables(css, ":root");
+  const lightVariables = {
+    ...darkVariables,
+    ...themeVariables(css, ':root[data-app-theme="light"]'),
+  };
+  // Opaque stand-ins for the row backdrops a match can sit on in each theme:
+  // panel base, hover, selection, raised surface and the detail content box.
+  const backdrops = {
+    dark: {
+      base: [5, 6, 7],
+      detail: [42, 46, 51],
+      hover: [19, 20, 21],
+      raised: [27, 31, 36],
+      selected: [34, 54, 53],
+    },
+    light: {
+      base: [246, 250, 249],
+      detail: [233, 248, 247],
+      hover: [229, 234, 232],
+      raised: [238, 246, 243],
+      selected: [201, 224, 221],
+      surface: [255, 255, 255],
+    },
+  };
+  const compositeMarkerOver = (marker, [red, green, blue]) => ({
+    alpha: 1,
+    blue: marker.blue * marker.alpha + blue * (1 - marker.alpha),
+    green: marker.green * marker.alpha + green * (1 - marker.alpha),
+    red: marker.red * marker.alpha + red * (1 - marker.alpha),
+  });
+
+  for (const [themeName, variables] of [
+    ["dark", darkVariables],
+    ["light", lightVariables],
+  ]) {
+    const ink = parseColor(variables["--mclip-search-match-ink"], variables);
+    const marker = parseColor(variables["--mclip-search-match-bg"], variables);
+    assert.equal(ink.alpha, 1, `${themeName} match ink should be opaque`);
+
+    for (const [backdropName, backdrop] of Object.entries(backdrops[themeName])) {
+      const composited = compositeMarkerOver(marker, backdrop);
+      const textContrast = contrastRatio(ink, composited);
+      assert.ok(
+        textContrast >= 4.5,
+        `${themeName} match ink on ${backdropName} should be >= 4.5:1, got ${textContrast.toFixed(2)}:1`,
+      );
+    }
+
+    // On plain rows the marker itself must stand out from the row, not only its ink.
+    for (const backdropName of ["base", "raised"]) {
+      const backdrop = backdrops[themeName][backdropName];
+      const markerContrast = contrastRatio(
+        compositeMarkerOver(marker, backdrop),
+        { alpha: 1, blue: backdrop[2], green: backdrop[1], red: backdrop[0] },
+      );
+      assert.ok(
+        markerContrast >= 1.15,
+        `${themeName} marker on ${backdropName} should be >= 1.15:1, got ${markerContrast.toFixed(2)}:1`,
+      );
+    }
+  }
+
+  // The class consumes the two tokens and keeps an underline as the non-color cue.
+  const stylesSource = await readFile("src/uiStyles.ts", "utf8");
+  assert.match(stylesSource, /searchMatchHighlight:[\s\S]*var\(--mclip-search-match-bg\)/);
+  assert.match(stylesSource, /searchMatchHighlight:[\s\S]*var\(--mclip-search-match-ink\)/);
+  assert.match(stylesSource, /searchMatchHighlight:[\s\S]*\bunderline\b/);
+});
+
 test("light selected treatment and action classes use semantic tokens", async () => {
   const [css, stylesSource] = await Promise.all([
     readStylesCss(),

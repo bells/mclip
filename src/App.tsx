@@ -766,6 +766,7 @@ function App() {
                 onOpenItemPreview={openHistoryItemPreviewFromTarget}
                 onScheduleClosePreview={scheduleHistoryGroupPreviewClose}
                 onSelectItem={selectHistoryItem}
+                searchQuery={searchQuery}
                 showItemNumbers={settings.showHistoryItemNumbers}
                 selectedItemId={activeHistoryItemId ?? undefined}
               />
