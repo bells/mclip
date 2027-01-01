@@ -236,6 +236,10 @@ fn check_clipboard(
     read: impl FnOnce(HistoryTypes, Option<&str>) -> Option<CapturedClipboardSnapshot>,
 ) {
     let gate = app_handle.state::<CaptureGate>();
+    // Polling fallback for the resume timer: macOS and Linux reach this every 500ms, so a
+    // lost timer cannot leave a timed pause in place. The event-driven Windows watcher only
+    // gets here on a clipboard update and relies on the timer instead.
+    crate::expire_timed_capture_pause(app_handle);
     let Some(ticket) = gate.ticket() else { return };
     let token = platform_capture_token();
     if !cursor.is_new_state(&ticket, token) {

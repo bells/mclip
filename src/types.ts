@@ -285,6 +285,8 @@ export interface HistoryMutationError {
 export interface CaptureStatus {
   paused: boolean;
   saveFailed: boolean;
+  // Epoch milliseconds at which a timed pause resumes capture; null for an indefinite pause.
+  resumeAt: number | null;
 }
 export type HistoryCommandError = PinLimitError | HistoryMutationError;
 export type PinFailureNotice =

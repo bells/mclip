@@ -18,7 +18,7 @@
 
 - 桌面和 CLI 共享 SQLite 历史。在「偏好设置 → 历史」可将普通历史上限设为 10–5,000 条，默认 200 条。置顶记录另计。
 - 历史支持用中文短词、标识符片段和 `type:text`、`type:image`、`type:files`、`is:pinned` 筛选。较早记录按页加载，桌面和 CLI 可并发写入同一份本地历史。
-- 托盘菜单可暂停或继续记录。暂停状态会在重启后恢复，期间仍可搜索、复制已有历史。
+- 托盘菜单可暂停或继续记录，也可选择定时暂停 5 / 15 / 30 分钟，到期自动恢复。暂停状态与定时截止会在重启后保留，恢复时不会记录暂停期间复制的内容；期间仍可搜索、复制已有历史。
 - 「偏好设置 → 行为」可自定义或恢复全局快捷键，手动检查更新或开启默认关闭的每日自动检查。
 - 桌面应用现以 MClip 显示。应用和托盘更新枫叶图标，保留原有图标选项。macOS 菜单栏左键切换窗口，右键打开原生菜单。
 - `mclip-cli get --latest --kind text --raw` 可输出最近一条文本的本地原文。安装脚本会校验预构建 CLI 的 SHA-256。
@@ -244,7 +244,7 @@ MClip 的自有源代码及配套文档采用 [MIT 许可证](LICENSE)。第三�
 - The desktop app is now displayed as MClip.
 - The desktop app and CLI share SQLite history. In Preferences → History, set the ordinary retention limit from 10 to 5,000 items. The default is 200, with pins counted separately.
 - Search by short Chinese terms or partial identifiers and narrow results with `type:text`, `type:image`, `type:files`, and `is:pinned`. Older entries load by page, and the desktop app and CLI can write to the same local history concurrently.
-- Pause or resume capture from the tray. The pause state survives a restart, and you can still search and copy existing items while paused.
+- Pause or resume capture from the tray, or pick a timed pause of 5, 15, or 30 minutes that resumes on its own. The pause state and its deadline survive a restart, and resuming never records what was copied while paused. You can still search and copy existing items while paused.
 - Set or reset the global shortcut in Preferences → Behavior. Check for updates manually or opt in to daily checks.
 - The app and tray have a new maple icon with existing tray icon choices preserved. On macOS, left-click the menu bar icon to toggle the window and right-click to open the native menu.
 - Use `mclip-cli get --latest --kind text --raw` to read the latest text item in its original form. The installer verifies SHA-256 for prebuilt CLI downloads.

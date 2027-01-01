@@ -44,7 +44,7 @@ The following is a dated snapshot. Refresh it from the CLI and source task lists
 | [highlight-v1-0-1-search-matches](changes/highlight-v1-0-1-search-matches/tasks.md) · [验证](changes/highlight-v1-0-1-search-matches/verification.md) | 10/12 | v1.0.1 搜索命中高亮已实现，自动化门禁与 Chromium/WebKit 浏览器模拟通过；macOS 原生鼠标穿越与三语两主题辨识、Windows/Linux 渲染与行高待执行 |
 | [add-v1-0-1-shortcut-reference](changes/add-v1-0-1-shortcut-reference/tasks.md) · [验证](changes/add-v1-0-1-shortcut-reference/verification.md) | 8/9 | v1.0.1 快捷键速查已实现，自动化门禁与 Chromium/WebKit 浏览器模拟通过；图片查看器 `⌘C` / `⇧⌘C` / `⌘S` 已补入目录（3.3），macOS 原生三语两主题与焦点呈现待执行 |
 | [enhance-v1-0-1-image-viewer](changes/enhance-v1-0-1-image-viewer/tasks.md) · [验证](changes/enhance-v1-0-1-image-viewer/verification.md) | 10/13 | v1.0.1 图片查看器复制与另存为已实现，自动化门禁、cargo-xwin 与 Chromium/WebKit 浏览器模拟通过；三平台原生保存对话框、复制回填与 `⌘C` / `⌘S` 分发待验证 |
-| [add-timed-capture-pause](changes/add-timed-capture-pause/tasks.md) | 0/14 | v1.0.1 定时暂停；托盘子菜单与 Linux 平铺、到期恢复、重启保留的原生证据待记录 |
+| [add-timed-capture-pause](changes/add-timed-capture-pause/tasks.md) · [验证](changes/add-timed-capture-pause/verification.md) | 11/14 | v1.0.1 定时暂停已实现，自动化门禁与 cargo-xwin 通过；三平台托盘子菜单与 Linux 平铺、到期恢复精度、重启保留的原生证据待记录，Linux 分支待 CI ubuntu job 确认 |
 | [bound-v1-0-1-text-capture](changes/bound-v1-0-1-text-capture/tasks.md) | 0/10 | v1.0.1 单条文本采集上限；三平台超限处理与游标行为待验证 |
 | [add-history-retention-ttl](changes/add-history-retention-ttl/tasks.md) | 0/11 | v1.0.1 保留期限；隔离配置下的清理、预览关闭与回退读取待验证 |
 | [prepare-v1-0-1-release](changes/prepare-v1-0-1-release/tasks.md) | 0/19 | v1.0.1 前置门禁、合并原生矩阵、版本对齐与发布授权 |

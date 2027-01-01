@@ -31,6 +31,7 @@ import { reportHistoryFailure } from "./services/ipc/events";
 import { createListenerScope } from "./services/ipc/listenerScope";
 import { adjustWindowHeightToContent } from "./services/ipc/commands";
 import { recordFrontendPerformanceAfterPaint } from "./services/performance";
+import { getCapturePausedMessage } from "./utils/captureStatus";
 import {
   getGroupPreviewEntryKey,
   getGroupPreviewReturnKey,
@@ -115,6 +116,9 @@ function App() {
   } = useClipboardApp();
   useApplyAppTheme(settings.appearanceTheme);
   const t = getTranslations(settings.language);
+  const capturePausedMessage = captureStatus
+    ? getCapturePausedMessage(captureStatus, settings.language, t.capture)
+    : null;
   const mainNavigationContext = useMemo(
     () => ({
       canClearHistory: hasHistory,
@@ -745,7 +749,7 @@ function App() {
           <div className={ui.mainScrollContent} ref={contentMeasureRef}>
             {captureStatus?.paused || captureStatus?.saveFailed ? (
               <div className={ui.historyStatusNotice} role="status">
-                {captureStatus.paused ? <div>{t.capture.paused}</div> : null}
+                {capturePausedMessage ? <div>{capturePausedMessage}</div> : null}
                 {captureStatus.saveFailed ? <div>{t.capture.saveFailed}</div> : null}
               </div>
             ) : null}

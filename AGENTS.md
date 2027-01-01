@@ -29,7 +29,8 @@ MClip 是一个跨平台剪贴板历史工具，面向 macOS 和 Windows，并�
 
 ## 核心体验
 
-- 托盘或菜单栏常驻，点击托盘图标显示或隐藏主窗口。右键菜单提供暂停或继续记录、偏好设置与退出；语言保存后更新已有菜单项，不重建 status item。
+- 托盘或菜单栏常驻，点击托盘图标显示或隐藏主窗口。右键菜单提供暂停或继续记录、偏好设置与退出；语言保存后更新已有菜单项，不重建 status item。「暂停记录」仍是一键无限期暂停；macOS 与 Windows 另有「定时暂停」子菜单（5 / 15 / 30 分钟），Linux 以 `cfg` 构建为同级平铺项，不做运行期探测。定时暂停到期走与手动恢复相同的路径（写状态、采样基线、递增 generation），恢复瞬间剪贴板已有内容不入库；手动「继续记录」清除截止时间，重新选择时长覆盖截止时间。
+- 定时暂停的主路径是 `CaptureResumeTimer`（`tauri::async_runtime` + `tokio::time::sleep`），因为 Windows 的事件驱动监听没有周期触发点；macOS / Linux 的 500ms 轮询在 `check_clipboard` 取票据前调用同一个 `expire_timed_capture_pause` 兜底。截止时间以 wall clock 持久化在 `capture-state.json` 的 `resumeAt`，启动时已过期按运行态启动并以 `prime` 建立基线，未过期则继续暂停并重建定时器。托盘主项在定时暂停期间显示「继续记录（N 分钟后自动恢复）」，macOS 打开菜单前刷新标签，其它平台每分钟刷新；主窗口 footer 显示按显示语言格式化的「将于 HH:MM 自动恢复」，不引入前端倒计时。
 - macOS 左键释放切换主窗口，右键释放临时给 `NSStatusItem` 绑定菜单，由 AppKit 在状态栏图标下方展示，关闭后解除绑定。Windows 保留原生右键菜单；Linux AppIndicator 不发送点击事件或图标位置，菜单额外提供“打开 MClip”，使用居中后备位置且不依赖快捷键。
 - macOS 菜单栏图标设置稳定 `NSStatusItem.autosaveName`，用于恢复用户拖动后的菜单栏位置；不要承诺可强制最右排序。
 - macOS 的浅色菜单栏图标必须设置为原生 Template Image，让系统根据菜单栏/壁纸/深浅色状态自动着色。
@@ -190,6 +191,7 @@ src-tauri/
   src/auxiliary_windows.rs            辅助窗口按需创建与前端 listener ready 协议
   src/window.rs                       主窗口与辅助窗口的尺寸、定位、显示隐藏
   src/clipboard.rs                    剪贴板读写、文件列表回填、图片处理、Windows 事件监听、macOS changeCount 轮询
+  src/capture_pause.rs                采集暂停门（状态文件、generation、恢复基线）、定时暂停截止时间与到期恢复定时器
   src/desktop_state.rs                revisioned 历史/设置内存仓库与定向变更广播
   src/history.rs                      历史持久化、去重、裁剪、图片资源清理
   src/image_cache.rs                  32 MiB 总量、8 MiB 单项上限的单飞图片缓存
@@ -298,7 +300,7 @@ preview 必须保持独立窗口：
 
 ## 剪贴板监听
 
-文件：`src-tauri/src/clipboard.rs`。托盘暂停由 `capture_pause.rs` 持久化到同目录 `capture-state.json`，启动先加载状态，恢复建立序号或签名基线，写入前复核 generation。
+文件：`src-tauri/src/clipboard.rs`。托盘暂停由 `capture_pause.rs` 持久化到同目录 `capture-state.json`，启动先加载状态，恢复建立序号或签名基线，写入前复核 generation。定时暂停把截止时间写为可选字段 `resumeAt`（epoch 毫秒，缺省为无期限；v1.0.0 读到会忽略并退化为无限期暂停）。到期恢复必须与手动恢复共用 `CaptureGate::resume` 这一条路径，不得在到期分支单独放行；`expire_if_due` 以 wall clock 复核，时钟回拨时按新的剩余时长重新调度，不提前恢复。
 
 平台策略：
 
@@ -557,6 +559,7 @@ WiX `upgradeCode` 沿用改名前的 MSI 升级标识，确保既有安装可作
 - 改复制路径时，保持路径文本为换行分隔的纯绝对路径（不加引号、不做 `file://` 包装），并经 `restoreHistoryItemFromPreview` 复用选中条目的收起与粘贴管线。
 - 新增或修改任何窗口的按键处理时，同步更新 `src/utils/shortcutCatalog.ts` 的目录条目与中、英、日动作名，并让 `tests/shortcutCatalog.test.mjs` 的处理模块对照保持通过；目录不列尚未实现的按键。键位搜索别名声明在 `preferencesNavigation.ts` 的 `general.shortcut-reference`，必须对应目录里真实存在的键。
 - 改文件复制/粘贴语义时，同步检查 `src-tauri/src/clipboard.rs` 的文件列表读取、`file://` 文本兼容和 `HistoryEntry::Files` 写回逻辑。
+- 改采集暂停或定时暂停时：`CaptureGate::resume` 是手动恢复与到期恢复的唯一入口，不得为到期单独放行；`expire_if_due` 以 wall clock 复核截止时间，时钟回拨只延后恢复。保留 `check_clipboard` 取票据前的 `expire_timed_capture_pause` 轮询兜底（Windows 没有周期触发点，`CaptureResumeTimer` 是主路径），`sync_resume_timer` 保证只有最新一条唤醒链；托盘菜单结构改动要同时核对 macOS / Windows 的子菜单与 Linux 的 `cfg` 平铺项，本机编不到 Linux cfg 时靠 `cargo xwin check` 与 CI 的 ubuntu job 兜底。相关日志只含 reason code、分钟数与剩余时间。
 - 改图片查看器复制或另存为时：复制必须经 `copyHistoryItemFromImageViewer` 复用 `restoreHistoryItem` 的阶段管线，收起态只能在 `closeImageViewer` 之后进入（`close_image_viewer` 会以 `main-window-shown` 让主窗口重置收起态），查看器关闭后的失败在主窗口提示；另存为的目标路径只能来自 `save_image_viewer_item` 内的原生对话框，该命令只接受 `image-viewer` 调用、用原子标志拒绝并发、资源缺失时不弹对话框、日志只含 outcome 与 reason code，不向前端开放 dialog 插件权限或任何路径的写能力。
 - 改语言文案时，中文、英文和日文都要补齐。
 - 改 Tauri 命令或事件名时，要同步更新 `src/services/ipc/*`、`src/lib/tauri.ts` facade 和 Rust `generate_handler!`。

@@ -35,6 +35,8 @@ use std::io;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+#[cfg(not(target_os = "linux"))]
+use tauri::menu::Submenu;
 #[cfg(target_os = "macos")]
 use tauri::tray::TrayIcon;
 use tauri::{
@@ -49,7 +51,9 @@ use tauri_plugin_positioner::on_tray_event;
 use crate::auto_paste::{remember_current_paste_target, AutoPasteTargetState};
 use crate::auxiliary_window_contract::AuxiliaryWindowRegistry;
 use crate::auxiliary_windows::{ensure_auxiliary_window, mark_auxiliary_window_ready};
-use crate::capture_pause::{get_capture_status, CaptureGate};
+use crate::capture_pause::{
+    get_capture_status, now_ms, CaptureGate, CaptureResumeTimer, CaptureStatus, CaptureWakeOutcome,
+};
 use crate::cli_install::{get_cli_install_status, install_cli};
 #[cfg(target_os = "linux")]
 use crate::clipboard::initialize_linux_clipboard_broker;
@@ -168,6 +172,10 @@ impl PreviewFocusLossGuard {
 
 struct TrayMenuItems {
     capture: MenuItem<tauri::Wry>,
+    /// 「暂停 5 / 15 / 30 分钟」, in the order of `TIMED_PAUSE_MINUTES`.
+    timed_pause: [MenuItem<tauri::Wry>; 3],
+    #[cfg(not(target_os = "linux"))]
+    timed_pause_menu: Submenu<tauri::Wry>,
     #[cfg(target_os = "linux")]
     show_main: MenuItem<tauri::Wry>,
     preferences: MenuItem<tauri::Wry>,
@@ -191,53 +199,226 @@ fn tray_menu_labels(language: &AppLanguage) -> (&'static str, &'static str) {
     }
 }
 
-fn tray_capture_label(language: &AppLanguage, paused: bool) -> &'static str {
-    match (resolve_app_language(language), paused) {
+/// Tray ids and durations of the three timed-pause items.
+const TIMED_PAUSE_MINUTES: [(&str, u64); 3] = [("pause-5", 5), ("pause-15", 15), ("pause-30", 30)];
+const MS_PER_MINUTE: u64 = 60_000;
+// The tray label shows whole remaining minutes: refresh it at this cadence between the
+// scheduled wake-ups so it never goes stale on platforms without a pre-open hook.
+const CAPTURE_LABEL_REFRESH_MS: u64 = MS_PER_MINUTE;
+// Retry cadence when a due resume could not be saved. Windows has no polling watcher, so
+// without this retry a timed pause there would stay paused until the user stepped in.
+const CAPTURE_RESUME_RETRY_MS: u64 = 5_000;
+const CAPTURE_WAKE_MIN_DELAY_MS: u64 = 50;
+
+fn timed_pause_minutes(id: &str) -> Option<u64> {
+    TIMED_PAUSE_MINUTES
+        .iter()
+        .find(|(pause_id, _)| *pause_id == id)
+        .map(|(_, minutes)| *minutes)
+}
+
+fn tray_capture_label(language: &AppLanguage, status: CaptureStatus, now_ms: u64) -> String {
+    let resolved = resolve_app_language(language);
+    let base = match (&resolved, status.paused) {
         (ResolvedAppLanguage::ZhCn, false) => "暂停记录",
         (ResolvedAppLanguage::ZhCn, true) => "继续记录",
         (ResolvedAppLanguage::En, false) => "Pause capture",
         (ResolvedAppLanguage::En, true) => "Resume capture",
         (ResolvedAppLanguage::Ja, false) => "記録を一時停止",
         (ResolvedAppLanguage::Ja, true) => "記録を再開",
+    };
+    // A due deadline shows the plain label until the resume lands, never a stale countdown.
+    let Some(minutes) = status.timed_pause_remaining_minutes(now_ms) else {
+        return base.to_owned();
+    };
+    match resolved {
+        ResolvedAppLanguage::ZhCn => format!("{base}（{minutes} 分钟后自动恢复）"),
+        ResolvedAppLanguage::En => format!("{base} (auto-resumes in {minutes} min)"),
+        ResolvedAppLanguage::Ja => format!("{base}（{minutes} 分後に自動で再開）"),
+    }
+}
+
+/// The submenu title. Only platforms that build the submenu ever ask for it.
+#[cfg(any(not(target_os = "linux"), test))]
+fn tray_timed_pause_title(language: &AppLanguage) -> &'static str {
+    match resolve_app_language(language) {
+        ResolvedAppLanguage::ZhCn => "定时暂停",
+        ResolvedAppLanguage::En => "Timed pause",
+        ResolvedAppLanguage::Ja => "時間指定の一時停止",
+    }
+}
+
+/// The three duration items, in the order of `TIMED_PAUSE_MINUTES`.
+fn tray_timed_pause_durations(language: &AppLanguage) -> [&'static str; 3] {
+    match resolve_app_language(language) {
+        ResolvedAppLanguage::ZhCn => ["暂停 5 分钟", "暂停 15 分钟", "暂停 30 分钟"],
+        ResolvedAppLanguage::En => [
+            "Pause for 5 minutes",
+            "Pause for 15 minutes",
+            "Pause for 30 minutes",
+        ],
+        ResolvedAppLanguage::Ja => ["5 分間一時停止", "15 分間一時停止", "30 分間一時停止"],
     }
 }
 
 fn toggle_capture_from_tray(app: AppHandle) {
     tauri::async_runtime::spawn_blocking(move || {
-        app.state::<CaptureGate>().toggle(|| capture_baseline(&app));
-        let update = app.clone();
-        if app
-            .run_on_main_thread(move || {
-                let status = update.state::<CaptureGate>().status();
-                if let Ok(settings) = update.state::<DesktopStateRepository>().settings() {
-                    configure_tray_menu(&update, &settings.language);
-                }
-                if update
+        let gate = app.state::<CaptureGate>();
+        let before = gate.status();
+        let status = gate.toggle(|| capture_baseline(&app));
+        // Toggling out of a timed pause is the manual resume, which cancels the deadline.
+        // A failed save keeps the pause and its deadline, so only a real resume is logged.
+        if let Some(deadline) = before.timed_pause_deadline().filter(|_| !status.paused) {
+            log_info(
+                &app,
+                "capture",
+                &format!(
+                    "timed capture pause cancelled: reason=timedPauseCancelled remainingMs={}",
+                    deadline.saturating_sub(now_ms())
+                ),
+            );
+        }
+        sync_resume_timer(&app);
+        notify_capture_status(&app);
+    });
+}
+
+fn pause_capture_for_minutes_from_tray(app: AppHandle, minutes: u64) {
+    tauri::async_runtime::spawn_blocking(move || {
+        let gate = app.state::<CaptureGate>();
+        let before = gate.status();
+        let now = now_ms();
+        let deadline = now.saturating_add(minutes.saturating_mul(MS_PER_MINUTE));
+        let status = gate.pause_with_deadline(deadline, now);
+        if status.resume_at == Some(deadline) {
+            let reason = if before.paused {
+                "timedPauseOverridden"
+            } else {
+                "timedPauseSet"
+            };
+            log_info(
+                &app,
+                "capture",
+                &format!(
+                    "timed capture pause: reason={reason} minutes={minutes} remainingMs={}",
+                    deadline - now
+                ),
+            );
+        } else {
+            log_error(
+                &app,
+                "capture",
+                "timed capture pause: reason=timedPauseSaveFailed",
+            );
+        }
+        sync_resume_timer(&app);
+        notify_capture_status(&app);
+    });
+}
+
+/// Arms, re-arms or cancels the single resume timer so it always tracks the gate. Called
+/// after every tray capture action and once at launch; a wake-up re-arms itself from inside.
+fn sync_resume_timer(app: &AppHandle) {
+    let status = app.state::<CaptureGate>().status();
+    let timer = app.state::<CaptureResumeTimer>();
+    let Some(deadline) = status.timed_pause_deadline() else {
+        timer.cancel();
+        return;
+    };
+    let handle = app.clone();
+    timer.schedule(deadline.saturating_sub(now_ms()), move || {
+        expire_timed_capture_pause(&handle)
+    });
+}
+
+/// The one expiry path, shared by the resume timer and the polling watchers' fallback.
+/// Runs on a blocking thread: it may write the state file and sample the clipboard.
+fn expire_timed_capture_pause(app: &AppHandle) -> CaptureWakeOutcome {
+    let gate = app.state::<CaptureGate>();
+    let now = now_ms();
+    let before = gate.status();
+    let Some(after) = gate.expire_if_due(now, || capture_baseline(app)) else {
+        // Not due: the wall clock moved back since the deadline was armed, or the pause was
+        // changed while this wake-up was in flight. Re-read so a moved deadline is honoured.
+        let Some(deadline) = gate.status().timed_pause_deadline() else {
+            return CaptureWakeOutcome::Settled;
+        };
+        refresh_tray_labels(app);
+        let delay_ms = deadline
+            .saturating_sub(now)
+            .clamp(CAPTURE_WAKE_MIN_DELAY_MS, CAPTURE_LABEL_REFRESH_MS);
+        return CaptureWakeOutcome::Retry { delay_ms };
+    };
+    if after.paused {
+        // The resume could not be saved: stay paused with the deadline and try again.
+        if after != before {
+            notify_capture_status(app);
+        }
+        return CaptureWakeOutcome::Retry {
+            delay_ms: CAPTURE_RESUME_RETRY_MS,
+        };
+    }
+    log_info(
+        app,
+        "capture",
+        "timed capture pause expired: reason=timedPauseExpired",
+    );
+    notify_capture_status(app);
+    CaptureWakeOutcome::Settled
+}
+
+/// Refreshes the tray labels on the main thread and, unless `emit_status` is false, sends the
+/// current `CaptureStatus` to the main window.
+fn refresh_capture_ui(app: &AppHandle, emit_status: bool) {
+    let update = app.clone();
+    if app
+        .run_on_main_thread(move || {
+            let status = update.state::<CaptureGate>().status();
+            if let Ok(settings) = update.state::<DesktopStateRepository>().settings() {
+                configure_tray_menu(&update, &settings.language);
+            }
+            if emit_status
+                && update
                     .emit_to("main", "capture-status-updated", status)
                     .is_err()
-                {
-                    log_error(&update, "capture", "captureStatusNotificationFailed");
-                }
-            })
-            .is_err()
-        {
-            log_error(&app, "capture", "captureStatusNotificationFailed");
-        }
-    });
+            {
+                log_error(&update, "capture", "captureStatusNotificationFailed");
+            }
+        })
+        .is_err()
+    {
+        log_error(app, "capture", "captureStatusNotificationFailed");
+    }
+}
+
+fn refresh_tray_labels(app: &AppHandle) {
+    refresh_capture_ui(app, false);
+}
+
+fn notify_capture_status(app: &AppHandle) {
+    refresh_capture_ui(app, true);
 }
 
 fn configure_tray_menu(app: &AppHandle, language: &AppLanguage) {
     if let Some(items) = app.try_state::<TrayMenuItems>() {
         let (preferences, quit) = tray_menu_labels(language);
-        let paused = app.state::<CaptureGate>().status().paused;
-        if items.preferences.set_text(preferences).is_err()
+        let durations = tray_timed_pause_durations(language);
+        let status = app.state::<CaptureGate>().status();
+        let mut failed = items.preferences.set_text(preferences).is_err()
             || items.quit.set_text(quit).is_err()
             || items
                 .capture
-                .set_text(tray_capture_label(language, paused))
-                .is_err()
+                .set_text(tray_capture_label(language, status, now_ms()))
+                .is_err();
+        #[cfg(not(target_os = "linux"))]
         {
-            log_error(app, "tray", "menu_labels_update_failed");
+            failed |= items
+                .timed_pause_menu
+                .set_text(tray_timed_pause_title(language))
+                .is_err();
+        }
+        for (item, duration) in items.timed_pause.iter().zip(durations) {
+            failed |= item.set_text(duration).is_err();
         }
         #[cfg(target_os = "linux")]
         if items
@@ -245,6 +426,9 @@ fn configure_tray_menu(app: &AppHandle, language: &AppLanguage) {
             .set_text(tray_show_main_label(language))
             .is_err()
         {
+            failed = true;
+        }
+        if failed {
             log_error(app, "tray", "menu_labels_update_failed");
         }
     }
@@ -304,14 +488,25 @@ fn build_tray(
     startup_settings: &AppSettings,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let (preferences_label, quit_label) = tray_menu_labels(&startup_settings.language);
-    let is_paused = app.state::<CaptureGate>().status().paused;
+    let duration_labels = tray_timed_pause_durations(&startup_settings.language);
+    let status = app.state::<CaptureGate>().status();
     let capture_item = MenuItem::with_id(
         app,
         "toggle-capture",
-        tray_capture_label(&startup_settings.language, is_paused),
+        tray_capture_label(&startup_settings.language, status, now_ms()),
         true,
         None::<&str>,
     )?;
+    let duration_item = |index: usize| {
+        MenuItem::with_id(
+            app,
+            TIMED_PAUSE_MINUTES[index].0,
+            duration_labels[index],
+            true,
+            None::<&str>,
+        )
+    };
+    let timed_pause_items = [duration_item(0)?, duration_item(1)?, duration_item(2)?];
     let preferences_item =
         MenuItem::with_id(app, "preferences", preferences_label, true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
@@ -324,12 +519,28 @@ fn build_tray(
         true,
         None::<&str>,
     )?;
+    // AppIndicator submenu support depends on the panel, so Linux gets the three durations
+    // as flat items next to "Pause capture"; elsewhere they sit in one submenu.
+    #[cfg(not(target_os = "linux"))]
+    let timed_pause_menu = Submenu::with_items(
+        app,
+        tray_timed_pause_title(&startup_settings.language),
+        true,
+        &[
+            &timed_pause_items[0],
+            &timed_pause_items[1],
+            &timed_pause_items[2],
+        ],
+    )?;
     #[cfg(target_os = "linux")]
     let menu = Menu::with_items(
         app,
         &[
             &show_main_item,
             &capture_item,
+            &timed_pause_items[0],
+            &timed_pause_items[1],
+            &timed_pause_items[2],
             &preferences_item,
             &separator,
             &quit_item,
@@ -338,10 +549,19 @@ fn build_tray(
     #[cfg(not(target_os = "linux"))]
     let menu = Menu::with_items(
         app,
-        &[&capture_item, &preferences_item, &separator, &quit_item],
+        &[
+            &capture_item,
+            &timed_pause_menu,
+            &preferences_item,
+            &separator,
+            &quit_item,
+        ],
     )?;
     app.manage(TrayMenuItems {
         capture: capture_item,
+        timed_pause: timed_pause_items,
+        #[cfg(not(target_os = "linux"))]
+        timed_pause_menu,
         #[cfg(target_os = "linux")]
         show_main: show_main_item,
         preferences: preferences_item,
@@ -382,8 +602,19 @@ fn build_tray(
             let action = tray_click_action(&event, current_tray_icon_platform());
             if action == TrayClickAction::ShowContextMenu {
                 #[cfg(target_os = "macos")]
-                if show_macos_tray_menu(tray, &menu).is_err() {
-                    log_error(tray.app_handle(), "tray", "context_menu_open_failed");
+                {
+                    // MClip owns the moment its menu opens here, so the remaining-time label
+                    // can be brought up to date right before it is shown.
+                    if let Ok(settings) = tray
+                        .app_handle()
+                        .state::<DesktopStateRepository>()
+                        .settings()
+                    {
+                        configure_tray_menu(tray.app_handle(), &settings.language);
+                    }
+                    if show_macos_tray_menu(tray, &menu).is_err() {
+                        log_error(tray.app_handle(), "tray", "context_menu_open_failed");
+                    }
                 }
                 return;
             }
@@ -447,6 +678,8 @@ fn build_tray(
                 app.exit(0);
             } else if event.id == "toggle-capture" {
                 toggle_capture_from_tray(app.clone());
+            } else if let Some(minutes) = timed_pause_minutes(event.id.as_ref()) {
+                pause_capture_for_minutes_from_tray(app.clone(), minutes);
             } else if event.id == "preferences" {
                 let handle = app.clone();
                 tauri::async_runtime::spawn(async move {
@@ -1002,6 +1235,7 @@ pub fn run() {
                 app.manage(CaptureGate::load(
                     desktop_history_path.with_file_name("capture-state.json"),
                 ));
+                app.manage(CaptureResumeTimer::default());
                 let history_store = HistoryStore::for_app(desktop_history_path);
                 let image_cache = ImageDataCache::new(history_store.image_dir());
                 app.manage(image_cache.clone());
@@ -1039,6 +1273,19 @@ pub fn run() {
                             .map_err(std::io::Error::other)?;
                     }
                 }
+                // A timed pause that survived the restart keeps its original deadline; one
+                // that expired while closed was already turned into the running state on load.
+                if let Some(deadline) = app.state::<CaptureGate>().status().timed_pause_deadline() {
+                    log_info(
+                        app.handle(),
+                        "capture",
+                        &format!(
+                            "timed capture pause restored: reason=timedPauseRestored remainingMs={}",
+                            deadline.saturating_sub(now_ms())
+                        ),
+                    );
+                }
+                sync_resume_timer(app.handle());
                 record_rust_milestone(
                     &app.state::<PerformanceRecorder>(),
                     PerformanceMilestoneName::TrayReady,
@@ -1084,11 +1331,14 @@ mod tests {
 
     use super::{
         menu_bar_icon_for_platform, menu_bar_icon_is_template_for_platform,
-        should_hide_main_window_on_focus_loss, single_instance_launch_action, tray_click_action,
-        tray_menu_labels, tray_show_main_label, tray_tooltip, PreviewFocusLossGuard,
-        SingleInstanceLaunchAction, TrayClickAction, TrayIconPlatform, TRAY_POSITION_AUTOSAVE_NAME,
+        should_hide_main_window_on_focus_loss, single_instance_launch_action, timed_pause_minutes,
+        tray_capture_label, tray_click_action, tray_menu_labels, tray_show_main_label,
+        tray_timed_pause_durations, tray_timed_pause_title, tray_tooltip, PreviewFocusLossGuard,
+        SingleInstanceLaunchAction, TrayClickAction, TrayIconPlatform, TIMED_PAUSE_MINUTES,
+        TRAY_POSITION_AUTOSAVE_NAME,
     };
     use crate::auxiliary_window_contract::{auxiliary_window_descriptor, LogicalWindowSize};
+    use crate::capture_pause::CaptureStatus;
     use crate::performance::{
         PerformanceAutomationAction, PERFORMANCE_CLOSE_VIEWER_ARGUMENT,
         PERFORMANCE_OPEN_VIEWER_ARGUMENT, PERFORMANCE_QUIT_ARGUMENT,
@@ -1212,6 +1462,139 @@ mod tests {
         assert!([AppLanguage::ZhCn, AppLanguage::En, AppLanguage::Ja]
             .iter()
             .any(|language| tray_menu_labels(language) == system));
+    }
+
+    #[test]
+    fn tray_timed_pause_labels_follow_app_language() {
+        assert_eq!(tray_timed_pause_title(&AppLanguage::ZhCn), "定时暂停");
+        assert_eq!(tray_timed_pause_title(&AppLanguage::En), "Timed pause");
+        assert_eq!(
+            tray_timed_pause_title(&AppLanguage::Ja),
+            "時間指定の一時停止"
+        );
+        assert_eq!(
+            tray_timed_pause_durations(&AppLanguage::ZhCn),
+            ["暂停 5 分钟", "暂停 15 分钟", "暂停 30 分钟"]
+        );
+        assert_eq!(
+            tray_timed_pause_durations(&AppLanguage::En),
+            [
+                "Pause for 5 minutes",
+                "Pause for 15 minutes",
+                "Pause for 30 minutes"
+            ]
+        );
+        assert_eq!(
+            tray_timed_pause_durations(&AppLanguage::Ja),
+            ["5 分間一時停止", "15 分間一時停止", "30 分間一時停止"]
+        );
+        let languages = [AppLanguage::ZhCn, AppLanguage::En, AppLanguage::Ja];
+        assert!(languages
+            .iter()
+            .any(|language| tray_timed_pause_title(language)
+                == tray_timed_pause_title(&AppLanguage::System)));
+        assert!(languages
+            .iter()
+            .any(|language| tray_timed_pause_durations(language)
+                == tray_timed_pause_durations(&AppLanguage::System)));
+    }
+
+    #[test]
+    fn timed_pause_menu_ids_map_to_three_ascending_durations_and_nothing_else() {
+        assert_eq!(timed_pause_minutes("pause-5"), Some(5));
+        assert_eq!(timed_pause_minutes("pause-15"), Some(15));
+        assert_eq!(timed_pause_minutes("pause-30"), Some(30));
+        for other in [
+            "toggle-capture",
+            "pause-1",
+            "show-main",
+            "preferences",
+            "quit",
+            "",
+        ] {
+            assert_eq!(
+                timed_pause_minutes(other),
+                None,
+                "{other} is not a timed pause"
+            );
+        }
+        let minutes: Vec<u64> = TIMED_PAUSE_MINUTES
+            .iter()
+            .map(|(id, minutes)| {
+                assert_eq!(timed_pause_minutes(id), Some(*minutes));
+                *minutes
+            })
+            .collect();
+        assert_eq!(minutes, [5, 15, 30]);
+    }
+
+    #[test]
+    fn tray_capture_label_shows_remaining_minutes_only_during_a_timed_pause() {
+        const NOW: u64 = 1_800_000_000_000;
+        const MINUTE: u64 = 60_000;
+        let running = CaptureStatus::default();
+        let indefinite = CaptureStatus {
+            paused: true,
+            ..running
+        };
+        let timed = CaptureStatus {
+            resume_at: Some(NOW + 15 * MINUTE),
+            ..indefinite
+        };
+
+        assert_eq!(
+            tray_capture_label(&AppLanguage::ZhCn, running, NOW),
+            "暂停记录"
+        );
+        assert_eq!(
+            tray_capture_label(&AppLanguage::En, running, NOW),
+            "Pause capture"
+        );
+        assert_eq!(
+            tray_capture_label(&AppLanguage::Ja, running, NOW),
+            "記録を一時停止"
+        );
+        // An indefinite pause keeps the v1.0.0 label.
+        assert_eq!(
+            tray_capture_label(&AppLanguage::ZhCn, indefinite, NOW),
+            "继续记录"
+        );
+        assert_eq!(
+            tray_capture_label(&AppLanguage::En, indefinite, NOW),
+            "Resume capture"
+        );
+        assert_eq!(
+            tray_capture_label(&AppLanguage::Ja, indefinite, NOW),
+            "記録を再開"
+        );
+
+        // The action word stays first so the item still reads as "click to resume".
+        assert_eq!(
+            tray_capture_label(&AppLanguage::ZhCn, timed, NOW),
+            "继续记录（15 分钟后自动恢复）"
+        );
+        assert_eq!(
+            tray_capture_label(&AppLanguage::En, timed, NOW),
+            "Resume capture (auto-resumes in 15 min)"
+        );
+        assert_eq!(
+            tray_capture_label(&AppLanguage::Ja, timed, NOW),
+            "記録を再開（15 分後に自動で再開）"
+        );
+        // Rounds up and never reads zero.
+        assert_eq!(
+            tray_capture_label(&AppLanguage::En, timed, NOW + MINUTE),
+            "Resume capture (auto-resumes in 14 min)"
+        );
+        assert_eq!(
+            tray_capture_label(&AppLanguage::En, timed, NOW + 15 * MINUTE - 1),
+            "Resume capture (auto-resumes in 1 min)"
+        );
+        // A due deadline shows the plain label until the resume lands.
+        assert_eq!(
+            tray_capture_label(&AppLanguage::En, timed, NOW + 15 * MINUTE),
+            "Resume capture"
+        );
     }
 
     #[test]

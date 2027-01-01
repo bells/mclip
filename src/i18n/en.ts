@@ -2,7 +2,11 @@ import { APP_NAME } from "../constants";
 import { getDisplayLocale } from "../utils/language";
 
 export const enTranslations = {
-    capture: { paused: "Clipboard capture is paused", saveFailed: "Could not save capture settings. Try again from the tray menu." },
+    capture: {
+      paused: "Clipboard capture is paused",
+      pausedTimed: (time: string) => `Clipboard capture is paused · auto-resumes at ${time}`,
+      saveFailed: "Could not save capture settings. Try again from the tray menu.",
+    },
     about: {
       copyDiagnostics: "Copy Diagnostics",
       copyDiagnosticsError: "Copy failed. Open the logs folder and report manually.",

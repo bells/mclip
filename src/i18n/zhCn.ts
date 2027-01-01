@@ -3,7 +3,11 @@ import { getDisplayLocale } from "../utils/language";
 import type { AppTranslations } from "./en";
 
 export const zhCnTranslations = {
-    capture: { paused: "剪贴板记录已暂停", saveFailed: "无法保存采集状态，请从托盘菜单重试。" },
+    capture: {
+      paused: "剪贴板记录已暂停",
+      pausedTimed: (time: string) => `剪贴板记录已暂停 · 将于 ${time} 自动恢复`,
+      saveFailed: "无法保存采集状态，请从托盘菜单重试。",
+    },
     about: {
       copyDiagnostics: "复制诊断信息",
       copyDiagnosticsError: "复制失败，请打开日志目录后手动反馈。",

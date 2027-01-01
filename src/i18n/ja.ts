@@ -5,6 +5,7 @@ import type { AppTranslations } from "./en";
 export const jaTranslations = {
   capture: {
     paused: "クリップボードの記録は一時停止中です",
+    pausedTimed: (time: string) => `クリップボードの記録は一時停止中です · ${time} に自動で再開`,
     saveFailed: "記録設定を保存できませんでした。メニューから再試行してください。",
   },
   about: {
