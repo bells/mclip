@@ -16,6 +16,7 @@ mod history_query;
 mod history_store;
 mod ignored_apps;
 mod image_cache;
+mod image_export;
 pub mod performance;
 mod performance_pages;
 mod preview_connector;
@@ -944,6 +945,7 @@ pub fn run() {
             show_image_viewer,
             toggle_image_viewer_maximize,
             close_image_viewer,
+            image_export::save_image_viewer_item,
             show_about_window,
             show_preferences_window,
             show_quick_action_window,

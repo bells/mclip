@@ -146,8 +146,8 @@ test("shortcut reference is reachable from settings search without reordering ex
   assert.deepEqual(idsFor("shortcut"), ["general.window-shortcut", "general.shortcut-reference"]);
   assert.deepEqual(idsFor("ショートカット"), ["general.window-shortcut", "general.shortcut-reference"]);
   assert.deepEqual(idsFor("キー"), ["general.shortcut-reference"]);
-  // 按键别名可达。
-  for (const query of ["Shift+Enter", "⌘F", "Ctrl+F"]) {
+  // 按键别名可达，含图片查看器的复制与另存为。
+  for (const query of ["Shift+Enter", "⌘F", "Ctrl+F", "⌘C", "Ctrl+C", "⌘S", "Ctrl+S"]) {
     assert.deepEqual(idsFor(query), ["general.shortcut-reference"], query);
   }
 

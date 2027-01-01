@@ -152,6 +152,8 @@ export const ui = {
     `${historyDetailActionButton} hover:bg-[var(--mclip-row-hover-bg)] hover:text-[var(--mclip-danger)]`,
   historyDetailFullscreenButton:
     `${historyDetailActionButton} hover:bg-[var(--mclip-row-hover-bg)] hover:text-[var(--mclip-ink)]`,
+  historyDetailExportButton:
+    `${historyDetailActionButton} hover:bg-[var(--mclip-row-hover-bg)] hover:text-[var(--mclip-ink)]`,
   historyDetailPinButton:
     `${historyDetailActionButton} hover:bg-[var(--mclip-row-hover-bg)] hover:text-[var(--mclip-ink)] aria-pressed:text-[var(--mclip-accent-cool)]`,
   fullscreenIcon: "size-4",

@@ -2292,6 +2292,7 @@ dependencies = [
  "base64 0.22.1",
  "core-graphics",
  "image",
+ "libc",
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",

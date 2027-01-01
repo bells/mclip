@@ -41,7 +41,7 @@ MClip 是一个跨平台剪贴板历史工具，面向 macOS 和 Windows，并�
 - 主窗口默认显示最新 10 条普通历史，可设置为 `5..=min(maxHistoryCount, 1000)`。更多普通历史默认按每 50 条分组，分组条数范围 `5..=100`。置顶记录另计。
 - 文本和文件列表使用紧凑行高，图片条目保留更高的缩略图行；不要为了统一高度压缩图片。
 - 历史分组和单条详情都使用独立透明 preview 窗口，不把预览塞回主窗口 DOM。
-- 图片详情可打开独立 `image-viewer`，默认最大化，支持恢复、删除和 `Escape` 关闭。
+- 图片详情可打开独立 `image-viewer`，默认最大化，支持置顶、复制、另存为 PNG、恢复、删除和 `Escape` 关闭。查看器「复制」（`⌘C` / `Ctrl+C`，Shift 跳过自动粘贴）走与列表选中图片条目相同的管线：关闭查看器并恢复主窗口层级 → 写系统剪贴板 → 隐藏主窗口 → 遵循自动粘贴。「另存为…」（`⌘S` / `Ctrl+S`）由 Rust 弹出原生保存对话框，默认文件名 `MClip-YYYYMMDD-HHMMSS.png`（本地时间），复制的是应用已存储的 PNG 而非原始剪贴板位图；保存进行中查看器保持打开并禁用复制、另存为、最大化、删除、关闭，`Escape` 的关闭请求延后到保存结束。目标路径只来自原生对话框，前端只收到 `saved` / `cancelled` 或 reason code。
 - 支持偏好设置：登录时启动、语言、外观主题、菜单栏图标样式、自动粘贴、最大历史条数、主界面/历史分组展示条数、复制项序号显示、主界面 Logo 显示、保存类型。
 - 支持 About 独立窗口，展示版本、GitHub 地址和真实应用图标。
 - Preferences 使用可搜索的设置中心，包含行为、外观、历史、隐私、文本操作和 Agent CLI 六个页面；侧栏上层分组显示“通用”。语言、主题、图标、Logo 与序号归外观，保存类型、保留上限与两个列表展示条数归历史。控件立即保存，串行提交并处理失败回滚；保留紧凑开关、键盘焦点和禁用态。
@@ -134,7 +134,7 @@ src/
                                       单条历史详情 preview
   components/HistoryPreviewDetailWindow.tsx
                                       分组 hover 的独立详情窗口
-  components/FullscreenImageViewer.tsx 图片历史的独立查看器，复用完整详情并支持最大化与恢复
+  components/FullscreenImageViewer.tsx 图片历史的独立查看器，复用完整详情，支持置顶、复制、另存为与最大化/恢复
   components/QuickActionWindow.tsx    文本变换结果、复制与确认替换的独立窗口
   components/TextQuickActions.tsx     文本详情的有界快速操作入口
   components/HistoryDetailPanel.tsx   详情页的三段式外壳、文本统计元信息与大文本「显示全部」
@@ -171,6 +171,7 @@ src/
   utils/shortcutCatalog.ts            偏好设置只读快捷键目录的数据源，主窗口 keycap 派生自 mainWindowShortcuts
   utils/sensitiveContent.ts           敏感文本展示判断、固定遮罩与统计文本门控
   utils/searchHighlight.ts            搜索关键词规范化与命中范围定位，纯函数，Rust 搜索契约不变
+  utils/imageExport.ts                另存为 reason code 解析与查看器通知码收窄，纯函数
   utils/historyChanges.ts             revision snapshot/delta reducer
   utils/imageDataUrl.ts                图片读取与失败处理辅助
 
@@ -192,6 +193,7 @@ src-tauri/
   src/desktop_state.rs                revisioned 历史/设置内存仓库与定向变更广播
   src/history.rs                      历史持久化、去重、裁剪、图片资源清理
   src/image_cache.rs                  32 MiB 总量、8 MiB 单项上限的单飞图片缓存
+  src/image_export.rs                 查看器限定的 save_image_viewer_item：原生保存对话框、防重入、本地时间默认文件名与 PNG 字节复制
   src/performance.rs                  默认关闭且不记录剪贴板内容的本地性能里程碑
   src/sensitive_content.rs            64 KiB 有界、版本化的本地敏感文本分类与固定遮罩
   src/settings.rs                     设置持久化、登录启动、系统语言默认值
@@ -244,7 +246,7 @@ src-tauri/tests/
 - `main`：主界面，宽度固定 `320`，不可由用户手动 resize。
 - `preview`：独立透明预览窗口，用于单条详情和历史分组列表，默认隐藏。
 - `preview-detail`：分组 hover 时的独立详情窗口，默认隐藏。
-- `image-viewer`：图片历史的独立查看窗口，复用完整历史详情并直接最大化打开；恢复 frame 为 720×520，可聚焦并支持最大化、恢复与 Escape 关闭。打开期间主窗口保持 visible 但临时退出置顶层级，因此会被 viewer 覆盖；关闭后恢复主窗口原有层级与失焦隐藏行为。
+- `image-viewer`：图片历史的独立查看窗口，复用完整历史详情并直接最大化打开；恢复 frame 为 720×520，可聚焦并支持置顶、复制、另存为、最大化、恢复、删除与 Escape 关闭。打开期间主窗口保持 visible 但临时退出置顶层级，因此会被 viewer 覆盖；关闭后恢复主窗口原有层级与失焦隐藏行为。
 - `about`：关于窗口，固定尺寸，默认隐藏。
 - `quick-action`：文本变换的独立固定窗口，560×420，可聚焦；结果默认仅存在内存中，复制写系统剪贴板，替换必须确认。
 - `preferences`：偏好设置窗口，固定尺寸，默认隐藏。
@@ -419,7 +421,7 @@ Windows 功能必须和 macOS 对齐：
 - 文本、图片、文件历史。
 - 搜索、选择、复制、删除、清空。
 - 历史分组 preview、单条详情 preview、分组 hover 详情。
-- 独立图片查看器的最大化、恢复、删除和 Escape 关闭。
+- 独立图片查看器的最大化、恢复、置顶、复制、另存为（原生保存对话框）、删除和 Escape 关闭。
 - About 和 Preferences 独立窗口。
 - 登录时启动。
 - 中文/英文/日文界面和系统语言默认值。
@@ -555,6 +557,7 @@ WiX `upgradeCode` 沿用改名前的 MSI 升级标识，确保既有安装可作
 - 改复制路径时，保持路径文本为换行分隔的纯绝对路径（不加引号、不做 `file://` 包装），并经 `restoreHistoryItemFromPreview` 复用选中条目的收起与粘贴管线。
 - 新增或修改任何窗口的按键处理时，同步更新 `src/utils/shortcutCatalog.ts` 的目录条目与中、英、日动作名，并让 `tests/shortcutCatalog.test.mjs` 的处理模块对照保持通过；目录不列尚未实现的按键。键位搜索别名声明在 `preferencesNavigation.ts` 的 `general.shortcut-reference`，必须对应目录里真实存在的键。
 - 改文件复制/粘贴语义时，同步检查 `src-tauri/src/clipboard.rs` 的文件列表读取、`file://` 文本兼容和 `HistoryEntry::Files` 写回逻辑。
+- 改图片查看器复制或另存为时：复制必须经 `copyHistoryItemFromImageViewer` 复用 `restoreHistoryItem` 的阶段管线，收起态只能在 `closeImageViewer` 之后进入（`close_image_viewer` 会以 `main-window-shown` 让主窗口重置收起态），查看器关闭后的失败在主窗口提示；另存为的目标路径只能来自 `save_image_viewer_item` 内的原生对话框，该命令只接受 `image-viewer` 调用、用原子标志拒绝并发、资源缺失时不弹对话框、日志只含 outcome 与 reason code，不向前端开放 dialog 插件权限或任何路径的写能力。
 - 改语言文案时，中文、英文和日文都要补齐。
 - 改 Tauri 命令或事件名时，要同步更新 `src/services/ipc/*`、`src/lib/tauri.ts` facade 和 Rust `generate_handler!`。
 - 新增 eager 主窗口时更新 `tauri.conf.json`；新增辅助窗口时更新 `AUXILIARY_WINDOW_DESCRIPTORS`、前后端 label/type/route、listener ready 协议、两个 capability 文件和 AGENTS 代码地图。

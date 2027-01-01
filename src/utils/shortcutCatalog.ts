@@ -84,6 +84,9 @@ export function getShortcutCatalog(
       scope: "auxiliary",
       titleKey: "shortcutReferenceScopeOther",
       entries: [
+        { id: "auxiliary.image-viewer-copy", actionKey: "shortcutActionCopyImageViewer", keys: [primaryModifier, "C"] },
+        { id: "auxiliary.image-viewer-copy-only", actionKey: "shortcutActionCopyImageViewerCopyOnly", keys: [shiftModifier, primaryModifier, "C"] },
+        { id: "auxiliary.image-viewer-save", actionKey: "shortcutActionSaveImageViewer", keys: [primaryModifier, "S"] },
         { id: "auxiliary.image-viewer", actionKey: "shortcutActionCloseImageViewer", keys: ["Esc"] },
         { id: "auxiliary.quick-action", actionKey: "shortcutActionQuickActionEscape", keys: ["Esc"] },
         { id: "auxiliary.about", actionKey: "shortcutActionCloseAbout", keys: ["Esc"] },

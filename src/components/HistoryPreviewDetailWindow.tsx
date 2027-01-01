@@ -179,6 +179,7 @@ export function HistoryPreviewDetailWindow() {
                 onOpen={() =>
                   openImageViewer({
                     appearanceTheme: preview.appearanceTheme,
+                    autoPaste: preview.autoPaste,
                     item: imageItem,
                     language: preview.language,
                   })

@@ -207,6 +207,7 @@ export function HistoryPreviewWindow() {
 
       void openImageViewer({
         appearanceTheme: currentPreview.appearanceTheme,
+        autoPaste: currentPreview.autoPaste,
         item: currentPreview.item,
         language: currentPreview.language,
       }).catch((error) => {
@@ -500,6 +501,7 @@ export function HistoryPreviewWindow() {
 
           return openImageViewer({
             appearanceTheme: preview.appearanceTheme,
+            autoPaste: preview.autoPaste,
             item: preview.item,
             language: preview.language,
           });

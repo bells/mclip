@@ -52,6 +52,10 @@ function createRestoreHarness() {
   };
   const imports = {
     "./ipc/commands": {
+      copyHistoryItem: async (id) => {
+        calls.push(["copyImage", id]);
+        if (state.failAt === "copyImage") throw state.error;
+      },
       copyTextToClipboard: async (text) => {
         calls.push(["copyText", text]);
         if (state.failAt === "copyText") throw state.error;
@@ -64,7 +68,10 @@ function createRestoreHarness() {
         calls.push("cancel");
       },
       notifyHistoryPreviewSelectionStarted: step("selectionStarted"),
-      reportHistoryFailure: (code) => calls.push(code),
+      // 发到主窗口的失败沿用裸 reason code；发到其它窗口时记录目标窗口。
+      reportHistoryFailure: (code, target = "main") => {
+        calls.push(target === "main" ? code : ["reportTo", target, code]);
+      },
     },
     "./ipc/windows": { hideMainWindow: step("hide") },
   };
@@ -139,4 +146,57 @@ test("copying file paths writes newline-separated plain paths and follows auto-p
   failed.state.failAt = "copyText";
   await failed.exports.copyHistoryFilePathsFromPreview({ autoPaste: true, filePaths: ["/Users/me/notes.txt"] });
   assert.deepEqual(failed.calls, ["selectionStarted", "hidePreview", ["copyText", "/Users/me/notes.txt"], "cancel", "copyFailed"]);
+});
+
+test("image viewer copy closes the viewer first, then enters dismissal before main hides", async () => {
+  const copied = createRestoreHarness();
+  await copied.exports.copyHistoryItemFromImageViewer({
+    autoPaste: true,
+    closeViewer: async () => copied.calls.push("closeViewer"),
+    id: "image-7",
+  });
+  // close_image_viewer 会以 main-window-shown 让主窗口重置收起态，所以收起态必须在关闭之后才进入。
+  assert.deepEqual(copied.calls, ["closeViewer", "selectionStarted", ["copyImage", "image-7"], "hide", "paste"]);
+
+  const copyOnly = createRestoreHarness();
+  await copyOnly.exports.copyHistoryItemFromImageViewer({
+    autoPaste: false,
+    closeViewer: async () => copyOnly.calls.push("closeViewer"),
+    id: "image-7",
+  });
+  assert.deepEqual(copyOnly.calls, ["closeViewer", "selectionStarted", ["copyImage", "image-7"], "hide"]);
+});
+
+test("image viewer copy reports failures in the window that is still visible", async () => {
+  // 查看器已关闭、主窗口已恢复：失败在主窗口提示，与列表选中同一行为。
+  const copyFailed = createRestoreHarness();
+  copyFailed.state.failAt = "copyImage";
+  await copyFailed.exports.copyHistoryItemFromImageViewer({
+    autoPaste: true,
+    closeViewer: async () => copyFailed.calls.push("closeViewer"),
+    id: "image-7",
+  });
+  assert.deepEqual(copyFailed.calls, ["closeViewer", "selectionStarted", ["copyImage", "image-7"], "cancel", "copyFailed"]);
+
+  const missing = createRestoreHarness();
+  missing.state.failAt = "copyImage";
+  missing.state.error = "itemMissing";
+  await missing.exports.copyHistoryItemFromImageViewer({
+    autoPaste: true,
+    closeViewer: async () => missing.calls.push("closeViewer"),
+    id: "image-7",
+  });
+  assert.deepEqual(missing.calls, ["closeViewer", "selectionStarted", ["copyImage", "image-7"], "cancel", "itemMissing"]);
+
+  // 关闭查看器本身失败：查看器仍然打开，失败留在查看器提示，不进入或取消收起态。
+  const closeFailed = createRestoreHarness();
+  await closeFailed.exports.copyHistoryItemFromImageViewer({
+    autoPaste: true,
+    closeViewer: async () => {
+      closeFailed.calls.push("closeViewer");
+      throw closeFailed.state.error;
+    },
+    id: "image-7",
+  });
+  assert.deepEqual(closeFailed.calls, ["closeViewer", ["reportTo", "image-viewer", "copyFailed"]]);
 });

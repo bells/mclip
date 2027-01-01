@@ -401,10 +401,20 @@ export type HistoryItemPreviewPayload = {
 
 export type ImageViewerPayload = {
   appearanceTheme: AppearanceTheme;
+  autoPaste: boolean;
   item: Extract<HistoryListItem, { kind: "image" }>;
   language: AppLanguage;
   performanceInteractionId: string | null;
 };
+
+export type ImageSaveOutcome = "saved" | "cancelled";
+
+// `imageSaveUnavailable` / `imageSaveBusy` 是命令边界与并发拒绝，不是用户可见的保存失败。
+export type ImageSaveErrorCode =
+  | "imageSaveUnavailable"
+  | "imageSaveBusy"
+  | "imageSaveFailed"
+  | "imageSourceMissing";
 
 export type PerformanceInteraction = {
   interactionId: string;

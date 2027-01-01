@@ -385,6 +385,7 @@ export function listenToPinFailureNotice(handler: (notice: unknown) => void) {
 const HISTORY_ACTION_FAILED = "history-action-failed";
 const historyFailures = [
   "copyFailed", "itemMissing", "hideFailed", "pasteFailed", "deleteFailed", "clearFailed",
+  "imageSaveFailed", "imageSourceMissing",
 ] as const;
 export type HistoryFailure = (typeof historyFailures)[number];
 

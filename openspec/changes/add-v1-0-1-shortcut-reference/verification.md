@@ -32,6 +32,6 @@
 
 - macOS（任务 3.2）：三语两主题下分组可读、无换行；搜索「快捷键」与键位别名可到达；命中后标题获得焦点且分组顶部可见；鼠标点击结果时焦点环的呈现。
 - Windows：并入 v1.0.0 遗留矩阵同轮执行，不从浏览器模拟勾选。
-- 任务 3.3：`enhance-v1-0-1-image-viewer` 实现 `⌘C` / `Ctrl+C` 与 `⌘S` / `Ctrl+S` 后在 `auxiliary` 作用域补入并重跑契约测试（`⌘C` 可能因原生冲突裁掉，以其 verification 为准）；`add-timed-capture-pause` 只新增托盘菜单项、不引入按键，除非后续为其分配按键，否则目录无需变更。
+- 任务 3.3 已于 2027-01-01 完成：`enhance-v1-0-1-image-viewer` 实现后在 `auxiliary` 作用域补入 `⌘ C` / `Ctrl C`、`⇧ ⌘ C` / `Shift Ctrl C`（仅复制）与 `⌘ S` / `Ctrl S`，键位别名补入 `⌘C`、`Ctrl+C`、`⌘S`、`Ctrl+S`，`tests/shortcutCatalog.test.mjs` 与 `tests/preferencesSettingsCenter.test.mjs` 重跑通过；「其它窗口」现为 7 条。`⌘C` 在 WKWebView 中的分发仍以该 change 的原生验证为准，若原生冲突裁掉，目录条目随之移除。`add-timed-capture-pause` 只新增托盘菜单项、不引入按键，目录无需变更。
 
 未执行打包发布。

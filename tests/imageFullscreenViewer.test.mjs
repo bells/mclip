@@ -183,13 +183,20 @@ test("typed image viewer IPC carries the complete image history detail", async (
   assert.match(typesSource, /export type ImageViewerPayload/);
   assert.match(
     typesSource,
-    /ImageViewerPayload = \{[\s\S]*item: Extract<HistoryListItem, \{ kind: "image" \}>/,
+    /ImageViewerPayload = \{[\s\S]*autoPaste: boolean;[\s\S]*item: Extract<HistoryListItem, \{ kind: "image" \}>/,
+  );
+  assert.match(typesSource, /export type ImageSaveOutcome = "saved" \| "cancelled"/);
+  assert.match(
+    typesSource,
+    /"imageSaveUnavailable"\s*\|\s*"imageSaveBusy"\s*\|\s*"imageSaveFailed"\s*\|\s*"imageSourceMissing"/,
   );
   assert.match(eventsSource, /IMAGE_VIEWER_UPDATED_EVENT = "image-viewer-updated"/);
   assert.match(eventsSource, /listenToImageViewerUpdated/);
+  assert.match(eventsSource, /"imageSaveFailed", "imageSourceMissing"/);
   assert.match(commandsSource, /invoke<void>\("show_image_viewer", \{ interactionId \}\)/);
   assert.match(commandsSource, /invoke<void>\("close_image_viewer"\)/);
   assert.match(commandsSource, /invoke<boolean>\("toggle_image_viewer_maximize"\)/);
+  assert.match(commandsSource, /invoke<ImageSaveOutcome>\("save_image_viewer_item", \{ id \}\)/);
   assert.match(serviceSource, /toggleImageViewerMaximizeWindow/);
   assert.ok(
     serviceSource.indexOf('ensureAuxiliaryWindowReady("image-viewer")') <
@@ -244,12 +251,13 @@ test("viewer reuses the complete history detail and keeps guarded window actions
   assert.match(viewerSource, /setIsMaximized\(true\)/);
   assert.doesNotMatch(viewerSource, /useImageDataUrl/);
   assert.doesNotMatch(viewerSource, /imageViewerToolbar/);
-  assert.match(viewerSource, /event\.key !== "Escape"/);
+  assert.match(viewerSource, /if \(event\.key === "Escape"\) \{[\s\S]*void requestClose\(\);/);
   assert.match(viewerSource, /event\.stopPropagation\(\)/);
   assert.match(viewerSource, /isClosingRef\.current/);
   assert.match(viewerSource, /toggleImageViewerMaximize/);
-  assert.match(viewerSource, /translations\.imageViewer\.restoreAriaLabel/);
-  assert.match(viewerSource, /translations\.imageViewer\.maximizeAriaLabel/);
+  assert.match(viewerSource, /const t = translations\.imageViewer;/);
+  assert.match(viewerSource, /t\.restoreAriaLabel/);
+  assert.match(viewerSource, /t\.maximizeAriaLabel/);
   assert.match(viewerSource, /window\.addEventListener\("keydown", handleKeyDown, true\)/);
   assert.match(viewerSource, /window\.removeEventListener\("keydown", handleKeyDown, true\)/);
   assert.match(panelSource, /presentation/);
@@ -378,4 +386,201 @@ test("Rust viewer lifecycle opens maximized while preserving the main window", a
     libSource,
     /should_hide_main_window_on_focus_loss\([\s\S]*is_image_viewer_visible/,
   );
+});
+
+test("viewer copy reuses the selection pipeline and save-as stays behind a Rust command", async () => {
+  const [
+    viewerSource,
+    restoreSource,
+    exportSource,
+    iconSource,
+    stylesSource,
+    itemSource,
+    detailSource,
+  ] = await Promise.all([
+    readSource("src/components/FullscreenImageViewer.tsx"),
+    readSource("src/services/restoreHistoryItem.ts"),
+    readSource("src/utils/imageExport.ts"),
+    readSource("src/components/UiIcons.tsx"),
+    readSource("src/uiStyles.ts"),
+    readSource("src/components/HistoryItemPreviewWindow.tsx"),
+    readSource("src/components/HistoryPreviewDetailWindow.tsx"),
+  ]);
+  const previewSource = await readSource("src/components/HistoryPreviewWindow.tsx");
+
+  // 查看器 payload 携带 autoPaste：三处 openImageViewer 调用都从 preview payload 透传。
+  assert.match(previewSource, /openImageViewer\(\{[\s\S]*autoPaste: currentPreview\.autoPaste/);
+  assert.match(previewSource, /openImageViewer\(\{[\s\S]*autoPaste: preview\.autoPaste/);
+  assert.match(detailSource, /openImageViewer\(\{[\s\S]*autoPaste: preview\.autoPaste/);
+  assert.doesNotMatch(itemSource, /openImageViewer/);
+
+  // 复制：与列表选中同一管线，关闭步骤由组件提供并清空 payload。
+  assert.match(viewerSource, /copyHistoryItemFromImageViewer/);
+  assert.match(viewerSource, /closeViewer: closeViewerWindow/);
+  assert.match(viewerSource, /shouldAutoPasteAfterHistorySelection\(payload, copyOnly\)/);
+  assert.match(viewerSource, /requestCopy\(event\.shiftKey\)/);
+  assert.match(viewerSource, /const requestCopy = useCallback\(async \(copyOnly: boolean\)/);
+  assert.match(viewerSource, /await closeImageViewer\(\);[\s\S]*applyPayload\(null\)/);
+  assert.match(restoreSource, /copyHistoryItemFromImageViewer/);
+  assert.match(restoreSource, /writeClipboard: \(\) => copyHistoryItem\(options\.id\)/);
+  assert.match(restoreSource, /reportFailure\?: \(code: HistoryFailure\) => void/);
+  assert.match(
+    restoreSource,
+    /options\.reportFailure \?\? \(\(code: HistoryFailure\) => reportHistoryFailure\(code\)\)/,
+  );
+  // 查看器关闭后才进入收起态，且关闭后失败改在主窗口提示。
+  assert.match(
+    restoreSource,
+    /await options\.closeViewer\(\);\s*viewerClosed = true;\s*await notifyHistoryPreviewSelectionStarted\(\);/,
+  );
+  assert.match(
+    restoreSource,
+    /reportHistoryFailure\(code, viewerClosed \? "main" : "image-viewer"\)/,
+  );
+
+  // 另存为：前端只调用命令并按 reason code 提示，不接触目标路径。
+  assert.match(viewerSource, /await saveImageViewerItem\(payload\.item\.id\)/);
+  assert.match(viewerSource, /const notice = getImageSaveFailureNotice\(error\)/);
+  assert.match(viewerSource, /reportHistoryFailure\(notice, "image-viewer"\)/);
+  // `role="dialog"` 是 ARIA 角色；这里禁止的是 dialog 插件与任何图片路径。
+  assert.doesNotMatch(viewerSource, /plugin-dialog|filePath|imagePath|set_file_name|save_file/);
+  assert.match(exportSource, /code === "imageSaveBusy"\) \{\s*return null;/);
+  assert.match(exportSource, /code === "imageSourceMissing" \? "imageSourceMissing" : "imageSaveFailed"/);
+
+  // 保存进行中：复制、另存为、最大化、删除、关闭全部禁用，置顶不受影响。
+  assert.match(viewerSource, /const exportDisabled = isClosing \|\| isCopying \|\| isSaving \|\| isDeleting;/);
+  assert.match(viewerSource, /aria-label=\{t\.copyAriaLabel\}[\s\S]*className=\{ui\.historyDetailExportButton\}[\s\S]*disabled=\{exportDisabled\}/);
+  assert.match(viewerSource, /aria-label=\{t\.saveAriaLabel\}[\s\S]*className=\{ui\.historyDetailExportButton\}[\s\S]*disabled=\{exportDisabled\}/);
+  assert.match(viewerSource, /disabled=\{isChangingSize \|\| isClosing \|\| isDeleting \|\| isSaving \|\| isCopying\}/);
+  assert.match(viewerSource, /disabled=\{isDeleting \|\| isClosing \|\| isSaving \|\| isCopying\}/);
+  assert.match(viewerSource, /disabled=\{isClosing \|\| isDeleting \|\| isPinPending \|\| isCopying\}/);
+  // header 顺序：置顶 · 复制 · 另存为 · 最大化 · 删除 · 关闭。
+  const header = viewerSource.slice(viewerSource.indexOf("headerAction={"));
+  assert.ok(header.indexOf("HistoryPinButton") < header.indexOf("t.copyAriaLabel"));
+  assert.ok(header.indexOf("t.copyAriaLabel") < header.indexOf("t.saveAriaLabel"));
+  assert.ok(header.indexOf("t.saveAriaLabel") < header.indexOf("t.maximizeAriaLabel"));
+  assert.ok(header.indexOf("t.maximizeAriaLabel") < header.indexOf("HistoryDetailDeleteButton"));
+  assert.ok(header.indexOf("HistoryDetailDeleteButton") < header.indexOf("t.closeAriaLabel"));
+
+  // 按钮宽度：六个动作为 size-7（12px 根字号下实测 21px）、间隔 gap-2（6px），共约 156px，远小于 720 宽的恢复帧。
+  assert.match(stylesSource, /historyDetailActionButton =\s*`inline-flex size-7 shrink-0/);
+  assert.match(stylesSource, /historyDetailExportButton:/);
+  assert.match(stylesSource, /historyPreviewHeaderActions: "flex shrink-0 items-center gap-2"/);
+  assert.ok(6 * 21 + 5 * 6 < 720 - 24);
+
+  assert.match(iconSource, /export function CopyIcon/);
+  assert.match(iconSource, /export function SaveIcon/);
+});
+
+test("save-as is a viewer-only Rust command whose destination comes from the native dialog", async () => {
+  const [
+    exportSource,
+    libSource,
+    cargoSource,
+    defaultCapability,
+    desktopCapability,
+  ] = await Promise.all([
+    readSource("src-tauri/src/image_export.rs"),
+    readSource("src-tauri/src/lib.rs"),
+    readSource("src-tauri/Cargo.toml"),
+    readSource("src-tauri/capabilities/default.json"),
+    readSource("src-tauri/capabilities/desktop.json"),
+  ]);
+
+  assert.match(libSource, /^mod image_export;/m);
+  assert.match(libSource, /image_export::save_image_viewer_item,/);
+
+  // 命令只接受 image-viewer 调用，并以原子标志拒绝并发对话框。
+  assert.match(exportSource, /pub async fn save_image_viewer_item\(/);
+  assert.match(exportSource, /ensure_image_viewer_window\(window\.label\(\)\)\?;/);
+  assert.match(exportSource, /if label == IMAGE_VIEWER_WINDOW_LABEL/);
+  assert.match(exportSource, /Err\("imageSaveUnavailable"\)/);
+  assert.match(exportSource, /static SAVE_DIALOG_OPEN: AtomicBool = AtomicBool::new\(false\);/);
+  assert.match(exportSource, /fn try_acquire_dialog\(flag: &AtomicBool\) -> Option<DialogGuard<'_>>/);
+  assert.match(exportSource, /flag\.swap\(true, Ordering::AcqRel\)/);
+  assert.match(exportSource, /try_acquire_dialog\(&SAVE_DIALOG_OPEN\)\.ok_or\("imageSaveBusy"\)\?/);
+  assert.match(exportSource, /impl Drop for DialogGuard<'_>/);
+
+  // 资源缺失在弹对话框之前失败；对话框在 spawn_blocking 中打开并以查看器为父窗口。
+  assert.match(exportSource, /let source = resolve_image_source\(entry\)\?;/);
+  assert.match(
+    exportSource,
+    /resolve_image_source\(entry\)\?;[\s\S]*blocking_save_file\(\)/,
+  );
+  assert.match(exportSource, /tauri::async_runtime::spawn_blocking\(move \|/);
+  assert.match(exportSource, /\.set_parent\(&window\)/);
+  assert.match(exportSource, /\.set_file_name\(file_name\.as_str\(\)\)/);
+  assert.match(exportSource, /\.add_filter\("PNG", &\["png"\]\)/);
+  assert.match(exportSource, /\.blocking_save_file\(\)/);
+  assert.match(exportSource, /else \{\s*return Ok\(ImageSaveOutcome::Cancelled\);/);
+  assert.match(exportSource, /std::fs::copy\(&source, destination\)/);
+
+  // 默认文件名按本地时间生成，不新增时间库：unix 用 libc，Windows 用 GetLocalTime。
+  assert.match(exportSource, /"MClip-\{:04\}\{:02\}\{:02\}-\{:02\}\{:02\}\{:02\}\.png"/);
+  assert.match(exportSource, /#\[cfg\(unix\)\]\s*fn local_time_now\(\)/);
+  assert.match(exportSource, /libc::localtime_r\(&seconds, &mut tm\)/);
+  assert.match(exportSource, /#\[cfg\(windows\)\]\s*fn local_time_now\(\)/);
+  assert.match(exportSource, /GetLocalTime\(&mut system_time\)/);
+  assert.match(cargoSource, /\[target\.'cfg\(unix\)'\.dependencies\]\n(?:#[^\n]*\n)*libc = "0\.2"/);
+  assert.match(cargoSource, /"Win32_System_SystemInformation"/);
+  assert.doesNotMatch(cargoSource, /^chrono\s*=/m);
+
+  // 日志只含 outcome 与 reason code：log_* 调用的实参里不出现路径或文件名。
+  const logCalls = exportSource.match(/log_(?:info|error)\([\s\S]*?\),?\n/g) ?? [];
+  assert.ok(logCalls.length >= 1);
+  for (const call of logCalls) {
+    assert.doesNotMatch(call, /destination|source|file_name|image_path|\{:\?\}/);
+  }
+  assert.match(exportSource, /Err\(code\) => log_error\(&app_handle, LOG_TARGET, code\)/);
+
+  // 前端不获得 dialog 插件权限，两个 capability 文件不需要变更。
+  assert.doesNotMatch(defaultCapability, /dialog/);
+  assert.doesNotMatch(desktopCapability, /dialog/);
+});
+
+test("save-as failure notices distinguish a missing source from other failures", async () => {
+  const { getImageSaveFailureNotice, parseImageSaveErrorCode } = await importTypeScriptModule(
+    "src/utils/imageExport.ts",
+  );
+  assert.equal(getImageSaveFailureNotice("imageSourceMissing"), "imageSourceMissing");
+  assert.equal(getImageSaveFailureNotice("imageSaveFailed"), "imageSaveFailed");
+  assert.equal(getImageSaveFailureNotice("imageSaveUnavailable"), "imageSaveFailed");
+  assert.equal(getImageSaveFailureNotice("private-path-or-unknown"), "imageSaveFailed");
+  assert.equal(getImageSaveFailureNotice(new Error("imageSourceMissing")), "imageSourceMissing");
+  assert.equal(getImageSaveFailureNotice({ code: "imageSaveFailed" }), "imageSaveFailed");
+  assert.equal(getImageSaveFailureNotice(undefined), "imageSaveFailed");
+  // 并发拒绝说明对话框已经打开，不提示。
+  assert.equal(getImageSaveFailureNotice("imageSaveBusy"), null);
+  assert.equal(parseImageSaveErrorCode("imageSaveBusy"), "imageSaveBusy");
+  assert.equal(parseImageSaveErrorCode("copyFailed"), null);
+});
+
+test("viewer copy and save-as copy exists in three languages without promising the original bitmap", async () => {
+  const i18nSource = await readTranslationSources();
+  assert.match(i18nSource, /copyAriaLabel: "复制图片"/);
+  assert.match(i18nSource, /saveAriaLabel: "另存为 PNG…"/);
+  assert.match(i18nSource, /copyAriaLabel: "Copy image"/);
+  assert.match(i18nSource, /saveAriaLabel: "Save as PNG…"/);
+  assert.match(i18nSource, /copyAriaLabel: "画像をコピー"/);
+  assert.match(i18nSource, /saveAriaLabel: "PNG で保存…"/);
+  assert.match(i18nSource, /imageSaveFailed: "另存为失败，请重试。"/);
+  assert.match(i18nSource, /imageSourceMissing: "图片文件已不存在，无法另存为。"/);
+  assert.match(i18nSource, /imageSaveFailed: "Could not save the image\. Try again\."/);
+  assert.match(i18nSource, /imageSourceMissing: "The image file is no longer available\."/);
+  assert.match(i18nSource, /imageSaveFailed: "保存できませんでした。再試行してください。"/);
+  assert.match(i18nSource, /imageSourceMissing: "画像ファイルが見つからないため、保存できません。"/);
+  assert.match(i18nSource, /shortcutActionCopyImageViewer: "复制图片，遵循自动粘贴设置"/);
+  assert.match(i18nSource, /shortcutActionCopyImageViewerCopyOnly: "仅复制图片，本次跳过自动粘贴"/);
+  assert.match(i18nSource, /shortcutActionSaveImageViewer: "另存为 PNG"/);
+  assert.match(i18nSource, /shortcutActionCopyImageViewer: "Copy the image, following Auto Paste"/);
+  assert.match(i18nSource, /shortcutActionCopyImageViewerCopyOnly: "Copy the image only, skipping Auto Paste this once"/);
+  assert.match(i18nSource, /shortcutActionSaveImageViewer: "Save the image as PNG"/);
+  assert.match(i18nSource, /shortcutActionCopyImageViewer: "画像をコピー（自動貼り付け設定に従う）"/);
+  assert.match(i18nSource, /shortcutActionSaveImageViewer: "画像を PNG で保存"/);
+  // 保存的是应用已编码的 PNG：另存为文案不得承诺「原图」。
+  const saveLabels = i18nSource.match(/saveAriaLabel: "[^"]*"/g) ?? [];
+  assert.equal(saveLabels.length, 3);
+  for (const label of saveLabels) {
+    assert.doesNotMatch(label, /原图|原始|original/i);
+  }
 });

@@ -62,6 +62,15 @@ const navigation = await importTypeScriptModule(
 );
 
 const DEFAULT_WINDOW_SHORTCUT = "CommandOrControl+Shift+V";
+const AUXILIARY_SCOPE_IDS = [
+  "auxiliary.image-viewer-copy",
+  "auxiliary.image-viewer-copy-only",
+  "auxiliary.image-viewer-save",
+  "auxiliary.image-viewer",
+  "auxiliary.quick-action",
+  "auxiliary.about",
+  "auxiliary.preferences",
+];
 const MAIN_SCOPE_IDS = [
   "main.move-focus",
   "main.select",
@@ -108,7 +117,7 @@ test("shortcut catalog lists global, main and auxiliary scopes with unique entry
     );
     assert.deepEqual(
       entriesFor(platform, "auxiliary").map((entry) => entry.id),
-      ["auxiliary.image-viewer", "auxiliary.quick-action", "auxiliary.about", "auxiliary.preferences"],
+      AUXILIARY_SCOPE_IDS,
     );
   }
 });
@@ -137,8 +146,13 @@ test("platform dependent keys follow the footer symbols on macOS and plain label
     ["←", "→"], ["↑", "↓"], ["Enter"], ["Shift", "Enter"], ["←", "→"],
     ["Esc"], ["Ctrl", "F"], ["Ctrl", "Alt", "⌫"], ["Ctrl", ","], ["Ctrl", "Q"],
   ]);
-  assert.deepEqual(keysOf(entriesFor("macos", "auxiliary")), [["Esc"], ["Esc"], ["Esc"], ["Esc"]]);
-  assert.deepEqual(keysOf(entriesFor("other", "auxiliary")), [["Esc"], ["Esc"], ["Esc"], ["Esc"]]);
+  // 图片查看器的复制、仅复制与另存为使用主修饰键；macOS 显示 ⌘，其它平台显示 Ctrl。
+  assert.deepEqual(keysOf(entriesFor("macos", "auxiliary")), [
+    ["⌘", "C"], ["⇧", "⌘", "C"], ["⌘", "S"], ["Esc"], ["Esc"], ["Esc"], ["Esc"],
+  ]);
+  assert.deepEqual(keysOf(entriesFor("other", "auxiliary")), [
+    ["Ctrl", "C"], ["Shift", "Ctrl", "C"], ["Ctrl", "S"], ["Esc"], ["Esc"], ["Esc"], ["Esc"],
+  ]);
 });
 
 test("global shortcut entry follows the configured window shortcut", async () => {
@@ -259,6 +273,21 @@ test("auxiliary window Escape entries match each window's keydown handler", asyn
   );
 });
 
+test("image viewer copy and save keys match the viewer keydown handler", async () => {
+  const viewer = await readSource("src/components/FullscreenImageViewer.tsx");
+  // ⌘C / Ctrl+C 与 ⌘S / Ctrl+S 都要求主修饰键且不带 Alt；Shift 只决定复制是否跳过自动粘贴。
+  assert.match(viewer, /if \(!event\.metaKey && !event\.ctrlKey\) \{\s*return;\s*\}/);
+  assert.match(viewer, /if \(event\.altKey\) \{\s*return;\s*\}/);
+  assert.match(viewer, /normalizedKey = event\.key\.toLowerCase\(\)/);
+  assert.match(viewer, /normalizedKey !== "c" && normalizedKey !== "s"/);
+  assert.match(viewer, /if \(normalizedKey === "c"\) \{\s*void requestCopy\(event\.shiftKey\);\s*\} else \{\s*void requestSave\(\);\s*\}/);
+  // 捕获阶段监听，与 Esc 共用同一个监听器。
+  assert.match(viewer, /window\.addEventListener\("keydown", handleKeyDown, true\)/);
+  // 保存进行中 Esc 不关闭查看器：关闭请求被记下，保存结束后再执行。
+  assert.match(viewer, /if \(isSavingRef\.current\) \{\s*closeRequestedWhileSavingRef\.current = true;\s*return;\s*\}/);
+  assert.match(viewer, /if \(closeRequestedWhileSavingRef\.current\) \{\s*closeRequestedWhileSavingRef\.current = false;\s*void requestClose\(\);/);
+});
+
 test("catalog text keys exist in every language dictionary", async () => {
   const dictionaries = await Promise.all(
     ["en", "zhCn", "ja"].map((language) => readSource(`src/i18n/${language}.ts`)),
@@ -290,7 +319,7 @@ test("shortcut reference search aliases point at keys the catalog really shows",
       catalogFor(platform).flatMap((group) => group.entries.map((item) => item.keys.join(""))),
     ),
   );
-  for (const alias of ["Shift+Enter", "⌘F", "Ctrl+F", "Esc"]) {
+  for (const alias of ["Shift+Enter", "⌘F", "Ctrl+F", "⌘C", "Ctrl+C", "⌘S", "Ctrl+S", "Esc"]) {
     assert.ok(entry.aliases.includes(alias), `${alias} must be a search alias`);
     assert.ok(shownCombos.has(alias.replaceAll("+", "")), `${alias} must be a real catalog key`);
   }

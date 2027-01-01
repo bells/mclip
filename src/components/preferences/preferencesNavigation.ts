@@ -95,7 +95,7 @@ const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
   setting("general.language", "appearance", "languageLabel", "languageDescription", ["locale", "语言", "language", "言語"]),
   setting("general.window-shortcut", "general", "windowShortcutLabel", "windowShortcutDescription", ["hotkey", "快捷键", "ショートカット"]),
   // 键位别名与 src/utils/shortcutCatalog.ts 的实际按键一一对应，由 tests/shortcutCatalog.test.mjs 守住。
-  setting("general.shortcut-reference", "general", "shortcutReferenceGroupLabel", "shortcutReferenceDescription", ["快捷键", "shortcut", "ショートカット", "キー", "Shift+Enter", "⌘F", "Ctrl+F", "Esc"]),
+  setting("general.shortcut-reference", "general", "shortcutReferenceGroupLabel", "shortcutReferenceDescription", ["快捷键", "shortcut", "ショートカット", "キー", "Shift+Enter", "⌘F", "Ctrl+F", "⌘C", "Ctrl+C", "⌘S", "Ctrl+S", "Esc"]),
   setting("general.launch-at-login", "general", "launchAtLoginLabel", "launchAtLoginDescription", ["startup", "login"]),
   setting("general.auto-paste", "general", "autoPasteLabel", "autoPasteDescription", ["paste", "accessibility"]),
   setting("general.auto-check-updates", "general", "autoCheckUpdatesLabel", "autoCheckUpdatesDescription", ["update", "更新", "アップデート"]),

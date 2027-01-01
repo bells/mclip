@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { reportHistoryFailure } from "../services/ipc/events";
+import { copyHistoryItemFromImageViewer } from "../services/restoreHistoryItem";
 import { usePinHistory } from "../hooks/usePinHistory";
 import { useApplyAppTheme } from "../hooks/useApplyAppTheme";
 import { getTranslations } from "../i18n";
@@ -10,10 +11,14 @@ import {
   getHistoryDetail,
   listenToImageViewerUpdated,
   listenToHistoryPreviewInvalidated,
+  saveImageViewerItem,
   toggleImageViewerMaximize,
 } from "../lib/tauri";
 import type { ImageViewerPayload } from "../types";
 import { ui } from "../uiStyles";
+import { getImageSaveFailureNotice } from "../utils/imageExport";
+import { getMainWindowShortcutPlatform } from "../utils/mainWindowShortcuts";
+import { shouldAutoPasteAfterHistorySelection } from "../utils/selectionBehavior";
 import { recordFrontendPerformanceAfterPaint } from "../services/performance";
 import { reportAuxiliaryListenerReady } from "../services/auxiliaryWindows";
 import { DialogWindowFrame } from "./DialogWindowFrame";
@@ -21,15 +26,23 @@ import { HistoryDetailDeleteButton } from "./HistoryDetailDeleteButton";
 import { HistoryDetailPanel } from "./HistoryDetailPanel";
 import { PinToastHost } from "./PinToastHost";
 import { HistoryPinButton } from "./HistoryPinButton";
-import { CloseIcon, ExpandIcon, RestoreIcon } from "./UiIcons";
+import { CloseIcon, CopyIcon, ExpandIcon, RestoreIcon, SaveIcon } from "./UiIcons";
+
+const EXPORT_SHORTCUT_MODIFIER = getMainWindowShortcutPlatform() === "macos" ? "⌘" : "Ctrl";
 
 export function FullscreenImageViewer() {
   const [payload, setPayload] = useState<ImageViewerPayload | null>(null);
   const [isClosing, setIsClosing] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isChangingSize, setIsChangingSize] = useState(false);
+  const [isCopying, setIsCopying] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [isMaximized, setIsMaximized] = useState(false);
   const isClosingRef = useRef(false);
+  const isCopyingRef = useRef(false);
+  const isSavingRef = useRef(false);
+  // 另存为期间查看器必须保持打开；此期间的关闭请求记下，保存结束后再执行。
+  const closeRequestedWhileSavingRef = useRef(false);
   const payloadRef = useRef<ImageViewerPayload | null>(null);
   const applyPayload = useCallback((next: ImageViewerPayload | null) => {
     payloadRef.current = next;
@@ -45,9 +58,14 @@ export function FullscreenImageViewer() {
 
     void listenToImageViewerUpdated((nextPayload) => {
       isClosingRef.current = false;
+      isCopyingRef.current = false;
+      isSavingRef.current = false;
+      closeRequestedWhileSavingRef.current = false;
       setIsClosing(false);
+      setIsCopying(false);
       setIsDeleting(false);
       setIsChangingSize(false);
+      setIsSaving(false);
       setIsMaximized(true);
       applyPayload(nextPayload);
     }).then((unsubscribe) => {
@@ -67,7 +85,7 @@ export function FullscreenImageViewer() {
   }, [applyPayload]);
 
   const requestToggleMaximize = useCallback(async () => {
-    if (isChangingSize || isClosingRef.current) {
+    if (isChangingSize || isClosingRef.current || isSavingRef.current) {
       return;
     }
 
@@ -82,15 +100,12 @@ export function FullscreenImageViewer() {
     }
   }, [isChangingSize]);
 
-  const requestClose = useCallback(async () => {
-    if (isClosingRef.current) {
-      return;
-    }
-
+  // 关闭查看器并在成功后清空 payload；失败时恢复可交互状态并向上抛出，让「复制」按阶段上报失败。
+  const closeViewerWindow = useCallback(async () => {
+    const closingPayload = payloadRef.current;
     isClosingRef.current = true;
     setIsClosing(true);
 
-    const closingPayload = payloadRef.current;
     try {
       await closeImageViewer();
       if (payloadRef.current === closingPayload) {
@@ -100,8 +115,25 @@ export function FullscreenImageViewer() {
       isClosingRef.current = false;
       setIsClosing(false);
       console.error("关闭图片查看器失败:", error);
+      throw error;
     }
   }, [applyPayload]);
+
+  const requestClose = useCallback(async () => {
+    if (isSavingRef.current) {
+      closeRequestedWhileSavingRef.current = true;
+      return;
+    }
+    if (isClosingRef.current) {
+      return;
+    }
+
+    try {
+      await closeViewerWindow();
+    } catch {
+      // closeViewerWindow 已记录错误并恢复状态。
+    }
+  }, [closeViewerWindow]);
 
   useEffect(() => {
     let active = true;
@@ -148,7 +180,7 @@ export function FullscreenImageViewer() {
   }, [applyPayload, requestClose]);
 
   const requestDelete = useCallback(async () => {
-    if (!payload || isDeleting || isClosingRef.current) {
+    if (!payload || isDeleting || isClosingRef.current || isSavingRef.current) {
       return;
     }
 
@@ -166,15 +198,83 @@ export function FullscreenImageViewer() {
     setIsDeleting(false);
   }, [isDeleting, payload, requestClose]);
 
+  // 与列表选中图片条目同一管线：关闭查看器 → 写系统剪贴板 → 隐藏主窗口 → 遵循自动粘贴；
+  // Shift 触发时跳过自动粘贴。
+  const requestCopy = useCallback(async (copyOnly: boolean) => {
+    if (!payload || isClosingRef.current || isCopyingRef.current || isSavingRef.current) {
+      return;
+    }
+
+    isCopyingRef.current = true;
+    setIsCopying(true);
+
+    try {
+      await copyHistoryItemFromImageViewer({
+        autoPaste: shouldAutoPasteAfterHistorySelection(payload, copyOnly),
+        closeViewer: closeViewerWindow,
+        id: payload.item.id,
+      });
+    } finally {
+      isCopyingRef.current = false;
+      setIsCopying(false);
+    }
+  }, [closeViewerWindow, payload]);
+
+  // 另存为期间查看器保持打开；取消不是失败，并发拒绝说明对话框已经打开，都不提示。
+  const requestSave = useCallback(async () => {
+    if (!payload || isClosingRef.current || isSavingRef.current || isCopyingRef.current) {
+      return;
+    }
+
+    isSavingRef.current = true;
+    setIsSaving(true);
+
+    try {
+      await saveImageViewerItem(payload.item.id);
+    } catch (error) {
+      const notice = getImageSaveFailureNotice(error);
+      if (notice) {
+        reportHistoryFailure(notice, "image-viewer");
+      }
+    } finally {
+      isSavingRef.current = false;
+      setIsSaving(false);
+      if (closeRequestedWhileSavingRef.current) {
+        closeRequestedWhileSavingRef.current = false;
+        void requestClose();
+      }
+    }
+  }, [payload, requestClose]);
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        void requestClose();
+        return;
+      }
+
+      // ⌘C / Ctrl+C 复制、⌘S / Ctrl+S 另存为，与主窗口聚焦搜索的修饰键判断一致；Shift 只影响复制是否跳过自动粘贴。
+      if (!event.metaKey && !event.ctrlKey) {
+        return;
+      }
+      if (event.altKey) {
+        return;
+      }
+
+      const normalizedKey = event.key.toLowerCase();
+      if (normalizedKey !== "c" && normalizedKey !== "s") {
         return;
       }
 
       event.preventDefault();
       event.stopPropagation();
-      void requestClose();
+      if (normalizedKey === "c") {
+        void requestCopy(event.shiftKey);
+      } else {
+        void requestSave();
+      }
     };
 
     window.addEventListener("keydown", handleKeyDown, true);
@@ -182,7 +282,7 @@ export function FullscreenImageViewer() {
     return () => {
       window.removeEventListener("keydown", handleKeyDown, true);
     };
-  }, [requestClose]);
+  }, [requestClose, requestCopy, requestSave]);
 
   useEffect(() => {
     if (payload) {
@@ -197,18 +297,21 @@ export function FullscreenImageViewer() {
     return null;
   }
 
+  const exportDisabled = isClosing || isCopying || isSaving || isDeleting;
+  const t = translations.imageViewer;
+
   return (
     <DialogWindowFrame className={ui.imageViewerWindowFrame}>
       <PinToastHost language={payload.language} />
       <HistoryDetailPanel
-        ariaLabel={translations.imageViewer.ariaLabel}
+        ariaLabel={t.ariaLabel}
         appearanceTheme={payload.appearanceTheme}
         className={ui.imageViewerDetail}
         draggableHeader
         headerAction={
           <>
             <HistoryPinButton
-              disabled={isClosing || isDeleting || isPinPending}
+              disabled={isClosing || isDeleting || isPinPending || isCopying}
               isPinned={payload.item.isPinned}
               label={payload.item.isPinned ? translations.history.unpinItemAriaLabel : translations.history.pinItemAriaLabel}
               onToggle={() => {
@@ -216,21 +319,47 @@ export function FullscreenImageViewer() {
               }}
             />
             <button
+              aria-label={t.copyAriaLabel}
+              className={ui.historyDetailExportButton}
+              disabled={exportDisabled}
+              onClick={(event) => {
+                event.stopPropagation();
+                void requestCopy(event.shiftKey);
+              }}
+              title={`${t.copyAriaLabel} ${EXPORT_SHORTCUT_MODIFIER}C`}
+              type="button"
+            >
+              <CopyIcon className={ui.fullscreenIcon} />
+            </button>
+            <button
+              aria-label={t.saveAriaLabel}
+              className={ui.historyDetailExportButton}
+              disabled={exportDisabled}
+              onClick={(event) => {
+                event.stopPropagation();
+                void requestSave();
+              }}
+              title={`${t.saveAriaLabel} ${EXPORT_SHORTCUT_MODIFIER}S`}
+              type="button"
+            >
+              <SaveIcon className={ui.fullscreenIcon} />
+            </button>
+            <button
               aria-label={
                 isMaximized
-                  ? translations.imageViewer.restoreAriaLabel
-                  : translations.imageViewer.maximizeAriaLabel
+                  ? t.restoreAriaLabel
+                  : t.maximizeAriaLabel
               }
               aria-pressed={isMaximized}
               className={ui.historyDetailFullscreenButton}
-              disabled={isChangingSize || isClosing || isDeleting}
+              disabled={isChangingSize || isClosing || isDeleting || isSaving || isCopying}
               onClick={() => {
                 void requestToggleMaximize();
               }}
               title={
                 isMaximized
-                  ? translations.imageViewer.restoreAriaLabel
-                  : translations.imageViewer.maximizeAriaLabel
+                  ? t.restoreAriaLabel
+                  : t.maximizeAriaLabel
               }
               type="button"
             >
@@ -242,7 +371,7 @@ export function FullscreenImageViewer() {
             </button>
 
             <HistoryDetailDeleteButton
-              disabled={isDeleting || isClosing}
+              disabled={isDeleting || isClosing || isSaving || isCopying}
               label={translations.history.deleteItemAriaLabel}
               onDelete={() => {
                 void requestDelete();
@@ -250,13 +379,13 @@ export function FullscreenImageViewer() {
             />
 
             <button
-              aria-label={translations.imageViewer.closeAriaLabel}
+              aria-label={t.closeAriaLabel}
               className={ui.historyDetailFullscreenButton}
-              disabled={isClosing || isDeleting}
+              disabled={isClosing || isDeleting || isSaving || isCopying}
               onClick={() => {
                 void requestClose();
               }}
-              title={translations.imageViewer.closeAriaLabel}
+              title={t.closeAriaLabel}
               type="button"
             >
               <CloseIcon className={ui.fullscreenIcon} />

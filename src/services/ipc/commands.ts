@@ -13,6 +13,7 @@ import type {
   HistoryQuery,
   HistorySnapshot,
   ImageCacheStats,
+  ImageSaveOutcome,
   SourceAppDetectionStatus,
   SourceApplicationOption,
   TextTransformAction,
@@ -242,6 +243,11 @@ export function closeImageViewerWindow() {
 
 export function toggleImageViewerMaximizeWindow() {
   return invoke<boolean>("toggle_image_viewer_maximize");
+}
+
+// 目标路径只来自 Rust 弹出的原生保存对话框；前端只收到 saved / cancelled 或稳定 reason code。
+export function saveImageViewerItem(id: string) {
+  return invoke<ImageSaveOutcome>("save_image_viewer_item", { id });
 }
 
 export function showHistoryPreviewDetailWindow(

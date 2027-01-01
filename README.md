@@ -34,7 +34,7 @@
 - 支持将常用文本、图片和文件置顶；置顶记录固定显示在普通历史之前，不占用主窗口或历史分组条数，并且不会被自动历史裁剪删除。置顶上限默认 10 条，可在历史设置中调整为 5–20；降低上限保留已有置顶。主列表置顶显示图标，普通项从 1 编号。非输入状态下数字键 1–9/0 选择前十条普通项。
 - 主窗口默认展示最新 10 条，更多记录默认按每 50 条分组；两个展示条数都可在偏好设置中调整。
 - 历史分组使用独立透明 preview 窗口，不会撑宽主窗口。
-- 支持单条历史详情、分组 hover 详情、独立大图查看器、图片缩略图、颜色代码 swatch、常用表情放大展示和文件详情。
+- 支持单条历史详情、分组 hover 详情、独立大图查看器、图片缩略图、颜色代码 swatch、常用表情放大展示和文件详情。图片查看器内可直接复制（`⌘C` / `Ctrl+C`，Shift 跳过自动粘贴）或另存为 PNG（`⌘S` / `Ctrl+S`，原生保存对话框）。
 - 文件列表会对过长文件名做中间省略并保留扩展名；文件详情会显示完整绝对路径和完整文件名。
 - 文本详情显示字符数、行数和 UTF-8 大小，方便判断长度是否超限；敏感内容未揭示时不显示统计。超过 64 KiB 的文本先显示开头片段，点击「显示全部」后完整展示，复制始终得到完整内容。
 - 文件详情支持「复制路径」：单文件复制绝对路径，多文件按行分隔，粘贴得到的是路径文本而不是文件。它与选中条目一样遵循自动粘贴设置，按住 Shift 点击只复制不粘贴。
@@ -260,7 +260,7 @@ MClip 的自有源代码及配套文档采用 [MIT 许可证](LICENSE)。第三�
 - Pins frequently reused text, images, or files ahead of ordinary history. Pins do not consume main/archive counts and are protected from automatic retention; the admission limit defaults to 10 and is configurable from 5 to 20. Lowering it preserves existing pins. Pin icons replace pinned row numbers; ordinary rows start at 1. Outside text input, digits 1–9/0 select the first ten ordinary rows.
 - Shows the latest 10 items in the main window by default, with older items grouped by 50 by default; both display counts are configurable in Preferences.
 - Uses a separate transparent preview window for grouped history, so the main window stays compact.
-- Supports item details, grouped hover details, a dedicated image viewer, image thumbnails, color-code swatches, common emoji display, and file details.
+- Supports item details, grouped hover details, a dedicated image viewer, image thumbnails, color-code swatches, common emoji display, and file details. Inside the image viewer, copy (`⌘C` / `Ctrl+C`, Shift skips Auto Paste) or save as PNG (`⌘S` / `Ctrl+S`, native save dialog) without leaving it.
 - Long file names are middle-ellipsized in lists to preserve extensions, while file details show the full absolute path and full file name.
 - Text details show character count, line count, and UTF-8 size so you can check a length limit at a glance; statistics stay hidden while a sensitive item is masked. Text over 64 KiB renders a leading fragment first, with Show all to expand; copying always yields the full text.
 - File details offer Copy path: one absolute path for a single file, or one path per line for several, so pasting yields path text rather than files. It follows the Auto Paste setting like a normal selection, and Shift-click copies without pasting.

@@ -13,5 +13,5 @@
 
 - [x] 3.1 运行 `pnpm run check`、`node --test tests/*.test.mjs`、`git diff --check` 与 `openspec validate add-v1-0-1-shortcut-reference --strict --no-interactive`，在 `verification.md` 记录结果。
 - [ ] 3.2 macOS 原生：三语两主题下分组可读、搜索可到达、焦点正确；Windows 并入 v1.0.0 遗留矩阵。
-- [ ] 3.3 在 `enhance-v1-0-1-image-viewer` 与 `add-timed-capture-pause` 的按键定稿后补入目录条目，并重跑 1.2 的契约测试。
+- [x] 3.3 在 `enhance-v1-0-1-image-viewer` 与 `add-timed-capture-pause` 的按键定稿后补入目录条目，并重跑 1.2 的契约测试。
 - [x] 3.4 更新 `PRODUCT.md` 偏好设置描述与 `README.md` 中英「主要功能」；官网三语 changelog 在公开发布前更新。
