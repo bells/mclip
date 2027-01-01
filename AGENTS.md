@@ -46,6 +46,7 @@ MClip 是一个跨平台剪贴板历史工具，面向 macOS 和 Windows，并�
 - 支持 About 独立窗口，展示版本、GitHub 地址和真实应用图标。
 - Preferences 使用可搜索的设置中心，包含行为、外观、历史、隐私、文本操作和 Agent CLI 六个页面；侧栏上层分组显示“通用”。语言、主题、图标、Logo 与序号归外观，保存类型、保留上限与两个列表展示条数归历史。控件立即保存，串行提交并处理失败回滚；保留紧凑开关、键盘焦点和禁用态。
 - 文本 JSON/Base64/URL-component 快速操作按类型分行，结果在独立 `quick-action` 窗口展示；复制为主操作并写系统剪贴板，替换历史必须确认。详情高度按启用类型预留空间；关闭预览必须使未完成的转换请求失效。
+- 文本详情元信息区显示字符数（Unicode code point）、行数（编辑器语义，`\r\n` 算一个换行符）与 UTF-8 大小；敏感条目未揭示时不渲染统计。正文超过 64 KiB 时只渲染开头片段并提供「显示全部」，片段按 code point 边界截取，复制与统计始终基于完整文本。文件详情提供「复制路径」，写入换行分隔的纯绝对路径（不加引号、不做 `file://` 包装），与选中条目共用收起与自动粘贴管线，Shift 点击跳过自动粘贴；写入后该路径会按普通文本进入历史。
 - 主窗口 footer 使用简短动作与平台快捷键 keycap，显示和触发逻辑共用 `src/utils/mainWindowShortcuts.ts`；清空历史仍确认。
 
 ## 常用命令
@@ -116,6 +117,7 @@ src/
   services/ipc/windows.ts             当前/主窗口操作
   services/auxiliaryWindows.ts        按需辅助窗口 ready 协议与 listener token
   services/performance.ts             默认关闭的前端性能里程碑
+  services/restoreHistoryItem.ts      选中与复制路径共用的收起、写入剪贴板与自动粘贴管线
   lib/tauri.ts                        对组件保留的 IPC 兼容 facade
   components/AppHeader.tsx            搜索栏
   components/AppFooter.tsx            紧凑动作与平台快捷键 keycap
@@ -131,7 +133,7 @@ src/
   components/FullscreenImageViewer.tsx 图片历史的独立查看器，复用完整详情并支持最大化与恢复
   components/QuickActionWindow.tsx    文本变换结果、复制与确认替换的独立窗口
   components/TextQuickActions.tsx     文本详情的有界快速操作入口
-  components/HistoryDetailPanel.tsx   详情页的三段式外壳
+  components/HistoryDetailPanel.tsx   详情页的三段式外壳、文本统计元信息与大文本「显示全部」
   components/HistoryDetailDeleteButton.tsx
                                       主列表详情/分组详情复用的删除动作
   components/PinToastHost.tsx         主窗口/viewer 共用置顶错误 Toast，preview 定向发送安全错误，不抢焦点
@@ -139,7 +141,7 @@ src/
   utils/pinHistory.ts                 结构化错误收窄、数字选择与可测试的置顶控制器
   components/HistoryPinButton.tsx     单条/分组详情和图片查看器标题栏复用的置顶动作
   components/HistoryPreviewDetailContent.tsx
-                                      文本/图片/文件详情内容渲染
+                                      文本/图片/文件详情内容渲染（纯展示），文件分支含「复制路径」动作
   components/HistoryThumbnail.tsx    主列表和分组共享可见性观察，离屏卸载图片并保留行高
   components/ImageThumb.tsx           通过 Rust command 读取图片 base64 后渲染
   components/AboutWindow.tsx          关于窗口
@@ -154,12 +156,13 @@ src/
   components/Modal.tsx                主窗口内确认弹窗
   utils/history.ts                    历史过滤、分组、分页和文件名列表展示纯函数
   utils/historyAffordance.ts          颜色代码与 Emoji 的前端展示识别
+  utils/textStats.ts                  文本详情的字符数/行数/UTF-8 字节与大文本片段截取，零依赖纯函数
   utils/preview.ts                    preview 高度和偏移计算
   utils/previewHistory.ts             preview payload 历史 reconciliation
   utils/selectionBehavior.ts          历史选择后的附加行为判断
   utils/settings.ts                   前端设置 normalize
   utils/mainWindowShortcuts.ts        footer 快捷键显示与触发契约
-  utils/sensitiveContent.ts           敏感文本展示判断与固定遮罩辅助
+  utils/sensitiveContent.ts           敏感文本展示判断、固定遮罩与统计文本门控
   utils/historyChanges.ts             revision snapshot/delta reducer
   utils/imageDataUrl.ts                图片读取与失败处理辅助
 
@@ -539,6 +542,8 @@ WiX `upgradeCode` 沿用改名前的 MSI 升级标识，确保既有安装可作
 - 改主界面/历史分组展示条数时，同步检查 `DEFAULT_MAIN_WINDOW_ITEM_COUNT`、`DEFAULT_HISTORY_GROUP_ITEM_COUNT`、前端 clamp、后端 sanitize、`getHistoryGroups` 和键盘/preview 逻辑。
 - 改保存类型时，同步检查 `HistoryKind`、`HistoryTypes`、`PreferencesWindow`、`clipboard.rs` 和 `history.rs`。
 - 改文件历史展示时，同步检查 `src/utils/history.ts`、`HistoryList.tsx`、`HistoryGroupPreviewWindow.tsx` 和 `HistoryPreviewDetailContent.tsx`；列表可省略，详情不能省略。
+- 改文本详情时，同步检查 `src/utils/textStats.ts`、`getDisplayTextForStats`、`HistoryDetailPanel.tsx`、`HistoryPreviewDetailContent.tsx` 和 `src/utils/preview.ts` 的文本统计高度估算；统计只在详情计算，不在主列表或分组列表计算。
+- 改复制路径时，保持路径文本为换行分隔的纯绝对路径（不加引号、不做 `file://` 包装），并经 `restoreHistoryItemFromPreview` 复用选中条目的收起与粘贴管线。
 - 改文件复制/粘贴语义时，同步检查 `src-tauri/src/clipboard.rs` 的文件列表读取、`file://` 文本兼容和 `HistoryEntry::Files` 写回逻辑。
 - 改语言文案时，中文、英文和日文都要补齐。
 - 改 Tauri 命令或事件名时，要同步更新 `src/services/ipc/*`、`src/lib/tauri.ts` facade 和 Rust `generate_handler!`。

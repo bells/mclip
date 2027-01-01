@@ -66,8 +66,8 @@ test("language remains presentation-only for canonical clipboard actions", async
     readFile("src/services/quickActions.ts", "utf8"),
   ]);
 
-  assert.match(actions, /restoreHistoryItem\(\{\s*id,/);
-  assert.match(restore, /await copyHistoryItem\(options\.id\)/);
+  assert.match(actions, /restoreHistoryItem\(\{[\s\S]*?writeClipboard: \(\) => copyHistoryItem\(id\)/);
+  assert.match(restore, /await options\.writeClipboard\(\)/);
   assert.doesNotMatch(restore, /language/);
   assert.match(
     commands,

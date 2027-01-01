@@ -1,6 +1,6 @@
 // 通用历史详情面板：单条详情 preview 和分组 hover 详情共用同一套三段式结构。
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { getTranslations } from "../i18n";
 import { useHistoryDetailHeight } from "../hooks/useHistoryDetailHeight";
@@ -16,9 +16,11 @@ import { getDisplayLocale } from "../utils/language";
 import { revealSensitiveHistoryText } from "../services/ipc/commands";
 import { listenToSensitiveRevealReset } from "../services/ipc/events";
 import {
+  getDisplayTextForStats,
   isSensitiveTextMasked,
   normalizeSensitiveHistoryRevealError,
 } from "../utils/sensitiveContent";
+import { formatByteSize, getTextStats, LARGE_TEXT_DETAIL_RENDER_BYTES, takeTextPrefixWithinBytes } from "../utils/textStats";
 import { HistoryPreviewDetailContent } from "./HistoryPreviewDetailContent";
 import { TextQuickActions } from "./TextQuickActions";
 
@@ -33,6 +35,7 @@ type HistoryDetailPanelProps = {
   className?: string;
   draggableHeader?: boolean;
   headerAction?: ReactNode;
+  onCopyFilePaths?: (filePaths: readonly string[], copyOnly: boolean) => void;
   onSensitiveItemStale?: () => void;
   performanceInteractionId?: string | null;
   presentation?: "compact" | "viewer";
@@ -50,6 +53,10 @@ function formatHistoryTimestamp(timestamp: number, language: AppLanguage) {
   }).format(new Date(timestamp));
 }
 
+function formatHistoryCount(value: number, language: AppLanguage) {
+  return value.toLocaleString(getDisplayLocale(language));
+}
+
 export function HistoryDetailPanel({
   ariaLabel,
   appearanceTheme,
@@ -59,6 +66,7 @@ export function HistoryDetailPanel({
   className = "",
   draggableHeader = false,
   headerAction,
+  onCopyFilePaths,
   onSensitiveItemStale,
   performanceInteractionId = null,
   presentation = "compact",
@@ -70,6 +78,10 @@ export function HistoryDetailPanel({
     item: HistoryListItem;
     text: string;
   } | null>(null);
+  // 记录用户展开过的完整文本引用：换条目或重新揭示得到新字符串时自动回到片段渲染。
+  const [expandedLargeText, setExpandedLargeText] = useState<string | null>(
+    null,
+  );
   const [revealError, setRevealError] =
     useState<SensitiveHistoryRevealErrorCode | null>(null);
   const isMaskedSensitiveText = isSensitiveTextMasked(item);
@@ -82,6 +94,39 @@ export function HistoryDetailPanel({
           text: revealedText.text,
         }
       : item;
+  // 统计以展示文本为输入：被遮罩且未揭示时没有可统计的文本，统计节点随之不渲染。
+  // 按文本引用缓存，只在详情计算；截断渲染不影响这里的完整文本。
+  const statsText = getDisplayTextForStats(displayItem);
+  const textStats = useMemo(
+    () => (statsText === null ? null : getTextStats(statsText)),
+    [statsText],
+  );
+  const textStatRows = textStats
+    ? [
+        [translations.characterCountLabel, formatHistoryCount(textStats.codePoints, language)],
+        [translations.lineCountLabel, formatHistoryCount(textStats.lines, language)],
+        [translations.textSizeLabel, formatByteSize(textStats.bytes)],
+      ]
+    : [];
+  // 超大文本首屏只渲染开头片段，点「显示全部」后才整段渲染。
+  // 统计与复制仍基于完整文本，这里的截断只影响内容区渲染。
+  const displayText = displayItem.kind === "text" ? displayItem.text : null;
+  const largeTextPrefix = useMemo(
+    () =>
+      displayText === null
+        ? null
+        : takeTextPrefixWithinBytes(displayText, LARGE_TEXT_DETAIL_RENDER_BYTES),
+    [displayText],
+  );
+  const isLargeTextTruncated =
+    displayText !== null &&
+    largeTextPrefix !== null &&
+    largeTextPrefix.length < displayText.length;
+  const isLargeTextExpanded = displayText !== null && expandedLargeText === displayText;
+  const contentItem =
+    isLargeTextTruncated && !isLargeTextExpanded && displayItem.kind === "text"
+      ? { ...displayItem, text: largeTextPrefix }
+      : displayItem;
 
   useEffect(() => {
     setRevealedText(null);
@@ -176,7 +221,8 @@ export function HistoryDetailPanel({
         <div className={ui.historyDetailContentRegion} data-detail-content-region>
           <div data-detail-natural-content className={presentation === "viewer" ? "h-full" : "flow-root"}>
             <HistoryPreviewDetailContent
-              item={displayItem}
+              item={contentItem}
+              onCopyFilePaths={onCopyFilePaths}
               performanceInteractionId={performanceInteractionId}
               presentation={presentation}
               translations={translations}
@@ -194,6 +240,17 @@ export function HistoryDetailPanel({
         </div>
 
         <div className="shrink-0" data-detail-footer>
+          {isLargeTextTruncated && !isLargeTextExpanded ? (
+            <div className={ui.historyDetailFooterActions}>
+              <button
+                className={ui.historyDetailShowAllButton}
+                onClick={() => setExpandedLargeText(displayText)}
+                type="button"
+              >
+                {translations.showFullTextAction}
+              </button>
+            </div>
+          ) : null}
           {revealError ? (
             <div className={ui.historySensitiveError} role="status">
               {revealErrorMessage}
@@ -223,6 +280,12 @@ export function HistoryDetailPanel({
               <dt className={ui.historyDetailMetaLabel}>{translations.copyCountLabel}</dt>
               <dd className={ui.historyDetailMetaValue}>{item.copyCount}</dd>
             </div>
+            {textStatRows.map(([label, value]) => (
+              <div className={ui.historyDetailMetaItem} key={label}>
+                <dt className={ui.historyDetailMetaLabel}>{label}</dt>
+                <dd className={ui.historyDetailMetaValue}>{value}</dd>
+              </div>
+            ))}
           </dl>
         </div>
       </div>

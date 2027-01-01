@@ -4,16 +4,19 @@ import { useEffect, useRef, useState } from "react";
 
 import { GROUP_PREVIEW_DETAIL_WINDOW_WIDTH } from "../constants";
 import { reportHistoryFailure } from "../services/ipc/events";
-import { restoreHistoryItem } from "../services/restoreHistoryItem";
+import {
+  copyHistoryFilePathsFromPreview,
+  restoreHistoryItemFromPreview,
+} from "../services/restoreHistoryItem";
 import { usePinHistory } from "../hooks/usePinHistory";
 import { useApplyAppTheme } from "../hooks/useApplyAppTheme";
 import { useHistoryPreviewConnector } from "../hooks/useHistoryPreviewConnector";
 import { getTranslations } from "../i18n";
 import {
+  copyHistoryItem,
   deleteHistoryItem,
   hideHistoryPreviewDetailWindow,
   hideHistoryPreviewWindow,
-  hideMainWindow,
   listenToHistoryPreviewInvalidated,
   listenToHistoryPreviewKeyboardNavigation,
   listenToHistoryPreviewUpdated,
@@ -21,8 +24,6 @@ import {
   notifyHistoryPreviewGroupItemActivated,
   notifyHistoryPreviewPointerEntered,
   notifyHistoryPreviewPlacementUpdated,
-  notifyHistoryPreviewSelectionCancelled,
-  notifyHistoryPreviewSelectionStarted,
   openImageViewer,
   requestHistoryPreviewClose,
   getHistoryDetail,
@@ -340,19 +341,16 @@ export function HistoryPreviewWindow() {
   }, []);
 
   const selectPreviewItem = (id: string, copyOnly: boolean) =>
-    restoreHistoryItem({
-      id,
+    restoreHistoryItemFromPreview({
       autoPaste: shouldAutoPasteAfterHistoryPreviewSelection(previewRef.current, copyOnly),
-      dismissPreview: async () => {
-        await notifyHistoryPreviewSelectionStarted();
-        await hideHistoryPreviewWindow();
-      },
-      hideMain: hideMainWindow,
-      cancelDismissal: () => {
-        void notifyHistoryPreviewSelectionCancelled().catch(() => {
-          console.error("previewSelectionCancellationFailed");
-        });
-      },
+      writeClipboard: () => copyHistoryItem(id),
+    });
+
+  // 「复制路径」与选中条目走同一条收起与粘贴管线，只是写入的是路径文本。
+  const copyPreviewFilePaths = (filePaths: readonly string[], copyOnly: boolean) =>
+    copyHistoryFilePathsFromPreview({
+      autoPaste: shouldAutoPasteAfterHistoryPreviewSelection(previewRef.current, copyOnly),
+      filePaths,
     });
 
   const deletePreviewItem = async (id: string) => {
@@ -486,6 +484,7 @@ export function HistoryPreviewWindow() {
         preview={preview}
         isPinPending={isPinPending}
         translations={t}
+        onCopyFilePaths={copyPreviewFilePaths}
         onDeleteItem={(id) => {
           void deletePreviewItem(id);
         }}

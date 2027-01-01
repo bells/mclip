@@ -18,10 +18,12 @@ import {
   requestHistoryPreviewClose,
   type PreviewWindowSide,
 } from "../lib/tauri";
+import { copyHistoryFilePathsFromPreview } from "../services/restoreHistoryItem";
 import type { HistoryItemPreviewPayload } from "../types";
 import { recordFrontendPerformanceAfterPaint } from "../services/performance";
 import { reportAuxiliaryListenerReady } from "../services/auxiliaryWindows";
 import { maskSensitiveHistoryEntry } from "../utils/sensitiveContent";
+import { shouldAutoPasteAfterHistoryPreviewSelection } from "../utils/selectionBehavior";
 import { HistoryDetailPanel } from "./HistoryDetailPanel";
 import { HistoryDetailDeleteButton } from "./HistoryDetailDeleteButton";
 import { HistoryDetailFullscreenButton } from "./HistoryDetailFullscreenButton";
@@ -139,6 +141,12 @@ export function HistoryPreviewDetailWindow() {
     setPreview(null);
     await hideHistoryPreviewDetailWindow().catch(() => console.error("previewDetailHideFailed"));
   };
+  // 「复制路径」与分组列表选中条目走同一条收起与粘贴管线，只是写入的是路径文本。
+  const copyPreviewFilePaths = (filePaths: readonly string[], copyOnly: boolean) =>
+    copyHistoryFilePathsFromPreview({
+      autoPaste: shouldAutoPasteAfterHistoryPreviewSelection(preview, copyOnly),
+      filePaths,
+    });
 
   return (
     <HistoryPreviewFrame
@@ -188,6 +196,7 @@ export function HistoryPreviewDetailWindow() {
         }
         item={preview.item}
         language={preview.language}
+        onCopyFilePaths={copyPreviewFilePaths}
         onSensitiveItemStale={() => {
           setPreview(null);
           void hideHistoryPreviewDetailWindow();

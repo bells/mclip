@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
+import { readTranslationSources } from "./helpers/translations.mjs";
+
 async function readSource(path) {
   return readFile(path, "utf8");
 }
@@ -50,4 +52,58 @@ test("independent history detail keeps metadata visible near the screen bottom",
   assert.match(detailWindowSource, /<HistoryDetailPanel/);
   assert.match(detailWindowSource, /<HistoryPreviewFrame/);
   assert.doesNotMatch(stylesSource, /historyGroupDetailPane/);
+});
+
+test("file detail copies plain paths through the shared preview restore pipeline", async () => {
+  const [
+    contentSource,
+    panelSource,
+    itemSource,
+    previewSource,
+    detailSource,
+    stylesSource,
+    serviceSource,
+    i18nSource,
+  ] = await Promise.all([
+    readSource("src/components/HistoryPreviewDetailContent.tsx"),
+    readSource("src/components/HistoryDetailPanel.tsx"),
+    readSource("src/components/HistoryItemPreviewWindow.tsx"),
+    readSource("src/components/HistoryPreviewWindow.tsx"),
+    readSource("src/components/HistoryPreviewDetailWindow.tsx"),
+    readSource("src/uiStyles.ts"),
+    readSource("src/services/restoreHistoryItem.ts"),
+    readTranslationSources(),
+  ]);
+
+  // The action lives in the file branch, passes Shift as copy-only, and stops row bubbling.
+  const filesBranch = contentSource.slice(
+    contentSource.indexOf('if (item.kind === "files")'),
+    contentSource.indexOf("return <HistoryDetailTextContent"),
+  );
+  assert.match(filesBranch, /onCopyFilePaths\(item\.filePaths, event\.shiftKey\)/);
+  assert.match(filesBranch, /event\.stopPropagation\(\)/);
+  assert.match(filesBranch, /ui\.historyDetailCopyPathsButton/);
+  assert.match(filesBranch, /translations\.copyFilePathsLabel\(item\.filePaths\.length\)/);
+  assert.match(panelSource, /onCopyFilePaths=\{onCopyFilePaths\}/);
+  assert.match(itemSource, /onCopyFilePaths=\{onCopyFilePaths\}/);
+  // Both preview-family hosts own the action and share one restore pipeline.
+  for (const source of [previewSource, detailSource]) {
+    assert.match(source, /onCopyFilePaths=\{copyPreviewFilePaths\}/);
+    assert.match(source, /copyHistoryFilePathsFromPreview\(\{/);
+  }
+
+  // Path text is newline-separated plain absolute paths: the helper is only a join,
+  // with no quoting and no file:// wrapping.
+  assert.match(
+    serviceSource,
+    /function filePathsClipboardText\(filePaths: readonly string\[\]\): string \{\s*return filePaths\.join\("\\n"\);\s*\}/,
+  );
+  assert.match(serviceSource, /copyTextToClipboard\(filePathsClipboardText\(options\.filePaths\)\)/);
+
+  assert.match(stylesSource, /historyDetailCopyPathsButton: `\$\{focusRing\} \$\{compactButton\} w-full`/);
+  assert.match(stylesSource, /historyDetailFooterActions: "shrink-0 px-3 pt-2"/);
+  assert.match(stylesSource, /historyDetailShowAllButton: `\$\{focusRing\} \$\{compactButton\} w-full`/);
+  assert.match(i18nSource, /copyFilePathsLabel: \(_count: number\) => "复制路径"/);
+  assert.match(i18nSource, /copyFilePathsLabel: \(count: number\) => \(count === 1 \? "Copy path" : "Copy paths"\)/);
+  assert.match(i18nSource, /copyFilePathsLabel: \(_count: number\) => "パスをコピー"/);
 });

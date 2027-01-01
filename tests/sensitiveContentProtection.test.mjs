@@ -26,6 +26,7 @@ async function importTypeScriptModule(sourcePath) {
 }
 
 const {
+  getDisplayTextForStats,
   isSensitiveTextEntry,
   isSensitiveTextMasked,
   maskSensitiveHistoryEntry,
@@ -84,6 +85,47 @@ test("missing runtime classification fields never mark ordinary text as sensitiv
   assert.equal(isSensitiveTextEntry(ordinary), false);
   assert.equal(maskSensitiveHistoryEntry(ordinary, true), ordinary);
   assert.equal(isSensitiveTextMasked(ordinary), false);
+});
+
+test("text statistics are withheld while masked, shown after reveal, and withdrawn on reset", () => {
+  const original = secretEntry();
+  const masked = maskSensitiveHistoryEntry(original, true);
+  const revealedDisplayItem = { ...masked, displayText: original.text, text: original.text };
+  const image = { ...original, kind: "image", imagePath: "/tmp/a.png", width: 1, height: 1, byteSize: 1, contentHash: "x" };
+  const files = { ...original, kind: "files", filePaths: ["/tmp/a.txt"] };
+
+  // Masked: no statistics text at all, so length never leaks.
+  assert.equal(getDisplayTextForStats(masked), null);
+  assert.notEqual(getDisplayTextForStats(masked), SENSITIVE_CONTENT_MASK);
+
+  // Revealed: the panel passes the revealed display item and the original text is used.
+  assert.equal(getDisplayTextForStats(revealedDisplayItem), original.text);
+
+  // Reset (item change, preview close or reveal-reset event) falls back to the masked item.
+  assert.equal(getDisplayTextForStats(masked), null);
+
+  // Ordinary text, disabled masking, and non-text entries.
+  assert.equal(getDisplayTextForStats(maskSensitiveHistoryEntry(original, false)), original.text);
+  assert.equal(getDisplayTextForStats({ ...original, secretType: null }), original.text);
+  assert.equal(getDisplayTextForStats(image), null);
+  assert.equal(getDisplayTextForStats(files), null);
+});
+
+test("detail panel renders statistics only from unmasked display text", async () => {
+  const panelSource = await readFile("src/components/HistoryDetailPanel.tsx", "utf8");
+  const footerStart = panelSource.indexOf("data-detail-footer");
+  const statsStart = panelSource.indexOf("{textStatRows.map(");
+
+  assert.match(panelSource, /const statsText = getDisplayTextForStats\(displayItem\);/);
+  assert.match(panelSource, /item=\{displayItem\}/);
+  assert.doesNotMatch(panelSource, /getDisplayTextForStats\(item\)/);
+  assert.ok(statsStart > footerStart, "statistics render inside the detail footer");
+  // The three rows are the only statistics markup and are driven by the gated rows array.
+  assert.equal(
+    panelSource.match(/ui\.historyDetailMetaItem\b/g)?.length,
+    5,
+    "four fixed rows plus the gated statistics rows",
+  );
 });
 
 test("reveal is explicit and clears on item and window lifecycle events", async () => {

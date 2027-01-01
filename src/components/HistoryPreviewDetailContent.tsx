@@ -4,12 +4,14 @@ import { getTranslations } from "../i18n";
 import type { HistoryListItem } from "../types";
 import { ui } from "../uiStyles";
 import { getTextHistoryAffordance } from "../utils/historyAffordance";
+import { formatByteSize } from "../utils/textStats";
 import { ImageThumb } from "./ImageThumb";
 
 type HistoryTranslations = ReturnType<typeof getTranslations>["history"];
 
 type HistoryPreviewDetailContentProps = {
   item: HistoryListItem;
+  onCopyFilePaths?: (filePaths: readonly string[], copyOnly: boolean) => void;
   performanceInteractionId?: string | null;
   presentation?: "compact" | "viewer";
   translations: HistoryTranslations;
@@ -17,6 +19,7 @@ type HistoryPreviewDetailContentProps = {
 
 export function HistoryPreviewDetailContent({
   item,
+  onCopyFilePaths,
   performanceInteractionId = null,
   presentation = "compact",
   translations,
@@ -68,11 +71,7 @@ export function HistoryPreviewDetailContent({
           )}
         />
         <div className={ui.historyDetailImageCaption}>
-          {translations.imageSizeLabel(item.width, item.height)} · {item.byteSize > 1024 * 1024
-            ? `${(item.byteSize / (1024 * 1024)).toFixed(1)} MB`
-            : item.byteSize > 1024
-              ? `${(item.byteSize / 1024).toFixed(0)} KB`
-              : `${item.byteSize} B`}
+          {translations.imageSizeLabel(item.width, item.height)} · {formatByteSize(item.byteSize)}
         </div>
       </div>
     );
@@ -86,6 +85,18 @@ export function HistoryPreviewDetailContent({
             {filePath}
           </div>
         ))}
+        {onCopyFilePaths ? (
+          <button
+            className={ui.historyDetailCopyPathsButton}
+            onClick={(event) => {
+              event.stopPropagation();
+              onCopyFilePaths(item.filePaths, event.shiftKey);
+            }}
+            type="button"
+          >
+            {translations.copyFilePathsLabel(item.filePaths.length)}
+          </button>
+        ) : null}
       </div>
     );
   }

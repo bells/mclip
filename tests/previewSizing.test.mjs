@@ -78,21 +78,24 @@ test("history group preview ignores duplicate measured heights", () => {
 });
 
 test("item detail preview sizing follows the compact preview chrome", () => {
+  // Text details carry three extra statistics rows in the footer.
   assert.equal(
     getItemPreviewHeight({
       kind: "text",
       text: "short copied text",
     }),
-    336,
+    401,
   );
   assert.equal(getItemPreviewAnchorTop(100), 54);
 });
 
 test("text tool height respects disabled groups and preserves non-text sizing", () => {
   const item = {kind:"text",text:"short"};
-  assert.equal(getItemPreviewHeight(item,{json:false,base64:false,urlComponent:false}),204);
-  assert.equal(getItemPreviewHeight(item,{json:true,base64:false,urlComponent:false}),268);
+  assert.equal(getItemPreviewHeight(item,{json:false,base64:false,urlComponent:false}),269);
+  assert.equal(getItemPreviewHeight(item,{json:true,base64:false,urlComponent:false}),333);
   assert.equal(getItemPreviewHeight({kind:"image"}),276);
+  // Statistics rows are text-only, so file and image estimates are unchanged.
+  assert.equal(getItemPreviewHeight({kind:"files",filePaths:[]}),204);
   assert.ok(getItemPreviewHeight({...item,text:"a\nb\nc\nd\ne"}) > getItemPreviewHeight(item));
 });
 

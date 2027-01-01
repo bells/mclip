@@ -60,3 +60,12 @@ footer 增加三项后，`useHistoryDetailHeight` 的 `ResizeObserver` 观察的
 - [复制路径覆盖了刚回填的文件列表] → 按钮文案区分「复制路径」与选中回填，并走相同管线让行为可预测。
 - [「显示全部」在极端大文本下仍卡顿] → 阈值常量可按实测调整；新采集数据的大小由另一 change 约束。
 - [多字节边界截断产生残缺字符] → 片段按 code point 截取并单测。
+
+## Implementation Notes（2026-01-01）
+
+实现时相对上文做了四处调整，均不改变规格要求：
+
+1. 「显示全部」由 `HistoryDetailPanel` 在 footer 渲染，而不是放在滚动内容区末尾。64 KiB 片段约一千行，按钮放在内容末尾需要滚到底才能点到；footer 始终可见。截断状态因此上提到面板，`HistoryPreviewDetailContent` 回归纯渲染，只接收要渲染的文本。展开状态按完整文本的引用记录，换条目或重新揭示得到新字符串时自动回到片段渲染。
+2. `restoreHistoryItem` 按 Decision 3 接受 `writeClipboard`，另加 `restoreHistoryItemFromPreview` 与 `copyHistoryFilePathsFromPreview`：单条详情与分组 hover 详情两个宿主共用同一份「先通知主窗口进入选择收起态，再隐藏 preview」的收尾配置，避免复制 `cancelDismissal` 闭包。
+3. `getItemPreviewHeight` 为文本条目增加三行统计的高度估算（`ITEM_PREVIEW_TEXT_STATS_HEIGHT`），避免分组 hover 详情首帧偏矮再被 `resize_history_detail_window` 撑高；Rust 侧上限不变。
+4. 规格 `file-path-copy` 的「写入失败」场景初稿写的是「预览未被关闭」，与 Decision 3 完全复用管线存在措辞张力：管线先收起预览再写入，写入失败时调用 `cancelDismissal`，预览可立即重新 hover 打开，但不会自动回到打开状态。Watson 于 2027-01-01 决定保留实现、修订规格：requirement 正文明确写出「先收起预览，再写入，再隐藏主窗口」的顺序，场景改为「主窗口保持可见，预览已随管线收起但收起状态被取消，重新悬停即可重试」。不为复制路径单独做「先写入再收起」，避免同一类动作出现两套失败语义。

@@ -40,7 +40,7 @@ The following is a dated snapshot. Refresh it from the CLI and source task lists
 
 | Change / 任务入口 | 完成 / Total | 待核实事项 / Evidence boundary |
 | --- | --- | --- |
-| [refine-v1-0-1-text-and-file-detail](changes/refine-v1-0-1-text-and-file-detail/tasks.md) | 0/13 | v1.0.1 文本统计、文件路径复制与大文本详情；实现未开始，macOS/Windows 原生场景待执行 |
+| [refine-v1-0-1-text-and-file-detail](changes/refine-v1-0-1-text-and-file-detail/tasks.md) · [验证](changes/refine-v1-0-1-text-and-file-detail/verification.md) | 10/13 | 文本统计、复制路径与大文本详情已实现，自动化与浏览器模拟通过；2.3 去重副作用与 macOS/Windows 原生场景待执行 |
 | [highlight-v1-0-1-search-matches](changes/highlight-v1-0-1-search-matches/tasks.md) | 0/12 | v1.0.1 搜索关键词高亮；实现未开始，preview payload 与行高回归、三平台原生渲染待执行 |
 | [add-v1-0-1-shortcut-reference](changes/add-v1-0-1-shortcut-reference/tasks.md) | 0/9 | v1.0.1 快捷键速查；目录随其它 change 的按键定稿补齐 |
 | [enhance-v1-0-1-image-viewer](changes/enhance-v1-0-1-image-viewer/tasks.md) | 0/13 | v1.0.1 图片查看器复制与另存为；三平台原生保存对话框待验证 |

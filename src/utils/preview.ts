@@ -6,6 +6,8 @@ const GROUP_PREVIEW_IMAGE_ROW_HEIGHT = 64;
 const PREVIEW_HEIGHT_CHANGE_TOLERANCE = 1;
 const ITEM_PREVIEW_BASE_HEIGHT = 62;
 const ITEM_PREVIEW_META_HEIGHT = 94;
+// 文本详情比其它类型多出字符数、行数、大小三行元信息。
+const ITEM_PREVIEW_TEXT_STATS_HEIGHT = 65;
 const ITEM_PREVIEW_BODY_MIN_HEIGHT = 48;
 const ITEM_PREVIEW_BODY_MAX_HEIGHT = 120;
 const ITEM_PREVIEW_TEXT_CHARS_PER_LINE = 32;
@@ -79,7 +81,8 @@ export function getItemPreviewHeight(
 
   const actionRows = item.kind === "text" ? Object.values(actions).filter(Boolean).length : 0;
   const actionsHeight = actionRows ? 30 + actionRows * 34 : 0;
-  return ITEM_PREVIEW_BASE_HEIGHT + bodyHeight + ITEM_PREVIEW_META_HEIGHT + actionsHeight;
+  const statsHeight = item.kind === "text" ? ITEM_PREVIEW_TEXT_STATS_HEIGHT : 0;
+  return ITEM_PREVIEW_BASE_HEIGHT + bodyHeight + ITEM_PREVIEW_META_HEIGHT + actionsHeight + statsHeight;
 }
 
 export function getItemPreviewNaturalHeight(

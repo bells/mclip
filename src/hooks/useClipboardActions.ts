@@ -3,6 +3,7 @@ import type { Dispatch, SetStateAction } from "react";
 import {
   clearHistory as clearHistoryCommand,
   clearHistoryKeepPinned,
+  copyHistoryItem,
   deleteHistoryItem as deleteHistoryItemCommand,
   quitApp,
   showAboutWindow,
@@ -72,8 +73,8 @@ export function useClipboardActions({
 
   const selectHistoryItem = (id: string, copyOnly = false) =>
     restoreHistoryItem({
-      id,
       autoPaste: shouldAutoPasteAfterHistorySelection(settings, copyOnly),
+      cancelDismissal: resetSelectionPreviewDismissal,
       dismissPreview: () => {
         beginSelectionPreviewDismissal();
         return hidePreviewWindow();
@@ -82,7 +83,7 @@ export function useClipboardActions({
         clearSearchQueryAfterHistorySelection();
         return hideCurrentWindow();
       },
-      cancelDismissal: resetSelectionPreviewDismissal,
+      writeClipboard: () => copyHistoryItem(id),
     });
 
   const clearHistory = async (keepPinned = false) => {

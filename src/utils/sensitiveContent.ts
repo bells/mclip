@@ -43,6 +43,17 @@ export function isSensitiveTextMasked(entry: HistoryEntry): boolean {
   );
 }
 
+// 字符数、行数和大小都是原文元信息，会泄露被遮罩内容的长度。
+// 只有未被遮罩的文本才返回可用于统计的文本；面板传入揭示后的 displayItem，
+// 所以揭示后自然放行，揭示状态重置后立即返回 null。
+export function getDisplayTextForStats(entry: HistoryEntry): string | null {
+  if (entry.kind !== "text" || isSensitiveTextMasked(entry)) {
+    return null;
+  }
+
+  return entry.text;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }

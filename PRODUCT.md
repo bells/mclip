@@ -27,7 +27,8 @@ The desktop shell provides:
 - Compact text/file rows and taller image rows that preserve useful thumbnails in the main list and archive previews.
 - Archive previews measured from rendered content, with a separate hover-detail window and one canonical active target shared by search, keyboard, and pointer input.
 - A dedicated image viewer that opens maximized, restores to a 720×520 frame, and supports deletion and Escape-to-close.
-- Consistent detail-owned deletion, color-code and emoji affordances, and complete file-path details.
+- Consistent detail-owned deletion, color-code and emoji affordances, and complete file-path details. File details offer Copy path, which writes plain absolute paths (one per line for several files) through the same dismiss and auto-paste pipeline as selection; the copied path then enters history as ordinary text.
+- Text details show character count (Unicode code points), line count (editor semantics), and UTF-8 size in the metadata footer. Statistics are withheld while a sensitive item is masked and appear only after an explicit reveal. Text over 64 KiB renders a leading fragment with Show all; copying and statistics always use the full text, including records that predate any capture limit.
 - A startup tier that creates only `main` eagerly, warms the preview family, and creates About, Preferences, the image viewer, and quick actions on demand.
 - Revisioned snapshot/delta history updates and a bounded 32 MiB single-flight image cache, reducing work in hidden windows without changing the local-only data boundary.
 - A local `mclip-cli` Agent Mode plus version-aware, SHA-256-verified, recoverable desktop and public installation.

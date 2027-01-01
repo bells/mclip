@@ -185,6 +185,9 @@ export const ui = {
     "grid gap-2 rounded-[var(--mclip-radius-sm)] border border-[var(--mclip-line)] bg-[var(--mclip-surface-translucent)] p-2",
   historyDetailFile:
     "whitespace-normal break-words rounded-md border border-[var(--mclip-line)] bg-[var(--mclip-control-bg)] px-2 py-1.5 text-[11px] leading-4 text-[var(--mclip-ink-soft)] [overflow-wrap:anywhere]",
+  historyDetailCopyPathsButton: `${focusRing} ${compactButton} w-full`,
+  historyDetailFooterActions: "shrink-0 px-3 pt-2",
+  historyDetailShowAllButton: `${focusRing} ${compactButton} w-full`,
   historyDetailMeta:
     "grid shrink-0 gap-[5px] px-3 py-1.5 text-[11px]",
   historyDetailMetaItem:

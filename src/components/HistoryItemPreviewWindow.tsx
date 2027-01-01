@@ -16,6 +16,7 @@ type HistoryItemPreviewWindowProps = {
   preview: HistoryItemPreviewPayload;
   isPinPending: boolean;
   translations: HistoryTranslations;
+  onCopyFilePaths: (filePaths: readonly string[], copyOnly: boolean) => void;
   onDeleteItem: (id: string) => void;
   onViewFullscreen: () => Promise<void>;
   onPointerInside: () => void;
@@ -29,6 +30,7 @@ export function HistoryItemPreviewWindow({
   preview,
   isPinPending,
   translations,
+  onCopyFilePaths,
   onDeleteItem,
   onViewFullscreen,
   onPointerInside,
@@ -68,6 +70,7 @@ export function HistoryItemPreviewWindow({
         }
         item={preview.item}
         language={preview.language}
+        onCopyFilePaths={onCopyFilePaths}
         onSensitiveItemStale={onSensitiveItemStale}
         performanceInteractionId={preview.performanceInteractionId}
         role="dialog"

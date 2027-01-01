@@ -36,6 +36,8 @@
 - 历史分组使用独立透明 preview 窗口，不会撑宽主窗口。
 - 支持单条历史详情、分组 hover 详情、独立大图查看器、图片缩略图、颜色代码 swatch、常用表情放大展示和文件详情。
 - 文件列表会对过长文件名做中间省略并保留扩展名；文件详情会显示完整绝对路径和完整文件名。
+- 文本详情显示字符数、行数和 UTF-8 大小，方便判断长度是否超限；敏感内容未揭示时不显示统计。超过 64 KiB 的文本先显示开头片段，点击「显示全部」后完整展示，复制始终得到完整内容。
+- 文件详情支持「复制路径」：单文件复制绝对路径，多文件按行分隔，粘贴得到的是路径文本而不是文件。它与选中条目一样遵循自动粘贴设置，按住 Shift 点击只复制不粘贴。
 - 支持搜索、方向键选择、回车复制、`Esc` 收起窗口；搜索、键盘和鼠标导航使用统一激活目标。中日文输入法选词时，按键交给输入法处理。
 - 点击搜索框左侧的放大镜，按类型筛选或切换「仅看置顶」。可叠加关键词，如 `type:files is:pinned 合同`。点击右侧 × 清除搜索和筛选，保留历史记录。
 - 启用自动粘贴后，在主列表或分组按住 Shift 单击，或按 `Shift+Enter`，本次只复制。复制、删除、清除失败时会显示提示。若系统拒绝自动粘贴，下次打开主窗口会提示手动粘贴。
@@ -258,6 +260,8 @@ MClip 的自有源代码及配套文档采用 [MIT 许可证](LICENSE)。第三�
 - Uses a separate transparent preview window for grouped history, so the main window stays compact.
 - Supports item details, grouped hover details, a dedicated image viewer, image thumbnails, color-code swatches, common emoji display, and file details.
 - Long file names are middle-ellipsized in lists to preserve extensions, while file details show the full absolute path and full file name.
+- Text details show character count, line count, and UTF-8 size so you can check a length limit at a glance; statistics stay hidden while a sensitive item is masked. Text over 64 KiB renders a leading fragment first, with Show all to expand; copying always yields the full text.
+- File details offer Copy path: one absolute path for a single file, or one path per line for several, so pasting yields path text rather than files. It follows the Auto Paste setting like a normal selection, and Shift-click copies without pasting.
 - Supports search, arrow-key selection, Enter-to-copy, and Escape-to-hide, with one active target shared by search, keyboard, and pointer navigation. During IME composition, candidate selection keys stay with the input method.
 - Click the magnifier to filter by type or toggle Pinned only. Combine filters with keywords, for example `type:files is:pinned contract`. Click × to clear the search and filters without deleting history.
 - With Auto Paste enabled, Shift-click or press `Shift+Enter` in either list to copy just this once without pasting. Copy, delete, and clear failures show a message. If the system rejects auto-paste while the window is hidden, a reminder to paste manually appears when you reopen it.

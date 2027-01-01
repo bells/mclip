@@ -42,21 +42,47 @@ const compiled = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
 
-async function restore({ failAt, autoPaste = true, error = "private-data" } = {}) {
+// Loads the restore service with every IPC edge replaced by ordered recording steps.
+function createRestoreHarness() {
   const calls = [];
+  const state = { error: "private-data", failAt: null };
   const step = (name) => async () => {
     calls.push(name);
-    if (name === failAt) throw error;
+    if (name === state.failAt) throw state.error;
   };
   const imports = {
-    "./ipc/commands": { copyHistoryItem: step("copy"), pasteClipboard: step("paste") },
-    "./ipc/events": { reportHistoryFailure: (code) => calls.push(code) },
+    "./ipc/commands": {
+      copyTextToClipboard: async (text) => {
+        calls.push(["copyText", text]);
+        if (state.failAt === "copyText") throw state.error;
+      },
+      hideHistoryPreviewWindow: step("hidePreview"),
+      pasteClipboard: step("paste"),
+    },
+    "./ipc/events": {
+      notifyHistoryPreviewSelectionCancelled: async () => {
+        calls.push("cancel");
+      },
+      notifyHistoryPreviewSelectionStarted: step("selectionStarted"),
+      reportHistoryFailure: (code) => calls.push(code),
+    },
+    "./ipc/windows": { hideMainWindow: step("hide") },
   };
   const exports = {};
-  vm.runInNewContext(compiled, { exports, require: (name) => imports[name] });
+  vm.runInNewContext(compiled, { exports, require: (name) => imports[name], console: { error() {} } });
+  return { calls, exports, state };
+}
+
+async function restore({ failAt, autoPaste = true, error = "private-data" } = {}) {
+  const { calls, exports, state } = createRestoreHarness();
+  Object.assign(state, { failAt, error });
+  const step = (name) => async () => {
+    calls.push(name);
+    if (name === state.failAt) throw state.error;
+  };
   await exports.restoreHistoryItem({
-    id: "test", autoPaste, dismissPreview: step("dismiss"), hideMain: step("hide"),
-    cancelDismissal: () => calls.push("cancel"),
+    autoPaste, writeClipboard: step("copy"), dismissPreview: step("dismiss"),
+    hideMain: step("hide"), cancelDismissal: () => calls.push("cancel"),
   });
   return calls;
 }
@@ -72,4 +98,45 @@ test("failures stop at the right stage and never propagate native details", asyn
     ["dismiss", "copy", "cancel", "itemMissing"]);
   assert.deepEqual(await restore({ failAt: "hide" }), ["dismiss", "copy", "hide", "cancel", "hideFailed"]);
   assert.deepEqual(await restore({ failAt: "paste" }), ["dismiss", "copy", "hide", "paste", "pasteFailed"]);
+});
+
+test("preview-family selection tells the main window before hiding the preview", async () => {
+  const { calls, exports } = createRestoreHarness();
+  const step = (name) => async () => calls.push(name);
+
+  await exports.restoreHistoryItemFromPreview({ autoPaste: true, writeClipboard: step("copy") });
+  assert.deepEqual(calls, ["selectionStarted", "hidePreview", "copy", "hide", "paste"]);
+
+  const failed = createRestoreHarness();
+  failed.state.failAt = "copy";
+  await failed.exports.restoreHistoryItemFromPreview({ autoPaste: true, writeClipboard: async () => {
+    failed.calls.push("copy");
+    throw failed.state.error;
+  } });
+  assert.deepEqual(failed.calls, ["selectionStarted", "hidePreview", "copy", "cancel", "copyFailed"]);
+});
+
+test("copying file paths writes newline-separated plain paths and follows auto-paste", async () => {
+  const single = createRestoreHarness();
+  await single.exports.copyHistoryFilePathsFromPreview({ autoPaste: false, filePaths: ["/Users/me/notes.txt"] });
+  assert.deepEqual(single.calls, ["selectionStarted", "hidePreview", ["copyText", "/Users/me/notes.txt"], "hide"]);
+
+  const multiple = createRestoreHarness();
+  await multiple.exports.copyHistoryFilePathsFromPreview({
+    autoPaste: true,
+    filePaths: ["/Users/me/notes.txt", "/Users/me/draft v2.txt"],
+  });
+  assert.deepEqual(multiple.calls, [
+    "selectionStarted", "hidePreview",
+    ["copyText", "/Users/me/notes.txt\n/Users/me/draft v2.txt"],
+    "hide", "paste",
+  ]);
+  const text = multiple.calls.find(([name]) => name === "copyText")[1];
+  assert.equal(text.split("\n").length, 2);
+  assert.doesNotMatch(text, /["'`]|file:\/\//);
+
+  const failed = createRestoreHarness();
+  failed.state.failAt = "copyText";
+  await failed.exports.copyHistoryFilePathsFromPreview({ autoPaste: true, filePaths: ["/Users/me/notes.txt"] });
+  assert.deepEqual(failed.calls, ["selectionStarted", "hidePreview", ["copyText", "/Users/me/notes.txt"], "cancel", "copyFailed"]);
 });
