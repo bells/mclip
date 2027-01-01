@@ -45,6 +45,7 @@ MClip 是一个跨平台剪贴板历史工具，面向 macOS 和 Windows，并�
 - 支持偏好设置：登录时启动、语言、外观主题、菜单栏图标样式、自动粘贴、最大历史条数、主界面/历史分组展示条数、复制项序号显示、主界面 Logo 显示、保存类型。
 - 支持 About 独立窗口，展示版本、GitHub 地址和真实应用图标。
 - Preferences 使用可搜索的设置中心，包含行为、外观、历史、隐私、文本操作和 Agent CLI 六个页面；侧栏上层分组显示“通用”。语言、主题、图标、Logo 与序号归外观，保存类型、保留上限与两个列表展示条数归历史。控件立即保存，串行提交并处理失败回滚；保留紧凑开关、键盘焦点和禁用态。
+- 「行为」页底部有只读的「快捷键」目录，按全局、主窗口、其它窗口列出已支持的按键。数据源是 `src/utils/shortcutCatalog.ts`：清空历史、偏好设置、退出的 keycap 派生自 `mainWindowShortcuts.ts`，全局条目跟随 `windowShortcut` 并经 `formatWindowShortcut`，其余键位显式声明并由 `tests/shortcutCatalog.test.mjs` 对照 `App.tsx`、`keyboardNavigation.ts`、`pinHistory.ts` 与各辅助窗口的 `keydown`。目录不含任何编辑或保存控件；设置搜索按三语名称或键位别名命中后滚动到分组并聚焦标题。
 - 文本 JSON/Base64/URL-component 快速操作按类型分行，结果在独立 `quick-action` 窗口展示；复制为主操作并写系统剪贴板，替换历史必须确认。详情高度按启用类型预留空间；关闭预览必须使未完成的转换请求失效。
 - 文本详情元信息区显示字符数（Unicode code point）、行数（编辑器语义，`\r\n` 算一个换行符）与 UTF-8 大小；敏感条目未揭示时不渲染统计。正文超过 64 KiB 时只渲染开头片段并提供「显示全部」，片段按 code point 边界截取，复制与统计始终基于完整文本。文件详情提供「复制路径」，写入换行分隔的纯绝对路径（不加引号、不做 `file://` 包装），与选中条目共用收起与自动粘贴管线，Shift 点击跳过自动粘贴；写入后该路径会按普通文本进入历史。
 - 主窗口 footer 使用简短动作与平台快捷键 keycap，显示和触发逻辑共用 `src/utils/mainWindowShortcuts.ts`；清空历史仍确认。
@@ -155,6 +156,8 @@ src/
                                       即时保存串行队列、反馈与失败回滚
   components/preferences/IgnoredApplicationsList.tsx
                                       原生选择结果、忽略应用列表与移除交互
+  components/preferences/ShortcutReferenceGroup.tsx
+                                      「行为」页只读快捷键目录，按作用域分段的紧凑两列表格
   hooks/useIgnoredSourceApps.ts       原生应用选择、元数据与错误状态
   components/Modal.tsx                主窗口内确认弹窗
   utils/history.ts                    历史过滤、分组、分页和文件名列表展示纯函数
@@ -165,6 +168,7 @@ src/
   utils/selectionBehavior.ts          历史选择后的附加行为判断
   utils/settings.ts                   前端设置 normalize
   utils/mainWindowShortcuts.ts        footer 快捷键显示与触发契约
+  utils/shortcutCatalog.ts            偏好设置只读快捷键目录的数据源，主窗口 keycap 派生自 mainWindowShortcuts
   utils/sensitiveContent.ts           敏感文本展示判断、固定遮罩与统计文本门控
   utils/searchHighlight.ts            搜索关键词规范化与命中范围定位，纯函数，Rust 搜索契约不变
   utils/historyChanges.ts             revision snapshot/delta reducer
@@ -549,6 +553,7 @@ WiX `upgradeCode` 沿用改名前的 MSI 升级标识，确保既有安装可作
 - 改文本详情时，同步检查 `src/utils/textStats.ts`、`getDisplayTextForStats`、`HistoryDetailPanel.tsx`、`HistoryPreviewDetailContent.tsx` 和 `src/utils/preview.ts` 的文本统计高度估算；统计只在详情计算，不在主列表或分组列表计算。
 - 改搜索高亮时，同步检查 `src/utils/searchHighlight.ts`、`HighlightedText.tsx`、`ui.searchMatchHighlight`、两套主题 token 与 preview payload 的 `highlight` 字段；高亮只改颜色与下划线，新增渲染位置只传前端已持有的可见文本，不把来源应用、元信息或遮罩原文送进高亮。
 - 改复制路径时，保持路径文本为换行分隔的纯绝对路径（不加引号、不做 `file://` 包装），并经 `restoreHistoryItemFromPreview` 复用选中条目的收起与粘贴管线。
+- 新增或修改任何窗口的按键处理时，同步更新 `src/utils/shortcutCatalog.ts` 的目录条目与中、英、日动作名，并让 `tests/shortcutCatalog.test.mjs` 的处理模块对照保持通过；目录不列尚未实现的按键。键位搜索别名声明在 `preferencesNavigation.ts` 的 `general.shortcut-reference`，必须对应目录里真实存在的键。
 - 改文件复制/粘贴语义时，同步检查 `src-tauri/src/clipboard.rs` 的文件列表读取、`file://` 文本兼容和 `HistoryEntry::Files` 写回逻辑。
 - 改语言文案时，中文、英文和日文都要补齐。
 - 改 Tauri 命令或事件名时，要同步更新 `src/services/ipc/*`、`src/lib/tauri.ts` facade 和 Rust `generate_handler!`。

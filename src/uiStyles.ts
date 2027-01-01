@@ -295,6 +295,14 @@ export const ui = {
   preferenceRowNote:
     "mt-1 max-w-[58ch] break-words text-[10px] leading-4 text-[var(--mclip-meta)] [overflow-wrap:anywhere]",
   preferenceRowControl: "flex shrink-0 items-center justify-end gap-2",
+  preferenceGroupTitleFocusable: `${focusRing} rounded-[var(--mclip-radius-sm)]`,
+  shortcutReferenceScope: "border-b border-[var(--mclip-line)] last:border-b-0",
+  shortcutReferenceScopeTitle:
+    "px-4 pb-1 pt-3 text-[11px] font-semibold text-[var(--mclip-ink-dim)]",
+  shortcutReferenceTable: "w-full border-collapse",
+  shortcutReferenceRow: "border-b border-[var(--mclip-line)] last:border-b-0",
+  shortcutReferenceAction: "px-4 py-1.5 text-[12px] text-[var(--mclip-ink-soft)]",
+  shortcutReferenceKeys: "w-[1%] whitespace-nowrap px-4 py-1.5 text-right",
   preferenceFeedback: "mt-1 text-[10px] font-semibold text-[var(--mclip-accent-cool)]",
   preferenceFeedbackError: "mt-1 text-[10px] font-semibold text-[var(--mclip-danger)]",
   preferenceSwitch: (isOn: boolean) =>

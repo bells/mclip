@@ -81,6 +81,7 @@ import {
 } from "./preferences/preferenceSaveController";
 import { PreferencesSettingsCenter } from "./preferences/PreferencesSettingsCenter";
 import { PreferencesPages } from "./preferences/PreferencesPages";
+import { ShortcutReferenceGroup } from "./preferences/ShortcutReferenceGroup";
 import { UpdateCheckRow } from "./preferences/UpdateCheckRow";
 import { WINDOW_SHORTCUT_SETTING_ID, WindowShortcutRow } from "./preferences/WindowShortcutRow";
 import {
@@ -144,17 +145,24 @@ function SettingsSelectField({
 
 type SettingsGroupProps = {
   children: ReactNode;
+  // 只读分组没有可聚焦的控件，搜索命中后改为聚焦标题。
+  focusableTitle?: boolean;
   label: string;
   settingId?: string;
 };
 
-function SettingsGroup({ children, label, settingId }: SettingsGroupProps) {
+function SettingsGroup({ children, focusableTitle = false, label, settingId }: SettingsGroupProps) {
   return (
     <section
       className={ui.preferenceGroup}
       id={settingId ? preferenceFocusTargetId(settingId) : undefined}
     >
-      <h2 className={ui.preferenceGroupTitle}>{label}</h2>
+      <h2
+        className={`${ui.preferenceGroupTitle} ${focusableTitle ? ui.preferenceGroupTitleFocusable : ""}`}
+        tabIndex={focusableTitle ? -1 : undefined}
+      >
+        {label}
+      </h2>
       <div className={ui.preferenceGroupBody}>{children}</div>
     </section>
   );
@@ -1206,6 +1214,18 @@ export function PreferencesWindow() {
                     />
                     <UpdateCheckRow translations={t} />
                   </div>
+                </SettingsGroup>
+
+                <SettingsGroup
+                  focusableTitle
+                  label={t.shortcutReferenceGroupLabel}
+                  settingId="general.shortcut-reference"
+                >
+                  <ShortcutReferenceGroup
+                    isMacOs={isMacOs}
+                    translations={t}
+                    windowShortcut={settingsDraft.windowShortcut}
+                  />
                 </SettingsGroup>
 
                 {desktopCapabilities?.platform === "linux" ? (

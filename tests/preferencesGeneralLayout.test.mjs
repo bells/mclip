@@ -97,3 +97,47 @@ test("menu bar icon selector retains listbox keyboard behavior", async () => {
   assert.match(source, /case "Escape":[\s\S]*event\.stopPropagation\(\)/);
   assert.match(source, /document\.addEventListener\("focusin", handleFocusIn\)/);
 });
+
+test("behavior page adds a read-only shortcut reference after the behavior group", async () => {
+  const [windowSource, groupSource, stylesSource, footerSource] = await Promise.all([
+    readSource("src/components/PreferencesWindow.tsx"),
+    readSource("src/components/preferences/ShortcutReferenceGroup.tsx"),
+    readSource("src/uiStyles.ts"),
+    readSource("src/components/AppFooter.tsx"),
+  ]);
+  const generalPage = windowSource.slice(
+    windowSource.indexOf("general: ("),
+    windowSource.indexOf("appearance: ("),
+  );
+  const behaviorGroupEnd = generalPage.indexOf("</SettingsGroup>");
+  const shortcutIndex = generalPage.indexOf("<ShortcutReferenceGroup");
+  const capabilitiesIndex = generalPage.indexOf('desktopCapabilities?.platform === "linux"');
+
+  // 位置：紧跟「窗口快捷键」所在的「行为」分组，位于检查更新之后、Linux 能力分组之前。
+  assert.ok(behaviorGroupEnd >= 0 && shortcutIndex > behaviorGroupEnd);
+  assert.ok(capabilitiesIndex > shortcutIndex);
+  assert.match(
+    generalPage,
+    /<SettingsGroup\s+focusableTitle\s+label=\{t\.shortcutReferenceGroupLabel\}\s+settingId="general\.shortcut-reference"/,
+  );
+  assert.match(generalPage, /isMacOs=\{isMacOs\}/);
+  assert.match(generalPage, /windowShortcut=\{settingsDraft\.windowShortcut\}/);
+
+  // 紧凑只读两列表格：动作与按键，keycap 复用 footer 的同一套样式。
+  assert.match(groupSource, /<table className=\{ui\.shortcutReferenceTable\}>/);
+  assert.match(groupSource, /<th scope="col">\{t\.shortcutReferenceActionColumn\}<\/th>/);
+  assert.match(groupSource, /<th scope="col">\{t\.shortcutReferenceKeyColumn\}<\/th>/);
+  assert.match(groupSource, /<kbd className=\{ui\.menuShortcut\}>/);
+  assert.match(groupSource, /<span className=\{ui\.menuShortcutKey\}/);
+  assert.match(footerSource, /<kbd aria-hidden="true" className=\{ui\.menuShortcut\}>/);
+  assert.doesNotMatch(groupSource, /<button|<input|<select|<textarea/);
+  assert.match(
+    stylesSource,
+    /shortcutReferenceRow: "border-b border-\[var\(--mclip-line\)\] last:border-b-0"/,
+  );
+  assert.match(stylesSource, /shortcutReferenceKeys: "w-\[1%\] whitespace-nowrap px-4 py-1\.5 text-right"/);
+
+  // 分组变长只让内容区滚动，不改变固定窗口尺寸与侧栏栅格。
+  assert.match(stylesSource, /preferencesContent:\s*"mclip-scrollbar min-h-0 overflow-y-auto/);
+  assert.match(stylesSource, /grid-cols-\[220px_minmax\(0,1fr\)\]/);
+});

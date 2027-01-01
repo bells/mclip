@@ -26,6 +26,7 @@ export function PreferencesSettingsCenter({
 }: PreferencesSettingsCenterProps) {
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
+  const contentRef = useRef<HTMLElement>(null);
   const settingIndex = useMemo(
     () =>
       createPreferenceSettingIndex(
@@ -44,10 +45,17 @@ export function PreferencesSettingsCenter({
     setQuery("");
     window.requestAnimationFrame(() => {
       const target = document.getElementById(targetId);
-      target?.scrollIntoView({ block: "center" });
-      const control = target?.querySelector<HTMLElement>(
-        "button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex='-1'])",
-      );
+      // 比内容区还高的目标（如只读快捷键目录）若居中，标题会被推出视口；WebKit 不会像 Chromium 那样自动顶对齐。
+      const isTallerThanContent =
+        target !== null &&
+        contentRef.current !== null &&
+        target.getBoundingClientRect().height >= contentRef.current.clientHeight;
+      target?.scrollIntoView({ block: isTallerThanContent ? "start" : "center" });
+      // 只读分组没有控件，退而聚焦带 tabindex="-1" 的分组标题。
+      const control =
+        target?.querySelector<HTMLElement>(
+          "button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex='-1'])",
+        ) ?? target?.querySelector<HTMLElement>("h2[tabindex='-1']");
       control?.focus();
     });
   };
@@ -131,7 +139,7 @@ export function PreferencesSettingsCenter({
           </nav>
         )}
       </aside>
-      <main className={ui.preferencesContent}>{children}</main>
+      <main className={ui.preferencesContent} ref={contentRef}>{children}</main>
     </div>
   );
 }

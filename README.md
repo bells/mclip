@@ -44,6 +44,7 @@
 - 启用自动粘贴后，在主列表或分组按住 Shift 单击，或按 `Shift+Enter`，本次只复制。复制、删除、清除失败时会显示提示。若系统拒绝自动粘贴，下次打开主窗口会提示手动粘贴。
 - 支持偏好设置：登录时启动、界面语言、外观主题、菜单栏图标样式、自动粘贴、最大历史条数、主界面/历史分组展示条数、复制项序号显示、主界面 Logo 显示和保存类型。
 - 在「偏好设置 → 行为」手动检查更新，或开启默认关闭的每日自动检查。发现新版本时可以打开 GitHub Releases 下载页。
+- 「偏好设置 → 行为」底部提供只读的「快捷键」速查，按全局、主窗口和其它窗口列出已支持的按键；平台相关按键按当前系统显示符号。在设置搜索中按名称或键位（如 `Shift+Enter`、`⌘F`、`Ctrl+F`）可直接跳到该分组。
 - 支持中文、英文和日文界面，语言可选择跟随系统；`zh` locale 显示中文，`ja` locale 显示日文，其它未支持语言显示英文。`mclip-cli` 的命令名、帮助和输出仍以英文为准。
 
 ### 安装使用
@@ -269,6 +270,7 @@ MClip 的自有源代码及配套文档采用 [MIT 许可证](LICENSE)。第三�
 - With Auto Paste enabled, Shift-click or press `Shift+Enter` in either list to copy just this once without pasting. Copy, delete, and clear failures show a message. If the system rejects auto-paste while the window is hidden, a reminder to paste manually appears when you reopen it.
 - Preferences include launch at login, display language, appearance theme, menu bar icon style, auto paste, maximum history count, main/group display counts, row number visibility, main-window logo visibility, and enabled content types.
 - **Preferences → Behavior** offers manual update checks and optional daily background checks. Automatic checks are off by default. When a new version is found, you can open the GitHub Releases download page.
+- The bottom of **Preferences → Behavior** is a read-only Shortcuts reference listing the supported keys for the global shortcut, the main window, and other windows, with platform symbols where applicable. Settings search jumps to the group by name or by key, for example `Shift+Enter`, `⌘F`, or `Ctrl+F`.
 - Supports Chinese, English, and Japanese UI. Follow System resolves `zh` locales to Chinese, `ja` locales to Japanese, and unsupported locales to English. `mclip-cli` command names, help, and output remain English-first.
 
 ### Installation

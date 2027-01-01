@@ -52,3 +52,17 @@
 - [「行为」页变长] → 只读分组使用紧凑表格，保留既有滚动与焦点行为，以 `tests/preferencesSettingsCenter.test.mjs` 回归。
 - [三语动作名冗长撑高] → 文案控制在短语级，两主题三语核对。
 - [搜索别名维护成本] → 别名随条目声明在目录中，与条目同处修改。
+
+## Implementation Notes（2027-01-01）
+
+实现时相对上文做了以下调整，均不改变规格要求：
+
+1. `preferencesNavigation.ts` 的实际位置是 `src/components/preferences/`（proposal 写在 `src/` 下），`SETTING_DEFINITIONS` 在该文件内扩展。
+2. `getShortcutCatalog(platform, windowShortcut)` 不接收 `translate`：目录返回 `actionKey` / `titleKey`，由组件翻译。目录因此是纯数据，契约测试无需词典即可加载。返回值按作用域分组（`{ scope, titleKey, entries }`），每条为 `{ id, actionKey, keys }`。
+3. `⇧ Enter` / `Shift Enter` 与 `⌘ F` / `Ctrl F` 按平台显示符号，与 footer 和全局快捷键的符号约定一致；`Delete` / `Backspace` 显示为 `Delete ⌫`，`⌫` 与 footer 清空历史的 keycap 相同。分组预览内的 `Enter` 与 `Shift+Enter` 分两行，复制仅复制一行复用主列表的「仅复制」文案。
+4. 搜索别名声明在 `SETTING_DEFINITIONS`（与其它设置一致），而不是挂在目录条目上；`tests/shortcutCatalog.test.mjs` 断言 `Shift+Enter`、`⌘F`、`Ctrl+F`、`Esc` 四个别名都对应目录里真实存在的键位。新条目紧跟 `general.window-shortcut`，其余条目的相对顺序与焦点目标不变。
+5. 只读分组没有控件，`activateResult` 在找不到控件时回退聚焦 `h2[tabindex='-1']`；`SettingsGroup` 新增可选 `focusableTitle`，只有本分组打开，`general.desktop-capabilities` 等既有条目的焦点行为不变。
+6. 浏览器模拟发现：分组高 669px 超过 820×600 窗口的 564px 内容区，`scrollIntoView({ block: "center" })` 在 WebKit 上会把标题推出视口约 52px，Chromium 对超高元素会自动顶对齐而 WebKit 不会。`activateResult` 现以 `contentRef` 比较目标高度，不低于内容区时改用 `block: "start"`；既有行与分组都远低于该高度，仍走 `center`。
+7. 英日动作名初稿在 Windows 列宽下折成两行，已压缩到单行预算（英文不超过约 62 字符、日文不超过约 32 字），三语在 mac/win 两种列宽下均无换行。
+8. 「其它窗口」只列 roadmap 已核实清单中的 Esc：图片查看器、文本操作窗口、关于、偏好设置。偏好设置搜索框内的 Esc（有关键词时清除搜索）不在清单内，未列入。
+9. 任务 3.3 未执行：`enhance-v1-0-1-image-viewer` 的 `⌘C` / `Ctrl+C` 与 `⌘S` / `Ctrl+S` 已在其 design 第 5 节定稿但尚未实现（且 `⌘C` 可能因原生冲突裁掉），`add-timed-capture-pause` 只新增托盘菜单项、不引入按键。目录不提前列未实现的按键；两者实现后在 `auxiliary` 作用域补入并重跑契约测试。
